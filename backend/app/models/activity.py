@@ -46,12 +46,38 @@ class PracticeSession(Base):
     total: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
     correct: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
 
+    # Câu hỏi đã phát cho phiên, theo thứ tự hiển thị. Chỉ nhận câu trả lời cho các câu này.
+    session_questions: Mapped[list["PracticeSessionQuestion"]] = relationship(
+        order_by="PracticeSessionQuestion.position",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
     attempts: Mapped[list["Attempt"]] = relationship(
         back_populates="session",
         order_by="Attempt.answered_at",
         cascade="all, delete-orphan",
         passive_deletes=True,
     )
+
+
+class PracticeSessionQuestion(Base):
+    """Câu hỏi được phát trong một phiên (lưu lại để chấm theo đúng đề đã phát)."""
+
+    __tablename__ = "practice_session_questions"
+    __table_args__ = (
+        UniqueConstraint(
+            "session_id", "position", name="uq_practice_session_questions_session_id_position"
+        ),
+        CheckConstraint("position >= 1", name="ck_practice_session_questions_position"),
+    )
+
+    session_id: Mapped[int] = mapped_column(
+        ForeignKey("practice_sessions.id", ondelete="CASCADE"), primary_key=True
+    )
+    question_id: Mapped[int] = mapped_column(
+        ForeignKey("questions.id", ondelete="RESTRICT"), primary_key=True
+    )
+    position: Mapped[int] = mapped_column(Integer)
 
 
 class Attempt(Base):
