@@ -255,6 +255,7 @@ def test_submit_answers_and_finish_session_full_flow(client):
     assert ans1["explanation"] == q1_explanation
     assert ans1["selected_option_rationale"] == q1_correct_opt.rationale
     assert len(ans1["options"]) == 4
+    assert ans1["mastery_before"] < ans1["mastery_after"]
 
     # 2. Wrong answer
     r_ans2 = client.post(
@@ -270,6 +271,8 @@ def test_submit_answers_and_finish_session_full_flow(client):
     assert ans2["correct_option_label"] == q2_correct_opt.label
     assert ans2["explanation"] == q2_explanation
     assert ans2["selected_option_rationale"] == q2_wrong_opt.rationale
+    assert ans2["mastery_before"] == ans1["mastery_after"]
+    assert ans2["mastery_after"] < ans2["mastery_before"]
 
     # 3. Skipped question (option_id=None)
     r_ans3 = client.post(
@@ -283,6 +286,7 @@ def test_submit_answers_and_finish_session_full_flow(client):
     assert ans3["selected_option_id"] is None
     assert ans3["selected_option_rationale"] is None
     assert ans3["correct_option_id"] == q3_correct_opt.id
+    assert ans3["mastery_after"] < ans3["mastery_before"]
 
     # Finish session
     r_finish = client.post(f"/practice/sessions/{session_id}/finish", headers=headers)

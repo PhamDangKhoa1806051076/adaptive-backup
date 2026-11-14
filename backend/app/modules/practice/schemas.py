@@ -102,6 +102,8 @@ class SubmitAnswerOut(BaseModel):
     explanation: str
     selected_option_rationale: str | None = None
     options: list[OptionFeedbackOut]
+    mastery_before: float
+    mastery_after: float
 
 
 class ResultCounts(BaseModel):

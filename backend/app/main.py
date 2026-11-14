@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.db import get_db
 from app.modules.auth.router import router as auth_router
+from app.modules.bkt.router import router as bkt_router
 from app.modules.content.router import router as content_router
 from app.modules.practice.router import router as practice_router
 
@@ -22,6 +23,7 @@ app.add_middleware(
 app.include_router(auth_router)
 app.include_router(content_router)
 app.include_router(practice_router)
+app.include_router(bkt_router)
 
 
 @app.get("/health")
