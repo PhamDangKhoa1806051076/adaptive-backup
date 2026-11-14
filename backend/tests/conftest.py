@@ -8,6 +8,8 @@ from app.core.config import settings
 from app.core.db import Base, get_db
 from app.main import app
 
+assert settings.TEST_DATABASE_URL and settings.TEST_DATABASE_URL != settings.DATABASE_URL
+
 engine = create_engine(settings.TEST_DATABASE_URL)
 TestSession = sessionmaker(bind=engine, autoflush=False)
 

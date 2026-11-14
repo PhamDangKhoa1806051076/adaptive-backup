@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parents[2]
@@ -13,7 +14,7 @@ class Settings(BaseSettings):
     )
     DATABASE_URL: str
     TEST_DATABASE_URL: str = ""
-    JWT_SECRET: str = "change-me"
+    JWT_SECRET: str = Field(min_length=32)
 
 
 settings = Settings()
