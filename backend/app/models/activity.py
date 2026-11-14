@@ -1,0 +1,87 @@
+"""Hoạt động luyện tập: phiên làm bài và từng lượt trả lời (dữ liệu đầu vào cho BKT)."""
+
+import enum
+from datetime import datetime
+
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    Enum,
+    ForeignKey,
+    Index,
+    Integer,
+    UniqueConstraint,
+    func,
+    text,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.core.db import Base
+
+
+class PracticeMode(enum.StrEnum):
+    PRACTICE = "practice"
+
+
+class PracticeSession(Base):
+    __tablename__ = "practice_sessions"
+    __table_args__ = (
+        CheckConstraint(
+            "total >= 0 AND correct BETWEEN 0 AND total", name="ck_practice_sessions_counts"
+        ),
+        Index("ix_practice_sessions_user_id_started_at", "user_id", "started_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    subject_id: Mapped[int] = mapped_column(ForeignKey("subjects.id", ondelete="RESTRICT"))
+    mode: Mapped[PracticeMode] = mapped_column(
+        Enum(PracticeMode, name="practice_mode", values_callable=lambda e: [m.value for m in e]),
+        default=PracticeMode.PRACTICE,
+        server_default=PracticeMode.PRACTICE.value,
+    )
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    total: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
+    correct: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
+
+    attempts: Mapped[list["Attempt"]] = relationship(
+        back_populates="session",
+        order_by="Attempt.answered_at",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+
+
+class Attempt(Base):
+    """Một lần trả lời một câu hỏi trong một phiên.
+
+    skill_id được lưu lại (dù suy ra được từ question) để truy vấn lịch sử theo kỹ năng
+    cho BKT không cần join.
+    """
+
+    __tablename__ = "attempts"
+    __table_args__ = (
+        UniqueConstraint("session_id", "question_id", name="uq_attempts_session_id_question_id"),
+        CheckConstraint("time_spent_ms >= 0", name="ck_attempts_time_spent_ms"),
+        Index("ix_attempts_user_id_skill_id", "user_id", "skill_id"),
+        Index("ix_attempts_user_id_answered_at", "user_id", "answered_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    session_id: Mapped[int] = mapped_column(ForeignKey("practice_sessions.id", ondelete="CASCADE"))
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    question_id: Mapped[int] = mapped_column(ForeignKey("questions.id", ondelete="RESTRICT"))
+    skill_id: Mapped[int] = mapped_column(ForeignKey("skills.id", ondelete="RESTRICT"))
+    # null nếu người học bỏ qua câu (khi đó is_correct = false)
+    selected_option_id: Mapped[int | None] = mapped_column(
+        ForeignKey("question_options.id", ondelete="RESTRICT")
+    )
+    is_correct: Mapped[bool] = mapped_column(Boolean)
+    time_spent_ms: Mapped[int] = mapped_column(Integer)
+    answered_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+    session: Mapped[PracticeSession] = relationship(back_populates="attempts")
