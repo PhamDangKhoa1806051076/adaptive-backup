@@ -8,6 +8,8 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.db import get_db
 from app.modules.auth.router import router as auth_router
+from app.modules.content.router import router as content_router
+from app.modules.practice.router import router as practice_router
 
 app = FastAPI(title="Adaptive Edu API")
 app.add_middleware(
@@ -18,6 +20,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(auth_router)
+app.include_router(content_router)
+app.include_router(practice_router)
 
 
 @app.get("/health")
