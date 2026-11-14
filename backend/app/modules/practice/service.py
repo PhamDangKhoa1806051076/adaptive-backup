@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.models.activity import Attempt, PracticeSession, PracticeSessionQuestion
 from app.models.content import Question, QuestionOption, Skill, Subject
+from app.modules.bkt import service as bkt_service
 from app.modules.practice.schemas import (
     OptionFeedbackOut,
     PracticeOptionOut,
@@ -181,7 +182,7 @@ def submit_answer(
             & (PracticeSessionQuestion.session_id == session.id),
         )
         .where(Question.id == data.question_id)
-        .options(selectinload(Question.options))
+        .options(joinedload(Question.skill), selectinload(Question.options))
     )
     if question is None:
         raise BadRequestError("Câu hỏi không thuộc phiên luyện tập này")
@@ -219,10 +220,14 @@ def submit_answer(
     if is_correct:
         session.correct += 1
     try:
+        mastery = bkt_service.apply_attempt(db, user_id, question.skill, is_correct)
         db.commit()
     except IntegrityError:
         db.rollback()
         raise ConflictError("Câu hỏi này đã được trả lời trong phiên luyện tập") from None
+    except Exception:
+        db.rollback()
+        raise
 
     return SubmitAnswerOut(
         attempt_id=attempt.id,
@@ -235,6 +240,8 @@ def submit_answer(
         explanation=question.explanation,
         selected_option_rationale=selected_option.rationale if selected_option else None,
         options=[OptionFeedbackOut.model_validate(opt) for opt in question.options],
+        mastery_before=mastery.before,
+        mastery_after=mastery.after,
     )
 
 
