@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Node
+node_modules/
+dist/
+
+# Môi trường, bí mật
+.env
+.env.*
+!.env.example
+
+# Dữ liệu thô (EdNet tải về để ở đây, không đẩy lên GitHub)
+data/raw/
+
+# Hệ điều hành, editor
+.DS_Store
+.idea/
+.vscode/
