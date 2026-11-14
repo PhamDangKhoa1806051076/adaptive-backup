@@ -13,12 +13,17 @@ dependencies = [
     "psycopg[binary]",
     "alembic",
     "pydantic-settings",
+    "pwdlib[bcrypt]",
+    "pyjwt",
+    "python-multipart",
+    "email-validator",
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest",
     "httpx",
+    "ruff",
 ]
 
 [tool.setuptools.packages.find]
@@ -26,3 +31,13 @@ include = ["app*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
