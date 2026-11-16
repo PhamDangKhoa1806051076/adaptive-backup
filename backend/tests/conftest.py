@@ -5,12 +5,12 @@ from sqlalchemy.orm import sessionmaker
 
 import app.models  # noqa: F401
 from app.core.config import settings
-from app.core.db import Base, get_db
+from app.core.db import CONNECT_ARGS, Base, get_db
 from app.main import app
 
 assert settings.TEST_DATABASE_URL and settings.TEST_DATABASE_URL != settings.DATABASE_URL
 
-engine = create_engine(settings.TEST_DATABASE_URL)
+engine = create_engine(settings.TEST_DATABASE_URL, connect_args=CONNECT_ARGS)
 TestSession = sessionmaker(bind=engine, autoflush=False)
 
 
