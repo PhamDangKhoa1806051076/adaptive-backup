@@ -13,3 +13,10 @@ export function formatDateTimeHCM(isoDateString: string): string {
 export function toPercentage(probability: number): number {
   return Math.max(0, Math.min(100, Math.round(probability * 100)));
 }
+
+export function formatDurationMMSS(totalSeconds: number): string {
+  const clamped = Math.max(0, Math.floor(totalSeconds));
+  const minutes = Math.floor(clamped / 60);
+  const seconds = clamped % 60;
+  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+}

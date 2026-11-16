@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { getSkills, getSubjects } from "../api/content";
 import { extractApiErrorMessage } from "../api/errors";
 import { listSessions, startSession } from "../api/practice";
@@ -13,6 +13,7 @@ import type {
 import { Alert } from "../components/ui/Alert";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
+import { LinkButton } from "../components/ui/LinkButton";
 import { Spinner } from "../components/ui/Spinner";
 import { formatDateTimeHCM } from "../lib/format";
 
@@ -20,6 +21,17 @@ const QUESTION_COUNT_PRESETS = [5, 10, 20] as const;
 const DEFAULT_QUESTION_COUNT = 10;
 const MIN_QUESTION_COUNT = 1;
 const MAX_QUESTION_COUNT = 100;
+
+function parsePositiveSkillId(rawValue: string | null): number | null {
+  if (!rawValue || !/^\d+$/.test(rawValue)) {
+    return null;
+  }
+  const parsed = Number(rawValue);
+  if (!Number.isSafeInteger(parsed) || parsed <= 0) {
+    return null;
+  }
+  return parsed;
+}
 
 function parseSessionSize(rawValue: string): number | null {
   const trimmed = rawValue.trim();
@@ -39,9 +51,12 @@ function parseSessionSize(rawValue: string): number | null {
 
 export function PracticeSetup() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const sizeInputId = useId();
   const startInFlightRef = useRef(false);
+
+  const skillIdFromQuery = parsePositiveSkillId(searchParams.get("skill"));
 
   const [selectedSubjectId, setSelectedSubjectId] = useState<number | null>(
     null
@@ -135,6 +150,10 @@ export function PracticeSetup() {
 
   const skills = skillsQuery.data ?? [];
   const validSkillIds = new Set(skills.map((skill) => skill.id));
+  const defaultSkillIds =
+    skillIdFromQuery !== null && validSkillIds.has(skillIdFromQuery)
+      ? [skillIdFromQuery]
+      : skills.map((skill) => skill.id);
   const rawCustomSkillIds =
     effectiveSubjectId !== null
       ? customSkillIdsBySubject[effectiveSubjectId]
@@ -142,7 +161,7 @@ export function PracticeSetup() {
   const selectedSkillIds =
     rawCustomSkillIds !== undefined
       ? rawCustomSkillIds.filter((id) => validSkillIds.has(id))
-      : skills.map((skill) => skill.id);
+      : defaultSkillIds;
   const selectedSkillIdSet = new Set(selectedSkillIds);
 
   const parsedSize = parseSessionSize(sizeInput);
@@ -169,7 +188,7 @@ export function PracticeSetup() {
     }
     resetFormFeedback();
     setCustomSkillIdsBySubject((prev) => {
-      const current = prev[effectiveSubjectId] ?? skills.map((s) => s.id);
+      const current = prev[effectiveSubjectId] ?? defaultSkillIds;
       const filteredCurrent = current.filter((id) => validSkillIds.has(id));
       const next = filteredCurrent.includes(skillId)
         ? filteredCurrent.filter((id) => id !== skillId)
@@ -186,11 +205,10 @@ export function PracticeSetup() {
       return;
     }
     resetFormFeedback();
-    setCustomSkillIdsBySubject((prev) => {
-      const next = { ...prev };
-      delete next[effectiveSubjectId];
-      return next;
-    });
+    setCustomSkillIdsBySubject((prev) => ({
+      ...prev,
+      [effectiveSubjectId]: skills.map((skill) => skill.id),
+    }));
   };
 
   const handleDeselectAllSkills = () => {
@@ -380,12 +398,12 @@ export function PracticeSetup() {
                 {`Làm tiếp, đã làm ${activeSession.submitted}/${activeSession.total} câu`}
               </p>
             </div>
-            <Link
+            <LinkButton
               to={`/practice/sessions/${activeSession.id}`}
-              className="inline-flex shrink-0 items-center justify-center rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white shadow-xs transition-colors hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
+              className="shrink-0"
             >
               {`Làm tiếp ${activeSession.submitted}/${activeSession.total}`}
-            </Link>
+            </LinkButton>
           </div>
         </Card>
       ) : null}
@@ -714,12 +732,14 @@ export function PracticeSetup() {
                       </span>
                     </div>
                   </div>
-                  <Link
+                  <LinkButton
                     to={`/practice/sessions/${session.id}`}
-                    className="inline-flex shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 shadow-xs transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
+                    variant="outline"
+                    size="sm"
+                    className="shrink-0"
                   >
                     Xem kết quả
-                  </Link>
+                  </LinkButton>
                 </li>
               ))}
             </ul>

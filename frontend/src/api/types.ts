@@ -188,3 +188,69 @@ export interface SkillMasteryOut {
   attempts_count: number;
   status: MasteryStatus;
 }
+
+export type LessonStatus = "not_started" | "in_progress" | "completed";
+
+export type CompletedVia = "video" | "manual";
+
+export type ProgressEventName = "play" | "pause" | "seek" | "heartbeat" | "ended";
+
+export type VideoProvider = "youtube";
+
+export interface LessonProgressOut {
+  status: LessonStatus;
+  watched_sec: number;
+  last_position_sec: number;
+  completed_at: string | null;
+  completed_via: CompletedVia | null;
+}
+
+export interface LessonProgressIn {
+  position_sec: number;
+  event: ProgressEventName;
+}
+
+export interface LessonProgressRecordOut extends LessonProgressOut {
+  just_completed: boolean;
+}
+
+export interface SkillRefOut {
+  id: number;
+  code: string;
+  name: string;
+}
+
+export interface LessonVideoOut {
+  provider: VideoProvider;
+  id: string;
+  source: string;
+  duration_sec: number;
+}
+
+export interface LessonSummaryOut {
+  id: number;
+  code: string;
+  title: string;
+  position: number;
+  has_video: boolean;
+  duration_sec: number | null;
+  progress: LessonProgressOut;
+}
+
+export interface SkillLessonsOut {
+  skill: SkillRefOut;
+  prerequisite_skill_ids: number[];
+  lessons: LessonSummaryOut[];
+}
+
+export interface LessonDetailOut {
+  id: number;
+  code: string;
+  title: string;
+  position: number;
+  body: string;
+  skill: SkillRefOut;
+  prerequisites: SkillRefOut[];
+  video: LessonVideoOut | null;
+  progress: LessonProgressOut;
+}

@@ -8,4 +8,7 @@ export const queryKeys = {
   practiceSessions: (params?: PracticeSessionListParams) =>
     ["practice", "sessions", params ?? {}] as const,
   mastery: (subjectId: number) => ["mastery", subjectId] as const,
+  lessonsRoot: ["lessons"] as const,
+  lessons: (subjectId: number) => ["lessons", subjectId] as const,
+  lesson: (id: number) => ["lesson", id] as const,
 };

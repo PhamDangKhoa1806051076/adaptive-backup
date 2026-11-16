@@ -1,9 +1,9 @@
-import { Link } from "react-router-dom";
 import { extractApiErrorMessage } from "../api/errors";
 import { useAuth } from "../auth/useAuth";
 import { Alert } from "../components/ui/Alert";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
+import { LinkButton } from "../components/ui/LinkButton";
 import { Spinner } from "../components/ui/Spinner";
 import { AuthLayout } from "../layouts/AuthLayout";
 
@@ -40,12 +40,9 @@ export function NotFound() {
               <Button onClick={() => void refetchUser()} className="flex-1">
                 Thử lại
               </Button>
-              <Link
-                to="/login"
-                className="inline-flex flex-1 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-              >
+              <LinkButton to="/login" variant="outline" className="flex-1">
                 Đến trang đăng nhập
-              </Link>
+              </LinkButton>
             </div>
           </div>
         </Card>
@@ -70,12 +67,7 @@ export function NotFound() {
             </p>
           </div>
           <div className="pt-2">
-            <Link
-              to={targetPath}
-              className="inline-flex items-center justify-center rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white shadow-xs transition-colors hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
-            >
-              {targetLabel}
-            </Link>
+            <LinkButton to={targetPath}>{targetLabel}</LinkButton>
           </div>
         </div>
       </Card>
