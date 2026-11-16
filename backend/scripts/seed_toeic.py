@@ -4,27 +4,38 @@ Chạy từ thư mục backend/:
 
     python -m scripts.seed_toeic
 
-Idempotent: tìm theo mã (subject.code, skill.code, question.code, option label) rồi tạo mới
-hoặc cập nhật cho khớp với file JSON, nên chạy lại nhiều lần không sinh bản ghi trùng.
-Câu hỏi có trong database nhưng đã bị xoá khỏi file sẽ bị tắt (is_active = false) chứ không
-xoá, vì có thể đã có lượt trả lời (attempts) tham chiếu tới.
+Idempotent: tìm theo mã (subject.code, skill.code, question.code, option label, lesson.code)
+rồi tạo mới hoặc cập nhật cho khớp với file JSON, nên chạy lại nhiều lần không sinh bản ghi trùng.
+Câu hỏi và bài giảng có trong database nhưng đã bị xoá khỏi file sẽ bị tắt (is_active = false)
+chứ không xoá, vì có thể đã có lượt trả lời hoặc tiến độ học tham chiếu tới.
+
+Kỹ năng tiên quyết khai báo trong skills.json ("prerequisites": [mã kỹ năng]) được đồng bộ
+đúng như file: thêm cái mới, bỏ cái đã xoá khỏi file.
+
+Bài giảng: lessons.json chứa thông tin bài, nội dung markdown nằm ở lessons/<code>.md.
+Không có lessons.json thì bỏ qua phần bài giảng. Toàn bộ dữ liệu được kiểm tra trước khi
+ghi vào database; gặp lỗi thì dừng và báo mã gây lỗi.
 """
 
 import argparse
 import json
+import re
 from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.db import SessionLocal
 from app.models.content import Passage, Question, QuestionOption, Skill, Subject
+from app.models.learning import Lesson, SkillPrerequisite, VideoProvider
 
 DEFAULT_DATA_DIR = Path(__file__).resolve().parents[2] / "data" / "courses" / "toeic-p56"
 OPTION_LABELS = ("A", "B", "C", "D")
 BKT_FIELDS = ("p_init", "p_learn", "p_guess", "p_slip")
+LESSON_CODE_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
+YOUTUBE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
 
 
 def _load(data_dir: Path, name: str) -> Any:
@@ -54,6 +65,196 @@ def _validate_question(item: dict[str, Any]) -> None:
         raise ValueError(f"{code}: thiếu explanation")
 
 
+def _validate_prerequisites(skills_data: list[dict[str, Any]]) -> dict[str, list[str]]:
+    """Kiểm tra kỹ năng tiên quyết, trả về {mã kỹ năng: [mã tiên quyết]}."""
+    codes = {item["code"] for item in skills_data}
+    graph: dict[str, list[str]] = {}
+    for item in skills_data:
+        code = item["code"]
+        prerequisites = item.get("prerequisites", [])
+        if not isinstance(prerequisites, list):
+            raise ValueError(f"{code}: prerequisites phải là danh sách mã kỹ năng")
+        if len(set(prerequisites)) != len(prerequisites):
+            raise ValueError(f"{code}: kỹ năng tiên quyết bị lặp")
+        for prerequisite in prerequisites:
+            if prerequisite == code:
+                raise ValueError(f"{code}: kỹ năng không thể là tiên quyết của chính nó")
+            if prerequisite not in codes:
+                raise ValueError(
+                    f"{code}: kỹ năng tiên quyết '{prerequisite}' không có trong skills.json "
+                    "của môn này"
+                )
+        graph[code] = prerequisites
+
+    # Tìm vòng bằng DFS: gặp lại đỉnh đang nằm trên đường đi hiện tại là có vòng
+    visiting: list[str] = []
+    done: set[str] = set()
+
+    def visit(code: str) -> None:
+        if code in done:
+            return
+        if code in visiting:
+            cycle = [*visiting[visiting.index(code) :], code]
+            raise ValueError(f"Kỹ năng tiên quyết tạo thành vòng: {' -> '.join(cycle)}")
+        visiting.append(code)
+        for prerequisite in graph[code]:
+            visit(prerequisite)
+        visiting.pop()
+        done.add(code)
+
+    for code in graph:
+        visit(code)
+    return graph
+
+
+def _validate_video(code: str, video: Any) -> None:
+    if video is None:
+        return
+    if not isinstance(video, dict) or set(video) != {"provider", "id", "source", "duration_sec"}:
+        raise ValueError(f"{code}: video cần đủ provider, id, source, duration_sec hoặc là null")
+    if video["provider"] not in {p.value for p in VideoProvider}:
+        raise ValueError(f"{code}: video provider '{video['provider']}' không được hỗ trợ")
+    if video["provider"] == VideoProvider.YOUTUBE and not (
+        isinstance(video["id"], str) and YOUTUBE_ID_RE.fullmatch(video["id"])
+    ):
+        raise ValueError(f"{code}: mã video YouTube '{video['id']}' không hợp lệ (cần 11 ký tự)")
+    if not isinstance(video["source"], str) or not video["source"].strip():
+        raise ValueError(f"{code}: video thiếu nguồn (source)")
+    duration = video["duration_sec"]
+    if isinstance(duration, bool) or not isinstance(duration, int) or duration <= 0:
+        raise ValueError(f"{code}: duration_sec phải là số nguyên dương")
+
+
+def _load_lessons(data_dir: Path, skill_codes: set[str]) -> list[dict[str, Any]] | None:
+    """Đọc và kiểm tra lessons.json kèm nội dung markdown. None nếu môn chưa có bài giảng."""
+    if not (data_dir / "lessons.json").exists():
+        return None
+    lessons = _load(data_dir, "lessons.json")
+    seen_codes: set[str] = set()
+    seen_positions: set[tuple[str, int]] = set()
+    for item in lessons:
+        code = item["code"]
+        if not isinstance(code, str) or not LESSON_CODE_RE.fullmatch(code):
+            raise ValueError(f"{code}: mã bài chỉ gồm chữ thường, số, '_' và '-'")
+        if code in seen_codes:
+            raise ValueError(f"{code}: mã bài bị trùng")
+        seen_codes.add(code)
+        if item["skill"] not in skill_codes:
+            raise ValueError(f"{code}: kỹ năng '{item['skill']}' không có trong skills.json")
+        if not isinstance(item.get("title"), str) or not item["title"].strip():
+            raise ValueError(f"{code}: thiếu title")
+        position = item["position"]
+        if isinstance(position, bool) or not isinstance(position, int) or position < 1:
+            raise ValueError(f"{code}: position phải là số nguyên từ 1")
+        if (item["skill"], position) in seen_positions:
+            raise ValueError(f"{code}: trùng position {position} trong kỹ năng '{item['skill']}'")
+        seen_positions.add((item["skill"], position))
+        _validate_video(code, item.get("video"))
+
+        body_path = data_dir / "lessons" / f"{code}.md"
+        if not body_path.is_file():
+            raise ValueError(f"{code}: thiếu file nội dung lessons/{code}.md")
+        body = body_path.read_text(encoding="utf-8").strip()
+        if not body:
+            raise ValueError(f"{code}: file nội dung lessons/{code}.md đang trống")
+        item["body"] = body
+
+    missing = sorted(skill_codes - {item["skill"] for item in lessons})
+    if missing:
+        raise ValueError(f"Kỹ năng chưa có bài giảng: {', '.join(missing)}")
+    return lessons
+
+
+def _sync_prerequisites(
+    db: Session,
+    graph: dict[str, list[str]],
+    skills_by_code: dict[str, Skill],
+    stats: Counter[str],
+) -> None:
+    wanted = {
+        (skills_by_code[code].id, skills_by_code[prerequisite].id)
+        for code, prerequisites in graph.items()
+        for prerequisite in prerequisites
+    }
+    file_skill_ids = [skill.id for skill in skills_by_code.values()]
+    current = {
+        (row.skill_id, row.prerequisite_id): row
+        for row in db.scalars(
+            select(SkillPrerequisite).where(SkillPrerequisite.skill_id.in_(file_skill_ids))
+        )
+    }
+    for key, row in current.items():
+        if key not in wanted:
+            db.delete(row)
+            stats["prerequisites_removed"] += 1
+    for skill_id, prerequisite_id in sorted(wanted - current.keys()):
+        db.add(SkillPrerequisite(skill_id=skill_id, prerequisite_id=prerequisite_id))
+        stats["prerequisites_added"] += 1
+    db.flush()
+
+
+def _sync_lessons(
+    db: Session,
+    subject: Subject,
+    lessons_data: list[dict[str, Any]],
+    skills_by_code: dict[str, Skill],
+    stats: Counter[str],
+) -> None:
+    file_codes = {item["code"] for item in lessons_data}
+    subject_lessons = list(
+        db.scalars(select(Lesson).join(Skill).where(Skill.subject_id == subject.id))
+    )
+
+    # Bài đã bị xoá khỏi file: tắt trước để nhả vị trí cho bài khác
+    for lesson in subject_lessons:
+        if lesson.code not in file_codes and lesson.is_active:
+            lesson.is_active = False
+            stats["lessons_deactivated"] += 1
+    db.flush()
+
+    existing = {
+        lesson.code: lesson
+        for lesson in db.scalars(select(Lesson).where(Lesson.code.in_(file_codes)))
+    }
+    planned: list[tuple[dict[str, Any], dict[str, Any]]] = []
+    moved = False
+    for item in lessons_data:
+        video = item.get("video")
+        values = {
+            "skill_id": skills_by_code[item["skill"]].id,
+            "title": item["title"],
+            "position": item["position"],
+            "body": item["body"],
+            "video_provider": VideoProvider(video["provider"]) if video else None,
+            "video_id": video["id"] if video else None,
+            "video_source": video["source"] if video else None,
+            "duration_sec": video["duration_sec"] if video else None,
+            "is_active": True,
+        }
+        planned.append((item, values))
+        lesson = existing.get(item["code"])
+        # Bài đổi kỹ năng hoặc vị trí: tạm tắt để các bài đổi chỗ cho nhau không vướng
+        # unique (skill_id, position) của bài đang dùng
+        if (
+            lesson is not None
+            and lesson.is_active
+            and ((lesson.skill_id, lesson.position) != (values["skill_id"], values["position"]))
+        ):
+            lesson.is_active = False
+            moved = True
+    if moved:
+        db.flush()
+
+    for item, values in planned:
+        lesson = existing.get(item["code"])
+        if lesson is None:
+            db.add(Lesson(code=item["code"], **values))
+            stats["lessons_created"] += 1
+        elif _apply(lesson, values):
+            stats["lessons_updated"] += 1
+    db.flush()
+
+
 def seed(db: Session, data_dir: Path = DEFAULT_DATA_DIR) -> Counter[str]:
     """Upsert môn học, kỹ năng, đoạn văn, câu hỏi và phương án. Không commit; trả về thống kê."""
     stats: Counter[str] = Counter()
@@ -65,6 +266,8 @@ def seed(db: Session, data_dir: Path = DEFAULT_DATA_DIR) -> Counter[str]:
     questions_data = _load(data_dir, "questions.json")
     for item in questions_data:
         _validate_question(item)
+    prerequisite_graph = _validate_prerequisites(skills_data)
+    lessons_data = _load_lessons(data_dir, {item["code"] for item in skills_data})
 
     subject = db.scalar(select(Subject).where(Subject.code == subject_data["code"]))
     subject_values = {"name": subject_data["name"], "description": subject_data.get("description")}
@@ -174,8 +377,11 @@ def seed(db: Session, data_dir: Path = DEFAULT_DATA_DIR) -> Counter[str]:
     for question in stale:
         question.is_active = False
         stats["questions_deactivated"] += 1
-
     db.flush()
+
+    _sync_prerequisites(db, prerequisite_graph, skills_by_code, stats)
+    if lessons_data is not None:
+        _sync_lessons(db, subject, lessons_data, skills_by_code, stats)
     return stats
 
 
@@ -192,10 +398,20 @@ def main() -> None:
         skills = subject.skills if subject else []
         n_skills = len(skills)
         n_questions = sum(1 for s in skills for q in s.questions if q.is_active)
+        n_lessons = (
+            db.scalar(
+                select(func.count())
+                .select_from(Lesson)
+                .join(Skill)
+                .where(Skill.subject_id == subject.id, Lesson.is_active.is_(True))
+            )
+            if subject
+            else 0
+        )
 
     changes = ", ".join(f"{k}={v}" for k, v in sorted(stats.items())) or "không có thay đổi"
     print(f"Seed TOEIC xong: {changes}")
-    print(f"Hiện có {n_skills} kỹ năng, {n_questions} câu hỏi trong môn.")
+    print(f"Hiện có {n_skills} kỹ năng, {n_questions} câu hỏi, {n_lessons} bài giảng trong môn.")
 
 
 if __name__ == "__main__":

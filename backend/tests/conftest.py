@@ -37,3 +37,17 @@ def client():
     with engine.begin() as c:
         for t in reversed(Base.metadata.sorted_tables):
             c.execute(t.delete())
+
+
+@pytest.fixture
+def db():
+    """Session nối thẳng vào database test; xoá sạch dữ liệu sau mỗi test."""
+    session = TestSession()
+    try:
+        yield session
+    finally:
+        session.rollback()
+        session.close()
+        with engine.begin() as c:
+            for t in reversed(Base.metadata.sorted_tables):
+                c.execute(t.delete())

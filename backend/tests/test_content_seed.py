@@ -5,25 +5,10 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
-from app.core.db import Base
 from app.models.activity import Attempt, PracticeSession
 from app.models.content import Passage, Question, QuestionOption, Skill, Subject
 from app.models.user import User
 from scripts.seed_toeic import DEFAULT_DATA_DIR, seed
-from tests.conftest import TestSession, engine
-
-
-@pytest.fixture
-def db():
-    session = TestSession()
-    try:
-        yield session
-    finally:
-        session.rollback()
-        session.close()
-        with engine.begin() as c:
-            for t in reversed(Base.metadata.sorted_tables):
-                c.execute(t.delete())
 
 
 def _count(db, model, *where):
