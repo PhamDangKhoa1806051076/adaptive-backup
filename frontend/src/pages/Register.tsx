@@ -2,6 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import * as authApi from "../api/auth";
+import { extractApiErrorMessage } from "../api/errors";
 import type { RegisterRequest, UserOut } from "../api/types";
 import { useAuth } from "../auth/useAuth";
 import { Alert } from "../components/ui/Alert";
@@ -125,7 +126,7 @@ export function Register() {
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
           {registerMutation.isError ? (
             <Alert variant="error">
-              {authApi.extractApiErrorMessage(
+              {extractApiErrorMessage(
                 registerMutation.error,
                 "Đăng ký thất bại. Vui lòng thử lại."
               )}

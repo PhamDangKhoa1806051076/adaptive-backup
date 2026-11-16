@@ -9,15 +9,34 @@ const ROLE_LABELS: Record<UserRole, string> = {
   admin: "Quản trị viên",
 };
 
+interface NavMenuItem {
+  to: string;
+  label: string;
+  end?: boolean;
+}
+
+const NAV_MENU_ITEMS: ReadonlyArray<NavMenuItem> = [
+  { to: "/", label: "Trang chủ", end: true },
+  { to: "/practice", label: "Luyện tập" },
+  { to: "/mastery", label: "Năng lực" },
+];
+
 interface UpcomingMenuItem {
   label: string;
 }
 
 const UPCOMING_MENU_ITEMS: ReadonlyArray<UpcomingMenuItem> = [
   { label: "Khóa học" },
-  { label: "Luyện tập" },
   { label: "Lộ trình học" },
 ];
+
+function getNavLinkClassName({ isActive }: { isActive: boolean }): string {
+  return `flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
+    isActive
+      ? "bg-indigo-50 text-indigo-700"
+      : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+  }`;
+}
 
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   return (
@@ -25,20 +44,17 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
         Danh mục
       </p>
-      <NavLink
-        to="/"
-        end
-        onClick={onNavigate}
-        className={({ isActive }) =>
-          `flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
-            isActive
-              ? "bg-indigo-50 text-indigo-700"
-              : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-          }`
-        }
-      >
-        <span>Trang chủ</span>
-      </NavLink>
+      {NAV_MENU_ITEMS.map((item) => (
+        <NavLink
+          key={item.to}
+          to={item.to}
+          end={item.end}
+          onClick={onNavigate}
+          className={getNavLinkClassName}
+        >
+          <span>{item.label}</span>
+        </NavLink>
+      ))}
 
       <div className="mt-4 space-y-1">
         <p className="px-3 pb-1 text-xs font-semibold uppercase tracking-wider text-slate-400">

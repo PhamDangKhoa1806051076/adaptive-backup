@@ -1,4 +1,4 @@
-import { extractApiErrorMessage } from "../api/auth";
+import { extractApiErrorMessage } from "../api/errors";
 import type { UserRole } from "../api/types";
 import { useAuth } from "../auth/useAuth";
 import { Alert } from "../components/ui/Alert";

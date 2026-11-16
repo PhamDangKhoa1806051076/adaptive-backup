@@ -3,7 +3,10 @@ import { ProtectedRoute } from "./auth/ProtectedRoute";
 import { AppLayout } from "./layouts/AppLayout";
 import { Home } from "./pages/Home";
 import { Login } from "./pages/Login";
+import { Mastery } from "./pages/Mastery";
 import { NotFound } from "./pages/NotFound";
+import { PracticeSession } from "./pages/PracticeSession";
+import { PracticeSetup } from "./pages/PracticeSetup";
 import { Register } from "./pages/Register";
 
 export const router = createBrowserRouter([
@@ -24,6 +27,18 @@ export const router = createBrowserRouter([
           {
             path: "/",
             element: <Home />,
+          },
+          {
+            path: "/practice",
+            element: <PracticeSetup />,
+          },
+          {
+            path: "/practice/sessions/:id",
+            element: <PracticeSession />,
+          },
+          {
+            path: "/mastery",
+            element: <Mastery />,
           },
         ],
       },
