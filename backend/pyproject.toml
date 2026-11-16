@@ -7,23 +7,24 @@ name = "backend"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
-    "fastapi",
-    "uvicorn[standard]",
-    "sqlalchemy>=2",
-    "psycopg[binary]",
-    "alembic",
-    "pydantic-settings",
-    "pwdlib[bcrypt]",
-    "pyjwt",
-    "python-multipart",
-    "email-validator",
+    "fastapi==0.162.7",
+    "uvicorn[standard]==0.54.0",
+    "sqlalchemy==2.1.8",
+    "psycopg[binary]==3.3.9",
+    "alembic==1.20.1",
+    "pydantic-settings==2.16.3",
+    "pwdlib[bcrypt]==0.4.0",
+    "bcrypt==5.0.0",
+    "pyjwt==2.15.1",
+    "python-multipart==0.0.33",
+    "email-validator==2.3.0",
 ]
 
 [project.optional-dependencies]
 dev = [
-    "pytest",
-    "httpx",
-    "ruff",
+    "pytest==9.2.0",
+    "httpx==0.28.1",
+    "ruff==0.17.5",
 ]
 
 [tool.setuptools.packages.find]

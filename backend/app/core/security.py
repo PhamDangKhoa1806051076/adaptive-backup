@@ -4,7 +4,7 @@ from typing import Any
 import jwt
 from jwt.exceptions import InvalidTokenError
 from pwdlib import PasswordHash
-from pwdlib.exceptions import UnknownHashError
+from pwdlib.exceptions import PwdlibError
 from pwdlib.hashers.bcrypt import BcryptHasher
 
 from app.core.config import settings
@@ -46,7 +46,7 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
         return False
     try:
         return password_hash.verify(plain_password, hashed_password)
-    except (UnknownHashError, ValueError):
+    except (PwdlibError, ValueError):
         return False
 
 
