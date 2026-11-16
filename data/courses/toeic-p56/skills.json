@@ -17,12 +17,18 @@
   {
     "code": "verb_passive",
     "name": "Câu bị động",
-    "description": "Dùng bị động khi chủ ngữ chịu tác động, không tự thực hiện hành động. Công thức: be + V3/ed, với 'be' chia theo thì: is/are + V3, was/were + V3, will be + V3, và sau động từ khuyết thiếu: must/can/should + be + V3."
+    "description": "Dùng bị động khi chủ ngữ chịu tác động, không tự thực hiện hành động. Công thức: be + V3/ed, với 'be' chia theo thì: is/are + V3, was/were + V3, will be + V3, và sau động từ khuyết thiếu: must/can/should + be + V3.",
+    "prerequisites": [
+      "verb_tense_basic"
+    ]
   },
   {
     "code": "conj_vs_prep",
     "name": "Liên từ hay giới từ",
-    "description": "Sau liên từ (although, because, while) là một mệnh đề có chủ ngữ và động từ. Sau giới từ (despite, in spite of, because of, due to) là danh từ hoặc cụm danh từ. Xác định phía sau chỗ trống là mệnh đề hay cụm danh từ, rồi chọn theo nghĩa (nguyên nhân hay nhượng bộ)."
+    "description": "Sau liên từ (although, because, while) là một mệnh đề có chủ ngữ và động từ. Sau giới từ (despite, in spite of, because of, due to) là danh từ hoặc cụm danh từ. Xác định phía sau chỗ trống là mệnh đề hay cụm danh từ, rồi chọn theo nghĩa (nguyên nhân hay nhượng bộ).",
+    "prerequisites": [
+      "verb_tense_basic"
+    ]
   },
   {
     "code": "pronoun",
@@ -32,12 +38,18 @@
   {
     "code": "relative_clause",
     "name": "Mệnh đề quan hệ",
-    "description": "who thay cho người, which thay cho vật, whose + danh từ chỉ sở hữu, where thay cho nơi chốn (= in/at which), that thay cho who/which trong mệnh đề xác định. Mệnh đề có dấu phẩy (không xác định) không dùng that. whom chỉ làm tân ngữ."
+    "description": "who thay cho người, which thay cho vật, whose + danh từ chỉ sở hữu, where thay cho nơi chốn (= in/at which), that thay cho who/which trong mệnh đề xác định. Mệnh đề có dấu phẩy (không xác định) không dùng that. whom chỉ làm tân ngữ.",
+    "prerequisites": [
+      "pronoun"
+    ]
   },
   {
     "code": "comparative",
     "name": "So sánh",
-    "description": "So sánh hơn: adj-er / more + adj + than. So sánh nhất: the + adj-est / the most + adj. So sánh bằng: as + adj nguyên mẫu + as. Nhấn mạnh so sánh hơn bằng much, far, significantly (không dùng very). Cấu trúc 'the + so sánh hơn, the + so sánh hơn' nghĩa là càng… càng…."
+    "description": "So sánh hơn: adj-er / more + adj + than. So sánh nhất: the + adj-est / the most + adj. So sánh bằng: as + adj nguyên mẫu + as. Nhấn mạnh so sánh hơn bằng much, far, significantly (không dùng very). Cấu trúc 'the + so sánh hơn, the + so sánh hơn' nghĩa là càng… càng….",
+    "prerequisites": [
+      "pos_adverb"
+    ]
   },
   {
     "code": "vocab_collocation",
@@ -47,6 +59,11 @@
   {
     "code": "p6_text_completion",
     "name": "Hoàn thành đoạn văn (Part 6)",
-    "description": "Điền từ vào email, thông báo, quảng cáo. Ngoài ngữ pháp trong câu, cần đọc câu trước và sau chỗ trống: thì phải khớp với mốc thời gian của cả đoạn, từ nối (however, therefore, fortunately) phải khớp quan hệ ý giữa hai câu."
+    "description": "Điền từ vào email, thông báo, quảng cáo. Ngoài ngữ pháp trong câu, cần đọc câu trước và sau chỗ trống: thì phải khớp với mốc thời gian của cả đoạn, từ nối (however, therefore, fortunately) phải khớp quan hệ ý giữa hai câu.",
+    "prerequisites": [
+      "verb_tense_basic",
+      "conj_vs_prep",
+      "pronoun"
+    ]
   }
 ]
