@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 from app.models.activity import Attempt, PracticeSession, PracticeSessionQuestion
 from app.models.content import Question, QuestionOption, Skill, Subject
 from app.modules.bkt import service as bkt_service
+from app.modules.path import service as path_service
 from app.modules.practice.schemas import (
     OptionFeedbackOut,
     PassageOut,
@@ -310,8 +311,14 @@ def submit_answer(
     user_id: int,
     session_id: int,
     data: SubmitAnswerIn,
+    now: datetime | None = None,
 ) -> SubmitAnswerOut:
-    """Record an answer for a question served in this session and return feedback."""
+    """Record an answer for a question served in this session and return feedback.
+
+    `now` is the time of the answer, used for answered_at and the review schedule.
+    Tests and the sample-data script pass it to replay answers at a chosen time.
+    """
+    now = now or datetime.now(UTC)
     session = _load_owned_session(db, session_id, user_id, lock=True)
     if session.finished_at is not None:
         raise ConflictError("Phiên luyện tập đã kết thúc")
@@ -352,6 +359,8 @@ def submit_answer(
         session.correct += 1
     try:
         mastery = bkt_service.apply_attempt(db, user_id, question.skill, is_correct)
+        # Cùng transaction với lượt trả lời và BKT: lỗi thì cả ba cùng rollback.
+        path_service.update_review(db, user_id, question.skill_id, mastery.after, is_correct, now)
         attempt = Attempt(
             session_id=session.id,
             user_id=user_id,
@@ -363,6 +372,7 @@ def submit_answer(
             p_mastery_before=mastery.before,
             p_mastery_after=mastery.after,
             predicted_correct=mastery.predicted,
+            answered_at=now,
         )
         db.add(attempt)
         db.commit()
