@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { extractApiErrorMessage } from "../api/auth";
+import { extractApiErrorMessage } from "../api/errors";
 import { useAuth } from "../auth/useAuth";
 import { Alert } from "../components/ui/Alert";
 import { Button } from "../components/ui/Button";

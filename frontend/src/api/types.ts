@@ -35,3 +35,156 @@ export interface ValidationErrorItem {
 export interface ApiErrorBody {
   detail?: string | ValidationErrorItem[];
 }
+
+export interface SubjectOut {
+  id: number;
+  code: string;
+  name: string;
+  description: string | null;
+  skill_count: number;
+  question_count: number;
+}
+
+export interface SkillOut {
+  id: number;
+  subject_id: number;
+  code: string;
+  name: string;
+  description: string | null;
+  question_count: number;
+}
+
+export interface PassageOut {
+  id: number;
+  content: string;
+}
+
+export type QuestionType = "single_choice";
+
+export type PracticeMode = "practice";
+
+export interface PracticeOptionOut {
+  id: number;
+  label: string;
+  content: string;
+}
+
+export interface PracticeQuestionOut {
+  id: number;
+  code: string;
+  skill_id: number;
+  skill_code: string | null;
+  skill_name: string | null;
+  type: QuestionType;
+  content: string;
+  passage: PassageOut | null;
+  difficulty: number;
+  options: PracticeOptionOut[];
+}
+
+export interface PracticeSessionCreateIn {
+  subject_id: number;
+  skill_ids?: number[] | null;
+  size?: number;
+}
+
+export interface PracticeSessionOut {
+  id: number;
+  subject_id: number;
+  mode: PracticeMode;
+  started_at: string;
+  finished_at: string | null;
+  total: number;
+  correct: number;
+}
+
+export interface PracticeSessionStartOut {
+  session: PracticeSessionOut;
+  questions: PracticeQuestionOut[];
+}
+
+export interface PracticeSessionSummaryOut extends PracticeSessionOut {
+  submitted: number;
+}
+
+export interface PracticeSessionListParams {
+  subject_id?: number;
+  status?: "active" | "finished";
+  limit?: number;
+}
+
+export interface SubmitAnswerIn {
+  question_id: number;
+  option_id: number | null;
+  time_spent_ms: number;
+}
+
+export interface OptionFeedbackOut {
+  id: number;
+  label: string;
+  content: string;
+  is_correct: boolean;
+  rationale: string | null;
+}
+
+export interface QuestionFeedbackOut {
+  question_id: number;
+  correct_option_id: number;
+  correct_option_label: string;
+  explanation: string;
+  options: OptionFeedbackOut[];
+}
+
+export interface SubmitAnswerOut extends QuestionFeedbackOut {
+  attempt_id: number;
+  session_id: number;
+  selected_option_id: number | null;
+  is_correct: boolean;
+  selected_option_rationale: string | null;
+  mastery_before: number | null;
+  mastery_after: number | null;
+}
+
+export interface ResultCounts {
+  total: number;
+  answered: number;
+  skipped: number;
+  unanswered: number;
+  correct: number;
+  score: number;
+  accuracy: number;
+}
+
+export interface SkillResultOut extends ResultCounts {
+  skill_id: number;
+  skill_code: string;
+  skill_name: string;
+  avg_time_spent_ms: number;
+}
+
+export interface PracticeSessionFinishOut extends ResultCounts {
+  session_id: number;
+  subject_id: number;
+  started_at: string;
+  finished_at: string;
+  by_skill: SkillResultOut[];
+}
+
+export interface PracticeSessionDetailOut {
+  session: PracticeSessionOut;
+  questions: PracticeQuestionOut[];
+  answers: SubmitAnswerOut[];
+  result: PracticeSessionFinishOut | null;
+  unanswered_feedbacks: QuestionFeedbackOut[];
+}
+
+export type MasteryStatus = "not_started" | "learning" | "mastered";
+
+export interface SkillMasteryOut {
+  skill_id: number;
+  skill_name: string;
+  p_mastery: number;
+  predicted_correct: number;
+  attempts_count: number;
+  status: MasteryStatus;
+}

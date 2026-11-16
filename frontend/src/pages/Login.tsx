@@ -2,6 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import * as authApi from "../api/auth";
+import { extractApiErrorMessage } from "../api/errors";
 import type { LoginRequest, TokenOut } from "../api/types";
 import { useAuth } from "../auth/useAuth";
 import { Alert } from "../components/ui/Alert";
@@ -163,7 +164,7 @@ export function Login() {
                 </div>
               }
             >
-              {authApi.extractApiErrorMessage(
+              {extractApiErrorMessage(
                 authError,
                 "Không thể khôi phục phiên đăng nhập trước đó."
               )}
@@ -182,7 +183,7 @@ export function Login() {
 
           {loginMutation.isError ? (
             <Alert variant="error">
-              {authApi.extractApiErrorMessage(
+              {extractApiErrorMessage(
                 loginMutation.error,
                 "Đăng nhập thất bại. Vui lòng thử lại."
               )}
