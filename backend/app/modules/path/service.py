@@ -391,8 +391,10 @@ def plan_adaptive_session(
     """Choose question ids, in serving order, for an adaptive practice session.
 
     Main skill = the first suggestion that is not RESUME (a lesson suggestion counts as its
-    skill). Fallback skills = unlocked, not yet mastered, weakest first. Review skills = due
-    for review, most overdue first. Read-only: the caller creates the session.
+    skill). Fallback skills = unlocked, not yet mastered, weakest first (rule 5); then
+    mastered skills that are not due, lowest p first (rule 6), so a learner who has mastered
+    most skills still gets a full session. Review skills = due for review, most overdue first.
+    Read-only: the caller creates the session.
     """
     state = load_learner_state(db, user_id, subject_id)
     skills = {s.skill_id: s for s in state.skills}
@@ -402,12 +404,20 @@ def plan_adaptive_session(
         (s.skill_id for s in suggestions if s.reason != ReasonCode.RESUME and s.skill_id),
         None,
     )
-    fallback = [s.skill_id for s in policy.unlocked_weakest_first(skills) if s.skill_id != main]
-    main_skills = ([main] if main is not None else []) + fallback
     due = sorted(
         (s for s in state.skills if s.due_at is not None and s.due_at <= now),
         key=lambda s: (s.due_at, s.skill_id),
     )
+    due_ids = {s.skill_id for s in due}
+    weakest = [s.skill_id for s in policy.unlocked_weakest_first(skills)]
+    # Kỹ năng đến hạn để dành cho ô ôn, không đưa vào dự phòng
+    early = [
+        s.skill_id
+        for s in sorted(state.skills, key=lambda s: (s.p, s.skill_id))
+        if s.mastered and s.skill_id not in due_ids
+    ]
+    fallback = [skill_id for skill_id in weakest + early if skill_id != main]
+    main_skills = ([main] if main is not None else []) + fallback
     review_skills = [s.skill_id for s in due if s.skill_id != main]
 
     rows = db.execute(

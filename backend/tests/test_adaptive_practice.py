@@ -135,6 +135,36 @@ def test_due_review_skill_is_served_at_position_three(client):
     assert served[2] == skills["pos_adverb"]
 
 
+def test_full_session_when_every_skill_is_mastered(client):
+    subject_id, skills = _seed_toeic()
+    email = "learner@test.com"
+    headers = _register_and_login(client, email=email)
+    with TestSession() as db:
+        user_id = db.scalar(select(User.id).where(User.email == email))
+        for code, skill_id in skills.items():
+            # pos_noun thấp nhất nên là kỹ năng ôn sớm chính; chưa kỹ năng nào đến hạn ôn
+            p = 0.96 if code == "pos_noun" else 0.99
+            db.add(
+                SkillMastery(
+                    user_id=user_id,
+                    skill_id=skill_id,
+                    p_mastery=p,
+                    attempts_count=3,
+                    correct_count=3,
+                )
+            )
+        db.commit()
+
+    r = _start(client, headers, {"subject_id": subject_id, "mode": "adaptive", "size": 10})
+
+    assert r.status_code == 201
+    served = _skill_of_questions([q["id"] for q in r.json()["questions"]])
+    # Ngân hàng một kỹ năng không đủ 10 câu: phần còn lại lấy từ kỹ năng đã thành thạo khác
+    assert len(served) == 10
+    assert served[0] == skills["pos_noun"]
+    assert len(set(served)) > 1
+
+
 def test_new_adaptive_session_closes_the_open_one(client):
     subject_id, _ = _seed_toeic()
     headers = _register_and_login(client)

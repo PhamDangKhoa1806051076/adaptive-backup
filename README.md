@@ -17,7 +17,7 @@ Khóa đầu tiên: TOEIC Reading Part 5–6. Mô hình nội dung dùng chung c
 ## Trạng thái
 
 - **Backend**: đã có các module/endpoint `/health`, xác thực JWT (`/auth`), nội dung học (`/subjects`), bài giảng & tiến độ học (`/subjects/{id}/lessons`, `/lessons`, cài đặt trong `app/modules/lessons/`), luyện tập (`/practice`, hai chế độ: `practice` người học tự chọn kỹ năng, `adaptive` hệ thống tự chọn câu theo lộ trình), theo dõi làm chủ kỹ năng BKT (`/mastery`, cài đặt trong `app/modules/bkt/`), lộ trình học cá nhân hóa (`/recommendations`: gợi ý việc nên học tiếp, lịch ôn ngắt quãng, chọn câu cho phiên thích ứng; cài đặt trong `app/modules/path/`), Alembic migrations (`migrations/`), script seed TOEIC Part 5–6 (`scripts/seed_toeic.py`), và bộ kiểm thử `pytest`. Module `analytics/` hiện vẫn là khung rỗng chưa triển khai.
-- **Frontend**: đã có giao diện xác thực (đăng nhập, đăng ký, trang chủ hồ sơ người dùng, bố cục điều hướng); các màn hình khóa học, luyện tập, lộ trình học đang để trạng thái sắp ra mắt.
+- **Frontend**: đã có giao diện xác thực (đăng nhập, đăng ký), trang chủ hồ sơ người dùng, bố cục điều hướng, khóa học và bài giảng (video YouTube, theo dõi tiến độ xem), luyện tập theo kỹ năng (`/practice`), năng lực kỹ năng (`/mastery`). Giao diện lộ trình học (khối gợi ý việc nên học tiếp, nút luyện thông minh) chưa làm.
 - **CI**: chưa bật.
 
 ## Yêu cầu môi trường
