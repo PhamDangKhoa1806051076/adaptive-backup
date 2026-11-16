@@ -16,10 +16,11 @@ class SubjectNotFoundError(Exception):
 
 @dataclass(frozen=True)
 class MasteryUpdate:
-    """p(L) trước và sau khi cập nhật một lượt trả lời."""
+    """p(L) trước, sau và xác suất dự đoán đúng khi cập nhật một lượt trả lời."""
 
     before: float
     after: float
+    predicted: float
 
 
 def apply_attempt(
@@ -48,6 +49,7 @@ def apply_attempt(
     ).one()
 
     before = row.p_mastery
+    predicted = engine.predict_correct(before, skill.p_guess, skill.p_slip)
     row.p_mastery = engine.update(
         p=before,
         correct=is_correct,
@@ -59,7 +61,7 @@ def apply_attempt(
     if is_correct:
         row.correct_count += 1
     db.flush()
-    return MasteryUpdate(before=before, after=row.p_mastery)
+    return MasteryUpdate(before=before, after=row.p_mastery, predicted=predicted)
 
 
 def list_subject_mastery(

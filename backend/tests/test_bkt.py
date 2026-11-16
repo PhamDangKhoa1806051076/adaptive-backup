@@ -551,3 +551,122 @@ def test_concurrent_first_updates_do_not_conflict_or_lose_updates(client):
     with TestSession() as db:
         row = db.scalar(select(SkillMastery).where(SkillMastery.skill_id == noun_id))
         assert (row.attempts_count, row.correct_count) == (2, 2)
+
+
+def test_attempt_persists_mastery_snapshot_and_predicted_correct(client):
+    """Attempt stores p_mastery_before, p_mastery_after, and pre-update predicted_correct."""
+    subject_id, skill_map = _seed_toeic()
+    noun_id = skill_map["pos_noun"]
+    q_opts = _get_question_options_map(noun_id)
+    headers = _register_and_login(client)
+
+    with TestSession() as db:
+        skill = db.get(Skill, noun_id)
+        p_guess, p_slip = skill.p_guess, skill.p_slip
+
+    r_start = client.post(
+        "/practice/sessions",
+        json={"subject_id": subject_id, "skill_ids": [noun_id], "size": 3},
+        headers=headers,
+    )
+    assert r_start.status_code == 201
+    session_id = r_start.json()["session"]["id"]
+    questions = r_start.json()["questions"]
+
+    outcomes = [
+        (questions[0]["id"], q_opts[questions[0]["id"]][0]),  # correct
+        (questions[1]["id"], q_opts[questions[1]["id"]][1]),  # wrong
+        (questions[2]["id"], None),  # skipped
+    ]
+    responses = []
+    for q_id, opt_id in outcomes:
+        r = client.post(
+            f"/practice/sessions/{session_id}/answers",
+            json={"question_id": q_id, "option_id": opt_id, "time_spent_ms": 1000},
+            headers=headers,
+        )
+        assert r.status_code == 200
+        responses.append(r.json())
+
+    with TestSession() as db:
+        attempts = list(
+            db.scalars(
+                select(Attempt)
+                .where(Attempt.session_id == session_id)
+                .order_by(Attempt.answered_at, Attempt.id)
+            )
+        )
+        assert len(attempts) == 3
+        for attempt, resp in zip(attempts, responses, strict=True):
+            assert attempt.p_mastery_before == pytest.approx(resp["mastery_before"])
+            assert attempt.p_mastery_after == pytest.approx(resp["mastery_after"])
+            expected_predicted = engine.predict_correct(attempt.p_mastery_before, p_guess, p_slip)
+            assert attempt.predicted_correct == pytest.approx(expected_predicted)
+
+
+def test_attempt_mastery_db_check_constraints(client):
+    """DB check constraints allow NULL and [0, 1], and reject out-of-range mastery values."""
+    subject_id, skill_map = _seed_toeic()
+    noun_id = skill_map["pos_noun"]
+    _register_and_login(client)
+
+    with TestSession() as db:
+        user_id = db.scalar(select(User.id))
+        questions = list(
+            db.scalars(select(Question).where(Question.skill_id == noun_id).order_by(Question.id))
+        )
+        sess = PracticeSession(user_id=user_id, subject_id=subject_id, total=len(questions))
+        db.add(sess)
+        db.flush()
+
+        # NULL and boundary values [0.0, 1.0] are allowed
+        valid_cases = [
+            (None, None, None),
+            (0.0, 1.0, 0.5),
+            (1.0, 0.0, 0.0),
+        ]
+        for q, (before, after, pred) in zip(questions[:3], valid_cases, strict=True):
+            db.add(
+                Attempt(
+                    session_id=sess.id,
+                    user_id=user_id,
+                    question_id=q.id,
+                    skill_id=noun_id,
+                    selected_option_id=None,
+                    is_correct=False,
+                    time_spent_ms=500,
+                    p_mastery_before=before,
+                    p_mastery_after=after,
+                    predicted_correct=pred,
+                )
+            )
+        db.commit()
+
+        # Out-of-bounds values violate check constraints on each column
+        q_bad = questions[3]
+        invalid_cases = [
+            (-0.01, 0.5, 0.5),
+            (1.01, 0.5, 0.5),
+            (0.5, -0.01, 0.5),
+            (0.5, 1.01, 0.5),
+            (0.5, 0.5, -0.01),
+            (0.5, 0.5, 1.01),
+        ]
+        for before, after, pred in invalid_cases:
+            db.add(
+                Attempt(
+                    session_id=sess.id,
+                    user_id=user_id,
+                    question_id=q_bad.id,
+                    skill_id=noun_id,
+                    selected_option_id=None,
+                    is_correct=False,
+                    time_spent_ms=500,
+                    p_mastery_before=before,
+                    p_mastery_after=after,
+                    predicted_correct=pred,
+                )
+            )
+            with pytest.raises(IntegrityError):
+                db.flush()
+            db.rollback()

@@ -44,6 +44,15 @@ class PracticeOptionOut(BaseModel):
     content: str
 
 
+class PassageOut(BaseModel):
+    """Shared passage attached to a group of questions (e.g. TOEIC Part 6)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    content: str
+
+
 class PracticeQuestionOut(BaseModel):
     """Question item returned when starting a session (explanation withheld)."""
 
@@ -56,7 +65,7 @@ class PracticeQuestionOut(BaseModel):
     skill_name: str | None = None
     type: QuestionType
     content: str
-    passage: str | None = None
+    passage: PassageOut | None = None
     difficulty: int
     options: list[PracticeOptionOut]
 
@@ -89,21 +98,26 @@ class OptionFeedbackOut(BaseModel):
     rationale: str | None = None
 
 
-class SubmitAnswerOut(BaseModel):
+class QuestionFeedbackOut(BaseModel):
+    """Correctness metadata and explanation revealed once a question is resolved."""
+
+    question_id: int
+    correct_option_id: int
+    correct_option_label: str
+    explanation: str
+    options: list[OptionFeedbackOut]
+
+
+class SubmitAnswerOut(QuestionFeedbackOut):
     """Immediate grading feedback returned after submitting an answer."""
 
     attempt_id: int
     session_id: int
-    question_id: int
     selected_option_id: int | None
     is_correct: bool
-    correct_option_id: int
-    correct_option_label: str
-    explanation: str
     selected_option_rationale: str | None = None
-    options: list[OptionFeedbackOut]
-    mastery_before: float
-    mastery_after: float
+    mastery_before: float | None = None
+    mastery_after: float | None = None
 
 
 class ResultCounts(BaseModel):
@@ -140,3 +154,20 @@ class PracticeSessionFinishOut(ResultCounts):
     started_at: datetime
     finished_at: datetime
     by_skill: list[SkillResultOut]
+
+
+class PracticeSessionDetailOut(BaseModel):
+    """Full state of a practice session, including questions, answers, and optional result."""
+
+    session: PracticeSessionOut
+    questions: list[PracticeQuestionOut]
+    answers: list[SubmitAnswerOut]
+    result: PracticeSessionFinishOut | None = None
+    unanswered_feedbacks: list[QuestionFeedbackOut] = Field(default_factory=list)
+
+
+class PracticeSessionSummaryOut(PracticeSessionOut):
+    """Summary entry for listing a learner's practice sessions."""
+
+    # số câu đã nộp, kể cả bỏ qua
+    submitted: int

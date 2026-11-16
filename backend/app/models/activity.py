@@ -8,6 +8,7 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     Enum,
+    Float,
     ForeignKey,
     Index,
     Integer,
@@ -31,6 +32,13 @@ class PracticeSession(Base):
             "total >= 0 AND correct BETWEEN 0 AND total", name="ck_practice_sessions_counts"
         ),
         Index("ix_practice_sessions_user_id_started_at", "user_id", "started_at"),
+        Index(
+            "uq_practice_sessions_open",
+            "user_id",
+            "subject_id",
+            unique=True,
+            postgresql_where=text("finished_at IS NULL"),
+        ),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -91,6 +99,9 @@ class Attempt(Base):
     __table_args__ = (
         UniqueConstraint("session_id", "question_id", name="uq_attempts_session_id_question_id"),
         CheckConstraint("time_spent_ms >= 0", name="ck_attempts_time_spent_ms"),
+        CheckConstraint("p_mastery_before BETWEEN 0 AND 1", name="ck_attempts_p_mastery_before"),
+        CheckConstraint("p_mastery_after BETWEEN 0 AND 1", name="ck_attempts_p_mastery_after"),
+        CheckConstraint("predicted_correct BETWEEN 0 AND 1", name="ck_attempts_predicted_correct"),
         Index("ix_attempts_user_id_skill_id", "user_id", "skill_id"),
         Index("ix_attempts_user_id_answered_at", "user_id", "answered_at"),
     )
@@ -106,6 +117,9 @@ class Attempt(Base):
     )
     is_correct: Mapped[bool] = mapped_column(Boolean)
     time_spent_ms: Mapped[int] = mapped_column(Integer)
+    p_mastery_before: Mapped[float | None] = mapped_column(Float)
+    p_mastery_after: Mapped[float | None] = mapped_column(Float)
+    predicted_correct: Mapped[float | None] = mapped_column(Float)
     answered_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

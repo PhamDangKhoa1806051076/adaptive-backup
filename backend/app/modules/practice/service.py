@@ -1,6 +1,9 @@
+import random
 from collections import defaultdict
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from typing import Literal, Protocol
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -11,12 +14,16 @@ from app.models.content import Question, QuestionOption, Skill, Subject
 from app.modules.bkt import service as bkt_service
 from app.modules.practice.schemas import (
     OptionFeedbackOut,
+    PassageOut,
     PracticeOptionOut,
     PracticeQuestionOut,
     PracticeSessionCreateIn,
+    PracticeSessionDetailOut,
     PracticeSessionFinishOut,
     PracticeSessionOut,
     PracticeSessionStartOut,
+    PracticeSessionSummaryOut,
+    QuestionFeedbackOut,
     SkillResultOut,
     SubmitAnswerIn,
     SubmitAnswerOut,
@@ -70,6 +77,25 @@ class _Tally:
         }
 
 
+@dataclass
+class _ComputedResult:
+    """Aggregated overall and per-skill results for a practice session."""
+
+    overall: _Tally
+    by_skill: list[SkillResultOut]
+
+    def to_finish_out(self, session: PracticeSession) -> PracticeSessionFinishOut:
+        assert session.finished_at is not None
+        return PracticeSessionFinishOut(
+            session_id=session.id,
+            subject_id=session.subject_id,
+            started_at=session.started_at,
+            finished_at=session.finished_at,
+            by_skill=self.by_skill,
+            **self.overall.counts(),
+        )
+
+
 def _to_question_out(question: Question) -> PracticeQuestionOut:
     """Serialize a question for practice without leaking answers or explanations."""
     return PracticeQuestionOut(
@@ -80,10 +106,89 @@ def _to_question_out(question: Question) -> PracticeQuestionOut:
         skill_name=question.skill.name,
         type=question.type,
         content=question.content,
-        passage=question.passage,
+        passage=PassageOut.model_validate(question.passage) if question.passage else None,
         difficulty=question.difficulty,
         options=[PracticeOptionOut.model_validate(opt) for opt in question.options],
     )
+
+
+def _build_question_feedback(question: Question) -> QuestionFeedbackOut:
+    """Build answer-key feedback for a resolved question."""
+    correct_option = next((opt for opt in question.options if opt.is_correct), None)
+    if correct_option is None:
+        raise BadRequestError("Câu hỏi chưa được cấu hình đáp án đúng")
+    return QuestionFeedbackOut(
+        question_id=question.id,
+        correct_option_id=correct_option.id,
+        correct_option_label=correct_option.label,
+        explanation=question.explanation,
+        options=[OptionFeedbackOut.model_validate(opt) for opt in question.options],
+    )
+
+
+def _to_answer_out(attempt: Attempt, feedback: QuestionFeedbackOut) -> SubmitAnswerOut:
+    """Combine a persisted Attempt and its QuestionFeedbackOut into SubmitAnswerOut."""
+    selected_rationale = next(
+        (opt.rationale for opt in feedback.options if opt.id == attempt.selected_option_id),
+        None,
+    )
+    return SubmitAnswerOut(
+        attempt_id=attempt.id,
+        session_id=attempt.session_id,
+        question_id=feedback.question_id,
+        selected_option_id=attempt.selected_option_id,
+        is_correct=attempt.is_correct,
+        correct_option_id=feedback.correct_option_id,
+        correct_option_label=feedback.correct_option_label,
+        explanation=feedback.explanation,
+        selected_option_rationale=selected_rationale,
+        options=feedback.options,
+        mastery_before=attempt.p_mastery_before,
+        mastery_after=attempt.p_mastery_after,
+    )
+
+
+class _QuestionUnitRow(Protocol):
+    @property
+    def id(self) -> int: ...
+
+    @property
+    def passage_id(self) -> int | None: ...
+
+    @property
+    def code(self) -> str: ...
+
+
+def _sample_question_units[T: _QuestionUnitRow](candidates: Sequence[T], size: int) -> list[T]:
+    """Sample up to `size` questions without splitting any shared-passage cluster."""
+    units: list[list[T]] = []
+    passage_groups: dict[int, list[T]] = defaultdict(list)
+    for row in candidates:
+        if row.passage_id is None:
+            units.append([row])
+        else:
+            passage_groups[row.passage_id].append(row)
+    for group in passage_groups.values():
+        units.append(sorted(group, key=lambda r: r.code))
+
+    random.shuffle(units)
+
+    picked: list[T] = []
+    remaining = size
+    for unit in units:
+        if len(unit) <= remaining:
+            picked.extend(unit)
+            remaining -= len(unit)
+        if remaining == 0:
+            break
+    return picked
+
+
+def _is_open_session_conflict(exc: IntegrityError) -> bool:
+    """Return True if exc comes from violating uq_practice_sessions_open."""
+    diag = getattr(exc.orig, "diag", None)
+    constraint = getattr(diag, "constraint_name", None)
+    return constraint == "uq_practice_sessions_open" or "uq_practice_sessions_open" in str(exc)
 
 
 def _load_owned_session(
@@ -133,32 +238,70 @@ def create_session(
             raise BadRequestError("Có kỹ năng không tồn tại hoặc không thuộc môn học này")
 
     stmt = (
-        select(Question)
+        select(Question.id, Question.passage_id, Question.code)
         .join(Skill)
         .where(Skill.subject_id == data.subject_id, Question.is_active.is_(True))
-        .options(joinedload(Question.skill), selectinload(Question.options))
-        .order_by(func.random())
-        .limit(data.size)
     )
     if unique_skill_ids is not None:
         stmt = stmt.where(Question.skill_id.in_(unique_skill_ids))
 
-    questions = list(db.scalars(stmt).unique().all())
-    if not questions:
+    rows = db.execute(stmt).all()
+    if not rows:
         raise BadRequestError("Chưa có câu hỏi khả dụng cho lựa chọn này")
 
-    session = PracticeSession(user_id=user_id, subject_id=data.subject_id, total=len(questions))
+    picked = _sample_question_units(rows, data.size)
+    if not picked:
+        raise BadRequestError("Kích thước phiên quá nhỏ để chứa trọn một cụm câu hỏi phù hợp")
+
+    ids = [r.id for r in picked]
+    loaded = list(
+        db.scalars(
+            select(Question)
+            .where(Question.id.in_(ids))
+            .options(
+                joinedload(Question.skill),
+                joinedload(Question.passage),
+                selectinload(Question.options),
+            )
+        )
+        .unique()
+        .all()
+    )
+    by_id = {q.id: q for q in loaded}
+    selected = [by_id[qid] for qid in ids]
+    questions_out = [_to_question_out(q) for q in selected]
+
+    open_session = db.scalar(
+        select(PracticeSession)
+        .where(
+            PracticeSession.user_id == user_id,
+            PracticeSession.subject_id == data.subject_id,
+            PracticeSession.finished_at.is_(None),
+        )
+        .with_for_update()
+    )
+    if open_session is not None:
+        _finalize(db, open_session)
+        db.flush()
+
+    session = PracticeSession(user_id=user_id, subject_id=data.subject_id, total=len(selected))
     session.session_questions = [
         PracticeSessionQuestion(question_id=q.id, position=i)
-        for i, q in enumerate(questions, start=1)
+        for i, q in enumerate(selected, start=1)
     ]
     db.add(session)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        if _is_open_session_conflict(exc):
+            raise ConflictError("Đang có phiên luyện tập khác được tạo đồng thời") from None
+        raise
     db.refresh(session)
 
     return PracticeSessionStartOut(
         session=PracticeSessionOut.model_validate(session),
-        questions=[_to_question_out(q) for q in questions],
+        questions=questions_out,
     )
 
 
@@ -196,9 +339,7 @@ def submit_answer(
     if already_answered is not None:
         raise ConflictError("Câu hỏi này đã được trả lời trong phiên luyện tập")
 
-    correct_option = next((opt for opt in question.options if opt.is_correct), None)
-    if correct_option is None:
-        raise BadRequestError("Câu hỏi chưa được cấu hình đáp án đúng")
+    feedback = _build_question_feedback(question)
 
     selected_option: QuestionOption | None = None
     if data.option_id is not None:
@@ -207,20 +348,23 @@ def submit_answer(
             raise BadRequestError("Phương án trả lời không thuộc câu hỏi này")
 
     is_correct = bool(selected_option and selected_option.is_correct)
-    attempt = Attempt(
-        session_id=session.id,
-        user_id=user_id,
-        question_id=question.id,
-        skill_id=question.skill_id,
-        selected_option_id=selected_option.id if selected_option else None,
-        is_correct=is_correct,
-        time_spent_ms=data.time_spent_ms,
-    )
-    db.add(attempt)
     if is_correct:
         session.correct += 1
     try:
         mastery = bkt_service.apply_attempt(db, user_id, question.skill, is_correct)
+        attempt = Attempt(
+            session_id=session.id,
+            user_id=user_id,
+            question_id=question.id,
+            skill_id=question.skill_id,
+            selected_option_id=selected_option.id if selected_option else None,
+            is_correct=is_correct,
+            time_spent_ms=data.time_spent_ms,
+            p_mastery_before=mastery.before,
+            p_mastery_after=mastery.after,
+            predicted_correct=mastery.predicted,
+        )
+        db.add(attempt)
         db.commit()
     except IntegrityError:
         db.rollback()
@@ -229,33 +373,11 @@ def submit_answer(
         db.rollback()
         raise
 
-    return SubmitAnswerOut(
-        attempt_id=attempt.id,
-        session_id=session.id,
-        question_id=question.id,
-        selected_option_id=attempt.selected_option_id,
-        is_correct=is_correct,
-        correct_option_id=correct_option.id,
-        correct_option_label=correct_option.label,
-        explanation=question.explanation,
-        selected_option_rationale=selected_option.rationale if selected_option else None,
-        options=[OptionFeedbackOut.model_validate(opt) for opt in question.options],
-        mastery_before=mastery.before,
-        mastery_after=mastery.after,
-    )
+    return _to_answer_out(attempt, feedback)
 
 
-def finish_session(
-    db: Session,
-    user_id: int,
-    session_id: int,
-) -> PracticeSessionFinishOut:
-    """Finish a session (idempotent) and return the score with a per-skill breakdown.
-
-    Every served question counts towards total: skipped or unanswered questions score zero.
-    """
-    session = _load_owned_session(db, session_id, user_id, lock=True)
-
+def _compute_result(db: Session, session: PracticeSession) -> _ComputedResult:
+    """Compute overall and per-skill counts from served questions and attempts (read-only)."""
     served = db.execute(
         select(
             Skill.id.label("skill_id"),
@@ -293,17 +415,6 @@ def finish_session(
                 tally.answered += 1
                 tally.correct += int(row.is_correct)
 
-    changed = False
-    if session.total != overall.total or session.correct != overall.correct:
-        session.total, session.correct = overall.total, overall.correct
-        changed = True
-    if session.finished_at is None:
-        session.finished_at = datetime.now(UTC)
-        changed = True
-    if changed:
-        db.commit()
-        db.refresh(session)
-
     by_skill = [
         SkillResultOut(
             skill_id=skill_id,
@@ -316,13 +427,137 @@ def finish_session(
         )
         for skill_id, tally in sorted(per_skill.items())
     ]
+    return _ComputedResult(overall=overall, by_skill=by_skill)
 
-    assert session.finished_at is not None
-    return PracticeSessionFinishOut(
-        session_id=session.id,
-        subject_id=session.subject_id,
-        started_at=session.started_at,
-        finished_at=session.finished_at,
-        by_skill=by_skill,
-        **overall.counts(),
+
+def _finalize(db: Session, session: PracticeSession) -> _ComputedResult:
+    """Update session total/correct/finished_at in-memory without committing."""
+    result = _compute_result(db, session)
+    session.total = result.overall.total
+    session.correct = result.overall.correct
+    if session.finished_at is None:
+        session.finished_at = datetime.now(UTC)
+    return result
+
+
+def finish_session(
+    db: Session,
+    user_id: int,
+    session_id: int,
+) -> PracticeSessionFinishOut:
+    """Finish a session (idempotent) and return the score with a per-skill breakdown.
+
+    Every served question counts towards total: skipped or unanswered questions score zero.
+    """
+    session = _load_owned_session(db, session_id, user_id, lock=True)
+    prev_state = (session.total, session.correct, session.finished_at)
+    result = _finalize(db, session)
+    if (session.total, session.correct, session.finished_at) != prev_state:
+        db.commit()
+        db.refresh(session)
+    return result.to_finish_out(session)
+
+
+def get_session(
+    db: Session,
+    user_id: int,
+    session_id: int,
+) -> PracticeSessionDetailOut:
+    """Return full state of a learner's practice session without leaking open-session answers."""
+    session = _load_owned_session(db, session_id, user_id)
+
+    served_questions = list(
+        db.scalars(
+            select(Question)
+            .join(
+                PracticeSessionQuestion,
+                (PracticeSessionQuestion.question_id == Question.id)
+                & (PracticeSessionQuestion.session_id == session.id),
+            )
+            .options(
+                joinedload(Question.skill),
+                joinedload(Question.passage),
+                selectinload(Question.options),
+            )
+            .order_by(PracticeSessionQuestion.position)
+        )
+        .unique()
+        .all()
     )
+    attempts = list(
+        db.scalars(
+            select(Attempt)
+            .where(Attempt.session_id == session.id)
+            .order_by(Attempt.answered_at, Attempt.id)
+        )
+    )
+
+    questions_by_id = {q.id: q for q in served_questions}
+    feedback_by_qid: dict[int, QuestionFeedbackOut] = {}
+    answers_out: list[SubmitAnswerOut] = []
+    answered_qids: set[int] = set()
+
+    for attempt in attempts:
+        answered_qids.add(attempt.question_id)
+        question = questions_by_id[attempt.question_id]
+        feedback = feedback_by_qid.get(question.id)
+        if feedback is None:
+            feedback = _build_question_feedback(question)
+            feedback_by_qid[question.id] = feedback
+        answers_out.append(_to_answer_out(attempt, feedback))
+
+    result: PracticeSessionFinishOut | None = None
+    unanswered_feedbacks: list[QuestionFeedbackOut] = []
+    if session.finished_at is not None:
+        result = _compute_result(db, session).to_finish_out(session)
+        unanswered_feedbacks = [
+            _build_question_feedback(q) for q in served_questions if q.id not in answered_qids
+        ]
+
+    return PracticeSessionDetailOut(
+        session=PracticeSessionOut.model_validate(session),
+        questions=[_to_question_out(q) for q in served_questions],
+        answers=answers_out,
+        result=result,
+        unanswered_feedbacks=unanswered_feedbacks,
+    )
+
+
+def list_sessions(
+    db: Session,
+    user_id: int,
+    *,
+    subject_id: int | None = None,
+    status: Literal["active", "finished"] | None = None,
+    limit: int = 20,
+) -> list[PracticeSessionSummaryOut]:
+    """List practice sessions owned by user_id, newest first, with submitted counts."""
+    stmt = (
+        select(PracticeSession, func.count(Attempt.id).label("submitted"))
+        .outerjoin(Attempt, Attempt.session_id == PracticeSession.id)
+        .where(PracticeSession.user_id == user_id)
+        .group_by(PracticeSession.id)
+        .order_by(PracticeSession.started_at.desc(), PracticeSession.id.desc())
+        .limit(limit)
+    )
+    if subject_id is not None:
+        stmt = stmt.where(PracticeSession.subject_id == subject_id)
+    if status == "active":
+        stmt = stmt.where(PracticeSession.finished_at.is_(None))
+    elif status == "finished":
+        stmt = stmt.where(PracticeSession.finished_at.is_not(None))
+
+    rows = db.execute(stmt).all()
+    return [
+        PracticeSessionSummaryOut(
+            id=session.id,
+            subject_id=session.subject_id,
+            mode=session.mode,
+            started_at=session.started_at,
+            finished_at=session.finished_at,
+            total=session.total,
+            correct=session.correct,
+            submitted=submitted,
+        )
+        for session, submitted in rows
+    ]

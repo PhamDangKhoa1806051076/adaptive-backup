@@ -20,7 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.db import SessionLocal
-from app.models.content import Question, QuestionOption, Skill, Subject
+from app.models.content import Passage, Question, QuestionOption, Skill, Subject
 
 DEFAULT_DATA_DIR = Path(__file__).resolve().parents[2] / "data" / "courses" / "toeic-p56"
 OPTION_LABELS = ("A", "B", "C", "D")
@@ -55,10 +55,13 @@ def _validate_question(item: dict[str, Any]) -> None:
 
 
 def seed(db: Session, data_dir: Path = DEFAULT_DATA_DIR) -> Counter[str]:
-    """Upsert môn học, kỹ năng, câu hỏi và phương án. Không commit; trả về thống kê."""
+    """Upsert môn học, kỹ năng, đoạn văn, câu hỏi và phương án. Không commit; trả về thống kê."""
     stats: Counter[str] = Counter()
     subject_data = _load(data_dir, "subject.json")
     skills_data = _load(data_dir, "skills.json")
+    passages_data = (
+        _load(data_dir, "passages.json") if (data_dir / "passages.json").exists() else []
+    )
     questions_data = _load(data_dir, "questions.json")
     for item in questions_data:
         _validate_question(item)
@@ -89,6 +92,25 @@ def seed(db: Session, data_dir: Path = DEFAULT_DATA_DIR) -> Counter[str]:
         skills_by_code[item["code"]] = skill
     db.flush()
 
+    passage_codes = {item["code"] for item in passages_data}
+    existing_passages = (
+        {p.code: p for p in db.scalars(select(Passage).where(Passage.code.in_(passage_codes)))}
+        if passage_codes
+        else {}
+    )
+    passages_by_code: dict[str, Passage] = {}
+    for item in passages_data:
+        values = {"content": item["content"]}
+        passage = existing_passages.get(item["code"])
+        if passage is None:
+            passage = Passage(code=item["code"], **values)
+            db.add(passage)
+            stats["passages_created"] += 1
+        elif _apply(passage, values):
+            stats["passages_updated"] += 1
+        passages_by_code[item["code"]] = passage
+    db.flush()
+
     file_codes = {item["code"] for item in questions_data}
     existing_questions = {
         q.code: q for q in db.scalars(select(Question).where(Question.code.in_(file_codes)))
@@ -99,10 +121,19 @@ def seed(db: Session, data_dir: Path = DEFAULT_DATA_DIR) -> Counter[str]:
             raise ValueError(
                 f"{item['code']}: kỹ năng '{item['skill']}' không có trong skills.json"
             )
+        passage_code = item.get("passage_code")
+        passage_id: int | None = None
+        if passage_code is not None:
+            passage = passages_by_code.get(passage_code)
+            if passage is None:
+                raise ValueError(
+                    f"{item['code']}: đoạn văn '{passage_code}' không có trong passages.json"
+                )
+            passage_id = passage.id
         values = {
             "skill_id": skill.id,
             "content": item["content"],
-            "passage": item.get("passage"),
+            "passage_id": passage_id,
             "difficulty": item["difficulty"],
             "explanation": item["explanation"],
             "is_active": True,

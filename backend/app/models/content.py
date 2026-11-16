@@ -69,6 +69,18 @@ class Skill(Base):
     questions: Mapped[list["Question"]] = relationship(back_populates="skill")
 
 
+class Passage(Base):
+    """Đoạn văn dùng chung cho nhiều câu hỏi (vd TOEIC Part 6)."""
+
+    __tablename__ = "passages"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    code: Mapped[str] = mapped_column(String(50), unique=True)
+    content: Mapped[str] = mapped_column(Text)
+
+    questions: Mapped[list["Question"]] = relationship(back_populates="passage")
+
+
 class Question(Base):
     __tablename__ = "questions"
     __table_args__ = (
@@ -80,20 +92,23 @@ class Question(Base):
     # Mã ổn định để script seed upsert, vd "p5_noun_001"
     code: Mapped[str] = mapped_column(String(50), unique=True)
     skill_id: Mapped[int] = mapped_column(ForeignKey("skills.id", ondelete="RESTRICT"))
+    # Đoạn văn dùng chung cho nhiều câu (vd TOEIC Part 6); null với câu đứng riêng
+    passage_id: Mapped[int | None] = mapped_column(
+        ForeignKey("passages.id", ondelete="RESTRICT"), index=True
+    )
     type: Mapped[QuestionType] = mapped_column(
         Enum(QuestionType, name="question_type", values_callable=lambda e: [m.value for m in e]),
         default=QuestionType.SINGLE_CHOICE,
         server_default=QuestionType.SINGLE_CHOICE.value,
     )
     content: Mapped[str] = mapped_column(Text)
-    # Đoạn văn dùng chung cho nhiều câu (vd TOEIC Part 6); null với câu đứng riêng
-    passage: Mapped[str | None] = mapped_column(Text)
     difficulty: Mapped[int] = mapped_column(SmallInteger)
     explanation: Mapped[str] = mapped_column(Text)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     skill: Mapped[Skill] = relationship(back_populates="questions")
+    passage: Mapped[Passage | None] = relationship(back_populates="questions")
     options: Mapped[list["QuestionOption"]] = relationship(
         back_populates="question",
         order_by="QuestionOption.label",
