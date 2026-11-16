@@ -6,6 +6,7 @@ import { extractApiErrorMessage } from "../api/errors";
 import { finishSession, getSession, submitAnswer } from "../api/practice";
 import { queryKeys } from "../api/queryKeys";
 import type {
+  PracticeMode,
   PracticeSessionDetailOut,
   PracticeSessionFinishOut,
   SubmitAnswerIn,
@@ -20,6 +21,11 @@ import { LinkButton } from "../components/ui/LinkButton";
 import { Spinner } from "../components/ui/Spinner";
 
 const MAX_TIME_SPENT_MS = 3_600_000;
+
+const SESSION_MODE_TITLES: Record<PracticeMode, string> = {
+  adaptive: "Luyện thông minh",
+  practice: "Luyện tập theo kỹ năng",
+};
 
 function parsePositiveSessionId(idParam: string | undefined): number | null {
   if (!idParam || !/^\d+$/.test(idParam)) {
@@ -126,6 +132,9 @@ function PracticeSessionView({ sessionId }: { sessionId: number }) {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.mastery(finishOut.subject_id),
       });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.recommendationsRoot,
+      });
     },
     onSettled: () => {
       actionInFlightRef.current = false;
@@ -217,10 +226,12 @@ function PracticeSessionView({ sessionId }: { sessionId: number }) {
     return <SessionNotFoundView />;
   }
 
+  const sessionTitle = SESSION_MODE_TITLES[data.session.mode];
+
   if (data.session.finished_at !== null) {
     if (data.result === null) {
       return (
-        <Card title="Phiên luyện tập">
+        <Card title={sessionTitle}>
           <div className="space-y-4">
             <Alert variant="error" title="Thiếu dữ liệu kết quả">
               Phiên đã kết thúc nhưng chưa nhận được dữ liệu tổng kết.
@@ -255,7 +266,7 @@ function PracticeSessionView({ sessionId }: { sessionId: number }) {
 
   if (!currentQuestion) {
     return (
-      <Card title="Phiên luyện tập">
+      <Card title={sessionTitle}>
         <div className="space-y-4">
           <Alert variant="info">
             Phiên luyện tập này chưa có câu hỏi nào.
@@ -387,6 +398,12 @@ function PracticeSessionView({ sessionId }: { sessionId: number }) {
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">
+          {sessionTitle}
+        </h1>
+      </div>
+
       {sessionQuery.isError ? (
         <Alert
           variant="error"

@@ -61,7 +61,7 @@ export interface PassageOut {
 
 export type QuestionType = "single_choice";
 
-export type PracticeMode = "practice";
+export type PracticeMode = "practice" | "adaptive";
 
 export interface PracticeOptionOut {
   id: number;
@@ -86,6 +86,7 @@ export interface PracticeSessionCreateIn {
   subject_id: number;
   skill_ids?: number[] | null;
   size?: number;
+  mode?: PracticeMode;
 }
 
 export interface PracticeSessionOut {
@@ -253,4 +254,33 @@ export interface LessonDetailOut {
   prerequisites: SkillRefOut[];
   video: LessonVideoOut | null;
   progress: LessonProgressOut;
+}
+
+export type ReasonCode =
+  | "RESUME"
+  | "STUCK"
+  | "REVIEW_DUE"
+  | "CONTINUE"
+  | "NEW_LESSON"
+  | "WEAKEST"
+  | "EARLY_REVIEW";
+
+export type RecommendationAction = "resume" | "lesson" | "practice";
+
+export interface RecommendationOut {
+  id: number;
+  rank: number;
+  reason_code: ReasonCode;
+  action: RecommendationAction;
+  skill_id: number | null;
+  skill_name: string | null;
+  lesson_id: number | null;
+  session_id: number | null;
+  p_mastery: number | null;
+  message: string;
+}
+
+export interface RecommendationAcceptOut {
+  id: number;
+  accepted_at: string;
 }

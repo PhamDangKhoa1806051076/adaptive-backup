@@ -88,6 +88,9 @@ function LessonDetailView({ lessonId }: { lessonId: number }) {
         void queryClient.invalidateQueries({
           queryKey: queryKeys.lessonsRoot,
         });
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.recommendationsRoot,
+        });
       })
       .catch(() => {
         // Opening telemetry should not block lesson viewing.
@@ -106,6 +109,9 @@ function LessonDetailView({ lessonId }: { lessonId: number }) {
       );
       void queryClient.invalidateQueries({
         queryKey: queryKeys.lessonsRoot,
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.recommendationsRoot,
       });
 
       if (justCompleted) {
@@ -126,6 +132,9 @@ function LessonDetailView({ lessonId }: { lessonId: number }) {
       );
       void queryClient.invalidateQueries({
         queryKey: queryKeys.lessonsRoot,
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.recommendationsRoot,
       });
       setCompletionBannerVisible(true);
     },

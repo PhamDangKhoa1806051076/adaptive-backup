@@ -11,7 +11,8 @@ export function formatDateTimeHCM(isoDateString: string): string {
 }
 
 export function toPercentage(probability: number): number {
-  return Math.max(0, Math.min(100, Math.round(probability * 100)));
+  const maxPercent = probability < 1 ? 99 : 100;
+  return Math.max(0, Math.min(maxPercent, Math.round(probability * 100)));
 }
 
 export function formatDurationMMSS(totalSeconds: number): string {

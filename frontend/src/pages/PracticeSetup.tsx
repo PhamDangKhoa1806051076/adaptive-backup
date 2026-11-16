@@ -6,6 +6,7 @@ import { extractApiErrorMessage } from "../api/errors";
 import { listSessions, startSession } from "../api/practice";
 import { queryKeys } from "../api/queryKeys";
 import type {
+  PracticeMode,
   PracticeSessionCreateIn,
   PracticeSessionStartOut,
   PracticeSessionSummaryOut,
@@ -21,6 +22,20 @@ const QUESTION_COUNT_PRESETS = [5, 10, 20] as const;
 const DEFAULT_QUESTION_COUNT = 10;
 const MIN_QUESTION_COUNT = 1;
 const MAX_QUESTION_COUNT = 100;
+
+const SESSION_MODE_BADGES: Record<
+  PracticeMode,
+  { label: string; badgeClass: string }
+> = {
+  adaptive: {
+    label: "Luyện thông minh",
+    badgeClass: "bg-indigo-50 text-indigo-700",
+  },
+  practice: {
+    label: "Theo kỹ năng",
+    badgeClass: "bg-slate-100 text-slate-700",
+  },
+};
 
 function parsePositiveSkillId(rawValue: string | null): number | null {
   if (!rawValue || !/^\d+$/.test(rawValue)) {
@@ -140,6 +155,9 @@ export function PracticeSetup() {
     onSuccess: (res) => {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.practiceSessionsRoot,
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.recommendationsRoot,
       });
       navigate(`/practice/sessions/${res.session.id}`);
     },
@@ -391,9 +409,16 @@ export function PracticeSetup() {
         <Card>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0 flex-1 space-y-1">
-              <span className="inline-flex items-center rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
-                Phiên đang thực hiện
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
+                  Phiên đang thực hiện
+                </span>
+                <span
+                  className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${SESSION_MODE_BADGES[activeSession.mode].badgeClass}`}
+                >
+                  {SESSION_MODE_BADGES[activeSession.mode].label}
+                </span>
+              </div>
               <p className="text-base font-semibold text-slate-900">
                 {`Làm tiếp, đã làm ${activeSession.submitted}/${activeSession.total} câu`}
               </p>
@@ -409,7 +434,7 @@ export function PracticeSetup() {
       ) : null}
 
       <Card
-        title="Luyện tập thích ứng"
+        title="Luyện tập theo kỹ năng"
         description={
           selectedSubject
             ? `Môn học: ${selectedSubject.name}`
@@ -712,36 +737,46 @@ export function PracticeSetup() {
               </Alert>
             ) : null}
             <ul className="divide-y divide-slate-100">
-              {finishedSessions.map((session) => (
-                <li
-                  key={session.id}
-                  className="flex flex-col gap-3 py-3.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <p className="text-sm font-medium text-slate-900">
-                      {formatDateTimeHCM(
-                        session.finished_at ?? session.started_at
-                      )}
-                    </p>
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
-                      <span className="font-semibold text-emerald-700 tabular-nums">
-                        {`${session.correct}/${session.total} đúng`}
-                      </span>
-                      <span className="tabular-nums">
-                        {`Đã nộp ${session.submitted}/${session.total}`}
-                      </span>
-                    </div>
-                  </div>
-                  <LinkButton
-                    to={`/practice/sessions/${session.id}`}
-                    variant="outline"
-                    size="sm"
-                    className="shrink-0"
+              {finishedSessions.map((session) => {
+                const modeBadge = SESSION_MODE_BADGES[session.mode];
+                return (
+                  <li
+                    key={session.id}
+                    className="flex flex-col gap-3 py-3.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
                   >
-                    Xem kết quả
-                  </LinkButton>
-                </li>
-              ))}
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-sm font-medium text-slate-900">
+                          {formatDateTimeHCM(
+                            session.finished_at ?? session.started_at
+                          )}
+                        </p>
+                        <span
+                          className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${modeBadge.badgeClass}`}
+                        >
+                          {modeBadge.label}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+                        <span className="font-semibold text-emerald-700 tabular-nums">
+                          {`${session.correct}/${session.total} đúng`}
+                        </span>
+                        <span className="tabular-nums">
+                          {`Đã nộp ${session.submitted}/${session.total}`}
+                        </span>
+                      </div>
+                    </div>
+                    <LinkButton
+                      to={`/practice/sessions/${session.id}`}
+                      variant="outline"
+                      size="sm"
+                      className="shrink-0"
+                    >
+                      Xem kết quả
+                    </LinkButton>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         )}
