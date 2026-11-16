@@ -10,6 +10,7 @@ from app.core.db import get_db
 from app.modules.auth.router import router as auth_router
 from app.modules.bkt.router import router as bkt_router
 from app.modules.content.router import router as content_router
+from app.modules.lessons.router import router as lessons_router
 from app.modules.practice.router import router as practice_router
 
 app = FastAPI(title="Adaptive Edu API")
@@ -22,6 +23,7 @@ app.add_middleware(
 )
 app.include_router(auth_router)
 app.include_router(content_router)
+app.include_router(lessons_router)
 app.include_router(practice_router)
 app.include_router(bkt_router)
 
