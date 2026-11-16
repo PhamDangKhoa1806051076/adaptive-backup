@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { getSkills, getSubjects } from "../api/content";
 import { extractApiErrorMessage } from "../api/errors";
 import { listSessions, startSession } from "../api/practice";
@@ -13,6 +13,7 @@ import type {
 import { Alert } from "../components/ui/Alert";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
+import { LinkButton } from "../components/ui/LinkButton";
 import { Spinner } from "../components/ui/Spinner";
 import { formatDateTimeHCM } from "../lib/format";
 
@@ -380,12 +381,12 @@ export function PracticeSetup() {
                 {`Làm tiếp, đã làm ${activeSession.submitted}/${activeSession.total} câu`}
               </p>
             </div>
-            <Link
+            <LinkButton
               to={`/practice/sessions/${activeSession.id}`}
-              className="inline-flex shrink-0 items-center justify-center rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white shadow-xs transition-colors hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
+              className="shrink-0"
             >
               {`Làm tiếp ${activeSession.submitted}/${activeSession.total}`}
-            </Link>
+            </LinkButton>
           </div>
         </Card>
       ) : null}
@@ -714,12 +715,14 @@ export function PracticeSetup() {
                       </span>
                     </div>
                   </div>
-                  <Link
+                  <LinkButton
                     to={`/practice/sessions/${session.id}`}
-                    className="inline-flex shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 shadow-xs transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
+                    variant="outline"
+                    size="sm"
+                    className="shrink-0"
                   >
                     Xem kết quả
-                  </Link>
+                  </LinkButton>
                 </li>
               ))}
             </ul>
