@@ -17,6 +17,7 @@ interface NavMenuItem {
 
 const NAV_MENU_ITEMS: ReadonlyArray<NavMenuItem> = [
   { to: "/", label: "Trang chủ", end: true },
+  { to: "/courses", label: "Khóa học" },
   { to: "/practice", label: "Luyện tập" },
   { to: "/mastery", label: "Năng lực" },
 ];
@@ -26,7 +27,6 @@ interface UpcomingMenuItem {
 }
 
 const UPCOMING_MENU_ITEMS: ReadonlyArray<UpcomingMenuItem> = [
-  { label: "Khóa học" },
   { label: "Lộ trình học" },
 ];
 

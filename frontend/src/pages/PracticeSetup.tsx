@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { getSkills, getSubjects } from "../api/content";
 import { extractApiErrorMessage } from "../api/errors";
 import { listSessions, startSession } from "../api/practice";
@@ -22,6 +22,17 @@ const DEFAULT_QUESTION_COUNT = 10;
 const MIN_QUESTION_COUNT = 1;
 const MAX_QUESTION_COUNT = 100;
 
+function parsePositiveSkillId(rawValue: string | null): number | null {
+  if (!rawValue || !/^\d+$/.test(rawValue)) {
+    return null;
+  }
+  const parsed = Number(rawValue);
+  if (!Number.isSafeInteger(parsed) || parsed <= 0) {
+    return null;
+  }
+  return parsed;
+}
+
 function parseSessionSize(rawValue: string): number | null {
   const trimmed = rawValue.trim();
   if (!/^\d+$/.test(trimmed)) {
@@ -40,9 +51,12 @@ function parseSessionSize(rawValue: string): number | null {
 
 export function PracticeSetup() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const sizeInputId = useId();
   const startInFlightRef = useRef(false);
+
+  const skillIdFromQuery = parsePositiveSkillId(searchParams.get("skill"));
 
   const [selectedSubjectId, setSelectedSubjectId] = useState<number | null>(
     null
@@ -136,6 +150,10 @@ export function PracticeSetup() {
 
   const skills = skillsQuery.data ?? [];
   const validSkillIds = new Set(skills.map((skill) => skill.id));
+  const defaultSkillIds =
+    skillIdFromQuery !== null && validSkillIds.has(skillIdFromQuery)
+      ? [skillIdFromQuery]
+      : skills.map((skill) => skill.id);
   const rawCustomSkillIds =
     effectiveSubjectId !== null
       ? customSkillIdsBySubject[effectiveSubjectId]
@@ -143,7 +161,7 @@ export function PracticeSetup() {
   const selectedSkillIds =
     rawCustomSkillIds !== undefined
       ? rawCustomSkillIds.filter((id) => validSkillIds.has(id))
-      : skills.map((skill) => skill.id);
+      : defaultSkillIds;
   const selectedSkillIdSet = new Set(selectedSkillIds);
 
   const parsedSize = parseSessionSize(sizeInput);
@@ -170,7 +188,7 @@ export function PracticeSetup() {
     }
     resetFormFeedback();
     setCustomSkillIdsBySubject((prev) => {
-      const current = prev[effectiveSubjectId] ?? skills.map((s) => s.id);
+      const current = prev[effectiveSubjectId] ?? defaultSkillIds;
       const filteredCurrent = current.filter((id) => validSkillIds.has(id));
       const next = filteredCurrent.includes(skillId)
         ? filteredCurrent.filter((id) => id !== skillId)
@@ -187,11 +205,10 @@ export function PracticeSetup() {
       return;
     }
     resetFormFeedback();
-    setCustomSkillIdsBySubject((prev) => {
-      const next = { ...prev };
-      delete next[effectiveSubjectId];
-      return next;
-    });
+    setCustomSkillIdsBySubject((prev) => ({
+      ...prev,
+      [effectiveSubjectId]: skills.map((skill) => skill.id),
+    }));
   };
 
   const handleDeselectAllSkills = () => {

@@ -1,7 +1,9 @@
 import { createBrowserRouter } from "react-router-dom";
 import { ProtectedRoute } from "./auth/ProtectedRoute";
 import { AppLayout } from "./layouts/AppLayout";
+import { Courses } from "./pages/Courses";
 import { Home } from "./pages/Home";
+import { LessonDetail } from "./pages/LessonDetail";
 import { Login } from "./pages/Login";
 import { Mastery } from "./pages/Mastery";
 import { NotFound } from "./pages/NotFound";
@@ -27,6 +29,14 @@ export const router = createBrowserRouter([
           {
             path: "/",
             element: <Home />,
+          },
+          {
+            path: "/courses",
+            element: <Courses />,
+          },
+          {
+            path: "/lessons/:id",
+            element: <LessonDetail />,
           },
           {
             path: "/practice",
