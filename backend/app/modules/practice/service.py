@@ -9,9 +9,10 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload, selectinload
 
-from app.models.activity import Attempt, PracticeSession, PracticeSessionQuestion
+from app.models.activity import Attempt, PracticeMode, PracticeSession, PracticeSessionQuestion
 from app.models.content import Question, QuestionOption, Skill, Subject
 from app.modules.bkt import service as bkt_service
+from app.modules.path import service as path_service
 from app.modules.practice.schemas import (
     OptionFeedbackOut,
     PassageOut,
@@ -214,15 +215,8 @@ def _load_owned_session(
     return session
 
 
-def create_session(
-    db: Session,
-    user_id: int,
-    data: PracticeSessionCreateIn,
-) -> PracticeSessionStartOut:
-    """Create a session, persist the sampled questions and return them without answers."""
-    if db.get(Subject, data.subject_id) is None:
-        raise NotFoundError("Không tìm thấy môn học")
-
+def _pick_practice_question_ids(db: Session, data: PracticeSessionCreateIn) -> list[int]:
+    """Practice mode: random questions from the chosen skills, Part 6 clusters kept whole."""
     unique_skill_ids: list[int] | None = None
     if data.skill_ids:
         unique_skill_ids = list(dict.fromkeys(data.skill_ids))
@@ -252,8 +246,31 @@ def create_session(
     picked = _sample_question_units(rows, data.size)
     if not picked:
         raise BadRequestError("Kích thước phiên quá nhỏ để chứa trọn một cụm câu hỏi phù hợp")
+    return [r.id for r in picked]
 
-    ids = [r.id for r in picked]
+
+def create_session(
+    db: Session,
+    user_id: int,
+    data: PracticeSessionCreateIn,
+    now: datetime | None = None,
+) -> PracticeSessionStartOut:
+    """Create a session, persist the chosen questions and return them without answers.
+
+    practice: random questions from the chosen skills. adaptive: questions chosen by the
+    learning path (main skill, review slots, target difficulty), see path_service.
+    """
+    now = now or datetime.now(UTC)
+    if db.get(Subject, data.subject_id) is None:
+        raise NotFoundError("Không tìm thấy môn học")
+
+    if data.mode == PracticeMode.ADAPTIVE:
+        ids = path_service.plan_adaptive_session(db, user_id, data.subject_id, data.size, now)
+        if not ids:
+            raise BadRequestError("Chưa có câu hỏi khả dụng cho lựa chọn này")
+    else:
+        ids = _pick_practice_question_ids(db, data)
+
     loaded = list(
         db.scalars(
             select(Question)
@@ -284,7 +301,9 @@ def create_session(
         _finalize(db, open_session)
         db.flush()
 
-    session = PracticeSession(user_id=user_id, subject_id=data.subject_id, total=len(selected))
+    session = PracticeSession(
+        user_id=user_id, subject_id=data.subject_id, mode=data.mode, total=len(selected)
+    )
     session.session_questions = [
         PracticeSessionQuestion(question_id=q.id, position=i)
         for i, q in enumerate(selected, start=1)
@@ -310,8 +329,14 @@ def submit_answer(
     user_id: int,
     session_id: int,
     data: SubmitAnswerIn,
+    now: datetime | None = None,
 ) -> SubmitAnswerOut:
-    """Record an answer for a question served in this session and return feedback."""
+    """Record an answer for a question served in this session and return feedback.
+
+    `now` is the time of the answer, used for answered_at and the review schedule.
+    Tests and the sample-data script pass it to replay answers at a chosen time.
+    """
+    now = now or datetime.now(UTC)
     session = _load_owned_session(db, session_id, user_id, lock=True)
     if session.finished_at is not None:
         raise ConflictError("Phiên luyện tập đã kết thúc")
@@ -352,6 +377,8 @@ def submit_answer(
         session.correct += 1
     try:
         mastery = bkt_service.apply_attempt(db, user_id, question.skill, is_correct)
+        # Cùng transaction với lượt trả lời và BKT: lỗi thì cả ba cùng rollback.
+        path_service.update_review(db, user_id, question.skill_id, mastery.after, is_correct, now)
         attempt = Attempt(
             session_id=session.id,
             user_id=user_id,
@@ -363,6 +390,7 @@ def submit_answer(
             p_mastery_before=mastery.before,
             p_mastery_after=mastery.after,
             predicted_correct=mastery.predicted,
+            answered_at=now,
         )
         db.add(attempt)
         db.commit()

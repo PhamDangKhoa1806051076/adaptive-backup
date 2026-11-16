@@ -22,7 +22,8 @@ from app.core.db import Base
 
 
 class PracticeMode(enum.StrEnum):
-    PRACTICE = "practice"
+    PRACTICE = "practice"  # người học tự chọn kỹ năng
+    ADAPTIVE = "adaptive"  # hệ thống tự chọn câu theo lộ trình
 
 
 class PracticeSession(Base):
