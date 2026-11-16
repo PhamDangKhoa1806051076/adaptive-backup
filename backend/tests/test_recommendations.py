@@ -1,11 +1,13 @@
 """API gợi ý lộ trình: GET /recommendations và POST /recommendations/{id}/accept."""
 
+from datetime import UTC, datetime, timedelta
+
 from sqlalchemy import event, func, select
 from sqlalchemy.engine import Engine
 
-from app.models.content import Skill, Subject
+from app.models.content import Question, Skill, Subject
 from app.models.learning import Lesson
-from app.models.path import Recommendation
+from app.models.path import Recommendation, SkillReview
 from scripts.seed_toeic import seed
 from tests.conftest import TestSession
 
@@ -38,6 +40,17 @@ def _first_lesson_id(skill_id: int) -> int:
             .order_by(Lesson.position, Lesson.id)
             .limit(1)
         )
+
+
+def _correct_options(question_ids: list[int]) -> dict[int, int]:
+    with TestSession() as db:
+        questions = db.scalars(select(Question).where(Question.id.in_(question_ids))).all()
+        return {q.id: next(o.id for o in q.options if o.is_correct) for q in questions}
+
+
+def _review_row(skill_id: int) -> SkillReview:
+    with TestSession() as db:
+        return db.scalar(select(SkillReview).where(SkillReview.skill_id == skill_id))
 
 
 def _count_rows() -> int:
@@ -212,3 +225,88 @@ def test_query_count_does_not_grow_with_activity(client):
         event.remove(Engine, "before_cursor_execute", _count)
     # xác thực + khoá + 6 truy vấn trạng thái + bộ gợi ý cũ + ghi bộ mới: cố định, không N+1
     assert 0 < len(statements) <= 12, statements
+
+
+def test_full_learner_journey_through_the_learning_path(client):
+    """Một người học đi trọn luồng: bài mới → mở bài → luyện thông minh → thành thạo → ôn."""
+    subject_id, skills = _seed_toeic()
+    noun = skills["pos_noun"]
+    headers = _register_and_login(client)
+
+    # 1–2. Người mới: bài giảng của kỹ năng gốc; bấm làm theo
+    first = _get(client, headers, subject_id)
+    assert (first[0]["reason_code"], first[0]["skill_id"]) == ("NEW_LESSON", noun)
+    accepted = client.post(f"/recommendations/{first[0]['id']}/accept", headers=headers)
+    assert accepted.status_code == 200 and accepted.json()["accepted_at"]
+
+    # 3. Mở bài: vẫn kỹ năng đó nhưng giờ là luyện
+    assert client.post(f"/lessons/{first[0]['lesson_id']}/open", headers=headers).status_code == 200
+    after_open = _get(client, headers, subject_id)
+    assert (after_open[0]["reason_code"], after_open[0]["skill_id"]) == ("WEAKEST", noun)
+
+    # 4. Phiên luyện thông minh bắt đầu bằng kỹ năng đó; đúng 3 câu là thành thạo
+    r = client.post(
+        "/practice/sessions",
+        json={"subject_id": subject_id, "mode": "adaptive", "size": 10},
+        headers=headers,
+    )
+    assert r.status_code == 201
+    session_id = r.json()["session"]["id"]
+    noun_questions = [q for q in r.json()["questions"] if q["skill_id"] == noun]
+    assert r.json()["questions"][0]["skill_id"] == noun
+    correct = _correct_options([q["id"] for q in noun_questions])
+    for q in noun_questions[:3]:
+        a = client.post(
+            f"/practice/sessions/{session_id}/answers",
+            json={"question_id": q["id"], "option_id": correct[q["id"]], "time_spent_ms": 900},
+            headers=headers,
+        )
+        assert a.status_code == 200
+    assert a.json()["mastery_after"] >= 0.95
+
+    # 5. Có lịch ôn: 1 ngày, chưa ôn lần nào
+    review = _review_row(noun)
+    assert (review.interval_days, review.reps) == (1.0, 0)
+
+    # 6. Kết thúc phiên: kỹ năng đã thành thạo không còn là gợi ý chính
+    assert (
+        client.post(f"/practice/sessions/{session_id}/finish", headers=headers).status_code == 200
+    )
+    after_mastery = _get(client, headers, subject_id)
+    assert after_mastery[0]["skill_id"] != noun
+    assert all(i["reason_code"] != "RESUME" for i in after_mastery)
+
+    # 7. Một ngày sau (lùi due_at): đến hạn ôn đứng đầu
+    with TestSession() as db:
+        row = db.get(SkillReview, review.id)
+        row.due_at = datetime.now(UTC) - timedelta(hours=1)
+        db.commit()
+    due = _get(client, headers, subject_id)
+    assert (due[0]["reason_code"], due[0]["skill_id"]) == ("REVIEW_DUE", noun)
+
+    # 8. Phiên thông minh mới lấy kỹ năng ôn làm chính; ôn đúng thì giãn lịch 2,5 ngày
+    r = client.post(
+        "/practice/sessions",
+        json={"subject_id": subject_id, "mode": "adaptive", "size": 5},
+        headers=headers,
+    )
+    first_q = r.json()["questions"][0]
+    assert first_q["skill_id"] == noun
+    a = client.post(
+        f"/practice/sessions/{r.json()['session']['id']}/answers",
+        json={
+            "question_id": first_q["id"],
+            "option_id": correct[first_q["id"]],
+            "time_spent_ms": 900,
+        },
+        headers=headers,
+    )
+    assert a.status_code == 200
+    review = _review_row(noun)
+    assert (review.interval_days, review.reps) == (2.5, 1)
+
+    # 9. Tải lại hai lần không thêm dòng nhật ký
+    _get(client, headers, subject_id)
+    n = _count_rows()
+    _get(client, headers, subject_id)
+    assert _count_rows() == n

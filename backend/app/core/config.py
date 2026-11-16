@@ -24,6 +24,10 @@ class Settings(BaseSettings):
     PATH_SKIP_LESSON_MIN_ATTEMPTS: int = 5
     PATH_SKIP_LESSON_MIN_WRONG: int = 3
     PATH_MAX_STREAK: int = 6
+    # Phiên luyện thông minh (app/modules/path/selection.py)
+    ADAPTIVE_REVIEW_EVERY: int = 3
+    ADAPTIVE_EASY_BELOW: float = 0.4
+    ADAPTIVE_MEDIUM_BELOW: float = 0.7
 
 
 settings = Settings()

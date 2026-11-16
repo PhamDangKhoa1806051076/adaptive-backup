@@ -1,5 +1,6 @@
 """Lộ trình học: đọc, ghi lịch ôn và gợi ý vào database; luật nằm ở review.py và policy.py."""
 
+import random
 from collections import defaultdict
 from datetime import UTC, datetime
 
@@ -7,13 +8,13 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.models.activity import Attempt, PracticeSession
-from app.models.content import Skill, Subject
+from app.models.activity import Attempt, PracticeSession, PracticeSessionQuestion
+from app.models.content import Question, Skill, Subject
 from app.models.learning import Lesson, LessonProgress, SkillPrerequisite
 from app.models.mastery import SkillMastery
 from app.models.path import ReasonCode, Recommendation, SkillReview
 from app.models.user import User
-from app.modules.path import policy, review
+from app.modules.path import policy, review, selection
 from app.modules.path.schemas import RecommendationAcceptOut, RecommendationOut
 
 # Số lượt trả lời gần nhất dùng để tìm kỹ năng đang luyện và độ dài chuỗi
@@ -35,6 +36,14 @@ def policy_config() -> policy.PolicyConfig:
         skip_lesson_min_attempts=settings.PATH_SKIP_LESSON_MIN_ATTEMPTS,
         skip_lesson_min_wrong=settings.PATH_SKIP_LESSON_MIN_WRONG,
         max_streak=settings.PATH_MAX_STREAK,
+    )
+
+
+def selection_config() -> selection.SelectionConfig:
+    return selection.SelectionConfig(
+        review_every=settings.ADAPTIVE_REVIEW_EVERY,
+        easy_below=settings.ADAPTIVE_EASY_BELOW,
+        medium_below=settings.ADAPTIVE_MEDIUM_BELOW,
     )
 
 
@@ -366,3 +375,95 @@ def accept_recommendation(
     result = RecommendationAcceptOut(id=row.id, accepted_at=row.accepted_at)
     db.commit()
     return result
+
+
+# --- Phiên luyện thông minh ---
+
+
+def plan_adaptive_session(
+    db: Session,
+    user_id: int,
+    subject_id: int,
+    size: int,
+    now: datetime,
+    rng: random.Random | None = None,
+) -> list[int]:
+    """Choose question ids, in serving order, for an adaptive practice session.
+
+    Main skill = the first suggestion that is not RESUME (a lesson suggestion counts as its
+    skill). Fallback skills = unlocked, not yet mastered, weakest first. Review skills = due
+    for review, most overdue first. Read-only: the caller creates the session.
+    """
+    state = load_learner_state(db, user_id, subject_id)
+    skills = {s.skill_id: s for s in state.skills}
+
+    suggestions = policy.recommend(state, now, policy_config())
+    main = next(
+        (s.skill_id for s in suggestions if s.reason != ReasonCode.RESUME and s.skill_id),
+        None,
+    )
+    fallback = [s.skill_id for s in policy.unlocked_weakest_first(skills) if s.skill_id != main]
+    main_skills = ([main] if main is not None else []) + fallback
+    due = sorted(
+        (s for s in state.skills if s.due_at is not None and s.due_at <= now),
+        key=lambda s: (s.due_at, s.skill_id),
+    )
+    review_skills = [s.skill_id for s in due if s.skill_id != main]
+
+    rows = db.execute(
+        select(
+            Question.id, Question.skill_id, Question.passage_id, Question.code, Question.difficulty
+        )
+        .join(Skill, Skill.id == Question.skill_id)
+        .where(Skill.subject_id == subject_id, Question.is_active.is_(True))
+    ).all()
+    if not rows:
+        return []
+    question_ids = [r.id for r in rows]
+
+    last_attempted = dict(
+        db.execute(
+            select(Attempt.question_id, func.max(Attempt.answered_at))
+            .where(Attempt.user_id == user_id, Attempt.question_id.in_(question_ids))
+            .group_by(Attempt.question_id)
+        ).all()
+    )
+
+    # Phiên gần nhất của người học trong môn, kể cả phiên đang mở sắp bị đóng
+    previous_session_id = db.scalar(
+        select(PracticeSession.id)
+        .where(PracticeSession.user_id == user_id, PracticeSession.subject_id == subject_id)
+        .order_by(PracticeSession.started_at.desc(), PracticeSession.id.desc())
+        .limit(1)
+    )
+    previous_ids: set[int] = set()
+    if previous_session_id is not None:
+        previous_ids = set(
+            db.scalars(
+                select(PracticeSessionQuestion.question_id).where(
+                    PracticeSessionQuestion.session_id == previous_session_id
+                )
+            )
+        )
+
+    questions = [
+        selection.QuestionInfo(
+            id=r.id,
+            skill_id=r.skill_id,
+            passage_id=r.passage_id,
+            code=r.code,
+            difficulty=r.difficulty,
+            last_attempted_at=last_attempted.get(r.id),
+            in_previous_session=r.id in previous_ids,
+        )
+        for r in rows
+    ]
+    return selection.select_questions(
+        questions,
+        main_skills=main_skills,
+        review_skills=review_skills,
+        p_by_skill={s.skill_id: s.p for s in state.skills},
+        size=size,
+        rng=rng or random.Random(),
+        cfg=selection_config(),
+    )

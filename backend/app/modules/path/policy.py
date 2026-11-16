@@ -146,6 +146,21 @@ def current_skill_and_streak(
     return current, streak
 
 
+def unlocked_weakest_first(skills: Mapping[int, SkillState]) -> list[SkillState]:
+    """Kỹ năng đã mở khóa (mọi tiên quyết trực tiếp đã thành thạo) mà chưa thành thạo.
+
+    Xếp yếu nhất trước: p thấp hơn, hòa thì độ sâu nhỏ hơn, rồi id nhỏ hơn.
+    Dùng cho luật 5 và để chọn kỹ năng dự phòng của phiên luyện thông minh.
+    """
+    depths = skill_depths(skills)
+    unlocked = [
+        s
+        for s in skills.values()
+        if not s.mastered and all(skills[p].mastered for p in s.prerequisite_ids if p in skills)
+    ]
+    return sorted(unlocked, key=lambda s: (s.p, depths[s.skill_id], s.skill_id))
+
+
 def _practice(reason: ReasonCode, skill_id: int) -> Suggestion:
     return Suggestion(reason, "practice", skill_id, None, None)
 
@@ -195,14 +210,10 @@ def recommend(
         candidates.append(_practice(ReasonCode.CONTINUE, current.skill_id))
 
     # 5. NEW_LESSON / WEAKEST
-    unlocked = [
-        s
-        for s in state.skills
-        if not s.mastered and all(skills[p].mastered for p in s.prerequisite_ids if p in skills)
-    ]
+    unlocked = unlocked_weakest_first(skills)
     if current is not None and streak >= cfg.max_streak and len(unlocked) > 1:
         unlocked = [s for s in unlocked if s.skill_id != current.skill_id]
-    for skill in sorted(unlocked, key=weakest_first):
+    for skill in unlocked:
         if skill.lesson_id is not None and not skill.lesson_opened:
             candidates.append(
                 Suggestion(ReasonCode.NEW_LESSON, "lesson", skill.skill_id, skill.lesson_id, None)

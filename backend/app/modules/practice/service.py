@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload, selectinload
 
-from app.models.activity import Attempt, PracticeSession, PracticeSessionQuestion
+from app.models.activity import Attempt, PracticeMode, PracticeSession, PracticeSessionQuestion
 from app.models.content import Question, QuestionOption, Skill, Subject
 from app.modules.bkt import service as bkt_service
 from app.modules.path import service as path_service
@@ -215,15 +215,8 @@ def _load_owned_session(
     return session
 
 
-def create_session(
-    db: Session,
-    user_id: int,
-    data: PracticeSessionCreateIn,
-) -> PracticeSessionStartOut:
-    """Create a session, persist the sampled questions and return them without answers."""
-    if db.get(Subject, data.subject_id) is None:
-        raise NotFoundError("Không tìm thấy môn học")
-
+def _pick_practice_question_ids(db: Session, data: PracticeSessionCreateIn) -> list[int]:
+    """Practice mode: random questions from the chosen skills, Part 6 clusters kept whole."""
     unique_skill_ids: list[int] | None = None
     if data.skill_ids:
         unique_skill_ids = list(dict.fromkeys(data.skill_ids))
@@ -253,8 +246,31 @@ def create_session(
     picked = _sample_question_units(rows, data.size)
     if not picked:
         raise BadRequestError("Kích thước phiên quá nhỏ để chứa trọn một cụm câu hỏi phù hợp")
+    return [r.id for r in picked]
 
-    ids = [r.id for r in picked]
+
+def create_session(
+    db: Session,
+    user_id: int,
+    data: PracticeSessionCreateIn,
+    now: datetime | None = None,
+) -> PracticeSessionStartOut:
+    """Create a session, persist the chosen questions and return them without answers.
+
+    practice: random questions from the chosen skills. adaptive: questions chosen by the
+    learning path (main skill, review slots, target difficulty), see path_service.
+    """
+    now = now or datetime.now(UTC)
+    if db.get(Subject, data.subject_id) is None:
+        raise NotFoundError("Không tìm thấy môn học")
+
+    if data.mode == PracticeMode.ADAPTIVE:
+        ids = path_service.plan_adaptive_session(db, user_id, data.subject_id, data.size, now)
+        if not ids:
+            raise BadRequestError("Chưa có câu hỏi khả dụng cho lựa chọn này")
+    else:
+        ids = _pick_practice_question_ids(db, data)
+
     loaded = list(
         db.scalars(
             select(Question)
@@ -285,7 +301,9 @@ def create_session(
         _finalize(db, open_session)
         db.flush()
 
-    session = PracticeSession(user_id=user_id, subject_id=data.subject_id, total=len(selected))
+    session = PracticeSession(
+        user_id=user_id, subject_id=data.subject_id, mode=data.mode, total=len(selected)
+    )
     session.session_questions = [
         PracticeSessionQuestion(question_id=q.id, position=i)
         for i, q in enumerate(selected, start=1)
