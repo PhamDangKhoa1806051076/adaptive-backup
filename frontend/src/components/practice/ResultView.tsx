@@ -1,5 +1,6 @@
 import { extractApiErrorMessage } from "../../api/errors";
 import type {
+  PracticeMode,
   PracticeSessionDetailOut,
   PracticeSessionFinishOut,
   QuestionFeedbackOut,
@@ -11,6 +12,20 @@ import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
 import { LinkButton } from "../ui/LinkButton";
 import { QuestionCard } from "./QuestionCard";
+
+const SESSION_MODE_BADGES: Record<
+  PracticeMode,
+  { label: string; badgeClass: string }
+> = {
+  adaptive: {
+    label: "Luyện thông minh",
+    badgeClass: "bg-indigo-50 text-indigo-700",
+  },
+  practice: {
+    label: "Luyện tập theo kỹ năng",
+    badgeClass: "bg-slate-100 text-slate-700",
+  },
+};
 
 interface SessionResultViewProps {
   data: PracticeSessionDetailOut;
@@ -35,6 +50,7 @@ function SessionResultView({
   );
   const accuracyPercent = toPercentage(result.accuracy);
   const wrongCount = Math.max(0, result.answered - result.correct);
+  const modeBadge = SESSION_MODE_BADGES[data.session.mode];
 
   return (
     <div className="space-y-6">
@@ -64,6 +80,13 @@ function SessionResultView({
       <Card
         title="Kết quả phiên luyện tập"
         description={`Bắt đầu: ${formatDateTimeHCM(result.started_at)} • Kết thúc: ${formatDateTimeHCM(result.finished_at)}`}
+        headerAction={
+          <span
+            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${modeBadge.badgeClass}`}
+          >
+            {modeBadge.label}
+          </span>
+        }
       >
         <div className="space-y-6">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">

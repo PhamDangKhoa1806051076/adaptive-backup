@@ -1,28 +1,19 @@
 import { extractApiErrorMessage } from "../api/errors";
 import type { UserRole } from "../api/types";
 import { useAuth } from "../auth/useAuth";
+import { NextStepPanel } from "../components/path/NextStepPanel";
 import { Alert } from "../components/ui/Alert";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { Spinner } from "../components/ui/Spinner";
+import { formatDateTimeHCM } from "../lib/format";
 
 const ROLE_LABELS: Record<UserRole, string> = {
   learner: "Học viên",
   admin: "Quản trị viên",
 };
 
-function formatCreatedAt(isoDateString: string): string {
-  const parsedDate = new Date(isoDateString);
-  if (Number.isNaN(parsedDate.getTime())) {
-    return isoDateString;
-  }
-  return new Intl.DateTimeFormat("vi-VN", {
-    dateStyle: "long",
-    timeStyle: "short",
-  }).format(parsedDate);
-}
-
-export function Home() {
+function AccountProfileSection() {
   const { user, isLoading, isFetching, isError, error, refetchUser } =
     useAuth();
 
@@ -72,7 +63,7 @@ export function Home() {
   }
 
   return (
-    <div className="space-y-6">
+    <>
       {isError ? (
         <Alert
           variant="error"
@@ -114,13 +105,13 @@ export function Home() {
         <dl className="divide-y divide-slate-100">
           <div className="grid grid-cols-1 gap-1 py-3.5 sm:grid-cols-3 sm:gap-4">
             <dt className="text-sm font-medium text-slate-500">Họ và tên</dt>
-            <dd className="text-sm font-medium text-slate-900 sm:col-span-2">
+            <dd className="min-w-0 break-words text-sm font-medium text-slate-900 sm:col-span-2">
               {user.full_name}
             </dd>
           </div>
           <div className="grid grid-cols-1 gap-1 py-3.5 sm:grid-cols-3 sm:gap-4">
             <dt className="text-sm font-medium text-slate-500">Email</dt>
-            <dd className="text-sm text-slate-900 sm:col-span-2">
+            <dd className="min-w-0 break-words text-sm text-slate-900 sm:col-span-2">
               {user.email}
             </dd>
           </div>
@@ -137,11 +128,20 @@ export function Home() {
               Ngày tạo tài khoản
             </dt>
             <dd className="text-sm text-slate-900 sm:col-span-2">
-              {formatCreatedAt(user.created_at)}
+              {formatDateTimeHCM(user.created_at)}
             </dd>
           </div>
         </dl>
       </Card>
+    </>
+  );
+}
+
+export function Home() {
+  return (
+    <div className="space-y-6">
+      <NextStepPanel />
+      <AccountProfileSection />
     </div>
   );
 }

@@ -22,14 +22,6 @@ const NAV_MENU_ITEMS: ReadonlyArray<NavMenuItem> = [
   { to: "/mastery", label: "Năng lực" },
 ];
 
-interface UpcomingMenuItem {
-  label: string;
-}
-
-const UPCOMING_MENU_ITEMS: ReadonlyArray<UpcomingMenuItem> = [
-  { label: "Lộ trình học" },
-];
-
 function getNavLinkClassName({ isActive }: { isActive: boolean }): string {
   return `flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
     isActive
@@ -55,26 +47,6 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           <span>{item.label}</span>
         </NavLink>
       ))}
-
-      <div className="mt-4 space-y-1">
-        <p className="px-3 pb-1 text-xs font-semibold uppercase tracking-wider text-slate-400">
-          Tính năng sắp có
-        </p>
-        {UPCOMING_MENU_ITEMS.map((item) => (
-          <button
-            key={item.label}
-            type="button"
-            disabled
-            aria-disabled="true"
-            className="flex w-full cursor-not-allowed items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm font-medium text-slate-400 opacity-75"
-          >
-            <span>{item.label}</span>
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">
-              Sắp ra mắt
-            </span>
-          </button>
-        ))}
-      </div>
     </nav>
   );
 }
