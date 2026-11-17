@@ -228,6 +228,15 @@ def get_summary(
         .where(SkillReview.user_id == user_id, Skill.subject_id == subject_id)
     ).all()
     cram_since = now - timedelta(days=cfg.cram_window_days)
+    # Mới bắt đầu học (lượt đầu tiên chưa quá nửa cửa sổ) thì chưa đủ dữ liệu để nói là học dồn
+    first_attempt = db.scalar(
+        select(func.min(Attempt.answered_at))
+        .join(Skill, Skill.id == Attempt.skill_id)
+        .where(Attempt.user_id == user_id, Skill.subject_id == subject_id)
+    )
+    enough_history = first_attempt is not None and first_attempt <= now - timedelta(
+        days=cfg.cram_window_days // 2
+    )
     cram_days = [
         metrics.local_day(a.answered_at, tz) for a in attempts if a.answered_at >= cram_since
     ]
@@ -245,7 +254,7 @@ def get_summary(
                 SkillRefOut(skill_id=sid, skill_name=skill_names[sid]) for sid in sorted(rushing)
             ],
             short_sessions=should_shorten_adaptive(db, user_id, subject_id, now),
-            cramming=flags.is_cramming(cram_days, cfg),
+            cramming=enough_history and flags.is_cramming(cram_days, cfg),
             overdue_reviews=flags.overdue_count(due_ats, now, cfg),
             review_first=flags.review_first(due_ats, now, cfg),
         ),
