@@ -14,4 +14,6 @@ export const queryKeys = {
   recommendationsRoot: ["recommendations"] as const,
   recommendations: (subjectId: number) =>
     ["recommendations", subjectId] as const,
+  analyticsRoot: ["analytics"] as const,
+  analytics: (subjectId: number) => ["analytics", subjectId] as const,
 };

@@ -148,6 +148,9 @@ function PracticeSessionView({ sessionId }: { sessionId: number }) {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.recommendationsRoot,
       });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.analyticsRoot,
+      });
     },
     onSettled: () => {
       actionInFlightRef.current = false;

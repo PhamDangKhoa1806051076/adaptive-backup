@@ -1,286 +1,355 @@
 import { useQuery } from "@tanstack/react-query";
-import {
-  ArrowUpDown,
-  Award,
-  BarChart3,
-  BookOpen,
-  BrainCircuit,
-  CheckCircle2,
-  Circle,
-  Clock,
-  RefreshCw,
-  Search,
-  Sparkles,
-  Target,
-  TrendingUp,
-} from "lucide-react";
+import { AlertCircle } from "lucide-react";
 import { useState } from "react";
+import { Link } from "react-router-dom";
+import { getAnalytics } from "../api/analytics";
 import { extractApiErrorMessage } from "../api/errors";
-import { getMastery } from "../api/mastery";
 import { queryKeys } from "../api/queryKeys";
-import type { MasteryStatus, SkillMasteryOut } from "../api/types";
+import type {
+  DailyActivityOut,
+  MasteryStatus,
+  MasteryTrajectoryPointOut,
+  ReadinessLevel,
+  SkillAnalyticsDetailOut,
+} from "../api/types";
 import { Alert } from "../components/ui/Alert";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
-import { LinkButton } from "../components/ui/LinkButton";
 import { Spinner } from "../components/ui/Spinner";
 import { useSubject } from "../context/useSubject";
 import { toPercentage } from "../lib/format";
 
-type MasteryFilter = "all" | MasteryStatus;
-type MasterySort = "default" | "mastery_asc" | "mastery_desc" | "attempts_desc";
+const READINESS_LABELS: Record<ReadinessLevel, string> = {
+  starting: "Mới bắt đầu",
+  building: "Đang tích lũy",
+  ready: "Sẵn sàng thi",
+  mastered: "Thành thạo",
+};
 
-interface StatusVisualConfig {
-  label: string;
-  badgeClass: string;
-  barClass: string;
-  Icon: typeof CheckCircle2;
-}
-
-const STATUS_CONFIG: Record<MasteryStatus, StatusVisualConfig> = {
+const STATUS_BADGE: Record<
+  MasteryStatus,
+  { label: string; badgeClass: string; barClass: string }
+> = {
   not_started: {
     label: "Chưa học",
-    badgeClass:
-      "bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200/80",
-    barClass: "bg-slate-400",
-    Icon: Circle,
+    badgeClass: "bg-slate-100 text-slate-600",
+    barClass: "bg-slate-300",
   },
   learning: {
     label: "Đang học",
-    badgeClass:
-      "bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-500/20",
-    barClass: "bg-gradient-to-r from-indigo-600 to-violet-600",
-    Icon: Clock,
+    badgeClass: "bg-indigo-50 text-indigo-700",
+    barClass: "bg-indigo-600",
   },
   mastered: {
-    label: "Thành thạo",
-    badgeClass:
-      "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-500/20",
-    barClass: "bg-gradient-to-r from-emerald-500 to-teal-500",
-    Icon: CheckCircle2,
+    label: "Đã đạt",
+    badgeClass: "bg-emerald-50 text-emerald-700",
+    barClass: "bg-emerald-500",
   },
 };
 
-function MasteryDonutChart({
-  avgMasteryPct,
-  masteredCount,
-  learningCount,
-  notStartedCount,
-}: {
-  avgMasteryPct: number;
-  masteredCount: number;
-  learningCount: number;
-  notStartedCount: number;
-}) {
-  const total = masteredCount + learningCount + notStartedCount;
-  const radius = 46;
-  const circumference = 2 * Math.PI * radius;
+function formatReviewDue(dueIso: string | null): {
+  text: string;
+  isOverdue: boolean;
+} {
+  if (!dueIso) {
+    return { text: "—", isOverdue: false };
+  }
+  const diffMs = new Date(dueIso).getTime() - Date.now();
+  if (diffMs <= 0) {
+    return { text: "Đến hạn ôn", isOverdue: true };
+  }
+  const days = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+  return { text: `Sau ${days} ngày`, isOverdue: false };
+}
 
-  const masteredLen = total > 0 ? (masteredCount / total) * circumference : 0;
-  const learningLen = total > 0 ? (learningCount / total) * circumference : 0;
+function TrajectoryChart({
+  points,
+}: {
+  points: MasteryTrajectoryPointOut[];
+}) {
+  if (points.length === 0) {
+    return (
+      <div className="flex h-44 items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 text-xs text-slate-400">
+        Chưa có dữ liệu lượt trả lời để hiển thị biểu đồ.
+      </div>
+    );
+  }
+
+  const width = 560;
+  const height = 160;
+  const padX = 28;
+  const padY = 18;
+  const innerW = width - padX * 2;
+  const innerH = height - padY * 2;
+
+  const toX = (i: number) =>
+    points.length === 1
+      ? padX + innerW / 2
+      : padX + (i / (points.length - 1)) * innerW;
+  const toY = (val: number) =>
+    padY + innerH - Math.max(0, Math.min(1, val)) * innerH;
+
+  const masteryPath = points
+    .map((pt, i) => `${i === 0 ? "M" : "L"} ${toX(i).toFixed(1)} ${toY(pt.p_mastery_after).toFixed(1)}`)
+    .join(" ");
+
+  const predictedPath = points
+    .map((pt, i) => `${i === 0 ? "M" : "L"} ${toX(i).toFixed(1)} ${toY(pt.predicted_correct).toFixed(1)}`)
+    .join(" ");
+
+  const thresholdY = toY(0.95);
 
   return (
-    <div className="relative flex h-32 w-32 shrink-0 items-center justify-center">
+    <div className="space-y-2">
       <svg
-        className="h-32 w-32 -rotate-90"
-        viewBox="0 0 112 112"
-        aria-hidden="true"
+        viewBox={`0 0 ${width} ${height}`}
+        className="h-44 w-full overflow-visible"
+        role="img"
+        aria-label="Biểu đồ tiến bộ năng lực"
       >
-        {/* Background track (Not started) */}
-        <circle
-          cx="56"
-          cy="56"
-          r={radius}
-          fill="transparent"
-          stroke="#e2e8f0"
-          strokeWidth="12"
+        {/* Đường chuẩn 95% */}
+        <line
+          x1={padX}
+          y1={thresholdY}
+          x2={width - padX}
+          y2={thresholdY}
+          stroke="#10b981"
+          strokeDasharray="4 4"
+          strokeWidth="1"
         />
-        {/* Learning segment */}
-        {learningLen > 0 ? (
-          <circle
-            cx="56"
-            cy="56"
-            r={radius}
-            fill="transparent"
-            stroke="#4f46e5"
-            strokeWidth="12"
-            strokeDasharray={`${learningLen} ${circumference}`}
-            strokeDashoffset={-masteredLen}
-            className="transition-all duration-500"
+        <text
+          x={width - padX}
+          y={thresholdY - 4}
+          textAnchor="end"
+          className="fill-emerald-600 text-[9px] font-medium"
+        >
+          Ngưỡng đạt 95%
+        </text>
+
+        {/* Lưới ngang 0%, 50% */}
+        {[0, 0.5].map((lvl) => (
+          <line
+            key={lvl}
+            x1={padX}
+            y1={toY(lvl)}
+            x2={width - padX}
+            y2={toY(lvl)}
+            stroke="#e2e8f0"
+            strokeWidth="1"
           />
-        ) : null}
-        {/* Mastered segment */}
-        {masteredLen > 0 ? (
+        ))}
+
+        {/* Đường dự đoán đúng P(Correct) */}
+        <path
+          d={predictedPath}
+          fill="none"
+          stroke="#94a3b8"
+          strokeWidth="1.5"
+          strokeDasharray="3 3"
+        />
+
+        {/* Đường năng lực P(L) */}
+        <path
+          d={masteryPath}
+          fill="none"
+          stroke="#4f46e5"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+
+        {points.map((pt, i) => (
           <circle
-            cx="56"
-            cy="56"
-            r={radius}
-            fill="transparent"
-            stroke="#10b981"
-            strokeWidth="12"
-            strokeDasharray={`${masteredLen} ${circumference}`}
-            strokeDashoffset={0}
-            className="transition-all duration-500"
-          />
-        ) : null}
+            key={pt.attempt_index}
+            cx={toX(i)}
+            cy={toY(pt.p_mastery_after)}
+            r="3"
+            className={pt.is_correct ? "fill-indigo-600" : "fill-rose-500"}
+          >
+            <title>{`Lượt #${pt.attempt_index} (${pt.skill_name}): ${toPercentage(pt.p_mastery_before)}% → ${toPercentage(pt.p_mastery_after)}%`}</title>
+          </circle>
+        ))}
       </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-        <span className="font-mono text-2xl font-extrabold text-slate-900 tabular-nums">
-          {`${avgMasteryPct}%`}
-        </span>
-        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-          TB Môn học
+
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+        <div className="flex items-center gap-4">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-indigo-600" />
+            <span>Mức nắm vững P(L)</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-0.5 w-3 bg-slate-400" />
+            <span>Dự đoán đúng câu tiếp</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-rose-500" />
+            <span>Lượt trả lời sai</span>
+          </span>
+        </div>
+        <span className="font-mono tabular-nums">
+          {`${points.length} lượt gần nhất`}
         </span>
       </div>
     </div>
   );
 }
 
-function SkillMasteryCard({ item }: { item: SkillMasteryOut }) {
-  const statusConfig = STATUS_CONFIG[item.status];
-  const StatusIcon = statusConfig.Icon;
-  const masteryPercent = toPercentage(item.p_mastery);
-  const predictedPercent = toPercentage(item.predicted_correct);
+function WeeklyActivityMini({ days }: { days: DailyActivityOut[] }) {
+  const maxAttempts = Math.max(1, ...days.map((d) => d.attempts_count));
 
   return (
-    <Card className="h-full transition-all hover:border-indigo-200 hover:shadow-md">
-      <div className="flex h-full flex-col justify-between gap-4">
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <h3 className="min-w-0 flex-1 break-words text-base font-extrabold tracking-tight text-slate-900">
-              {item.skill_name}
-            </h3>
-            <span
-              className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold ${statusConfig.badgeClass}`}
-            >
-              <StatusIcon className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{statusConfig.label}</span>
-            </span>
-          </div>
-
-          {/* Primary BKT Mastery Progress */}
-          <div className="space-y-1.5 rounded-xl border border-slate-100 bg-slate-50/70 p-3">
-            <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="font-semibold text-slate-600">
-                Xác suất thành thạo P(Mastery)
-              </span>
-              <span className="font-mono text-sm font-extrabold tabular-nums text-slate-900">
-                {`${masteryPercent}%`}
-              </span>
-            </div>
-            <div
-              className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200/80"
-              role="progressbar"
-              aria-valuenow={masteryPercent}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-label={`Mức độ thành thạo ${item.skill_name}`}
-            >
-              <div
-                className={`h-full rounded-full transition-all duration-300 ${statusConfig.barClass}`}
-                style={{ width: `${masteryPercent}%` }}
-              />
-            </div>
-
-            {/* Predicted next answer probability */}
-            <div className="flex items-center justify-between gap-2 pt-1.5 text-xs">
-              <span className="text-slate-500">
-                Dự đoán làm đúng câu tiếp:
-              </span>
-              <span className="font-mono font-bold text-indigo-700 tabular-nums">
-                {`${predictedPercent}%`}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
-          <span className="inline-flex items-center rounded-md bg-slate-100 px-2.5 py-1 font-mono text-xs font-semibold tabular-nums text-slate-600">
-            {`${item.attempts_count} lượt trả lời`}
-          </span>
-
-          <div className="flex items-center gap-2">
-            <LinkButton
-              to="/courses"
-              variant="ghost"
-              size="sm"
-              className="px-2.5 py-1 text-xs"
-            >
-              <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Lý thuyết</span>
-            </LinkButton>
-            <LinkButton
-              to={`/practice?skill=${item.skill_id}`}
-              variant={item.status === "mastered" ? "outline" : "primary"}
-              size="sm"
-              className="px-3 py-1 text-xs"
-            >
-              <Target className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Luyện ngay</span>
-            </LinkButton>
-          </div>
-        </div>
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between text-xs text-slate-500">
+        <span>Hoạt động 7 ngày qua</span>
+        <span className="font-mono tabular-nums">
+          {`${days.reduce((s, d) => s + d.attempts_count, 0)} câu`}
+        </span>
       </div>
-    </Card>
+      <div className="grid grid-cols-7 gap-1.5 pt-1">
+        {days.map((d) => {
+          const ratio = d.attempts_count / maxAttempts;
+          const heightPct =
+            d.attempts_count > 0 ? Math.max(20, Math.round(ratio * 100)) : 8;
+          const shortDate = d.date.slice(8, 10) + "/" + d.date.slice(5, 7);
+          return (
+            <div
+              key={d.date}
+              className="flex flex-col items-center gap-1"
+              title={`${shortDate}: ${d.attempts_count} câu, ${d.lessons_completed} bài học`}
+            >
+              <div className="flex h-12 w-full items-end rounded bg-slate-100 p-0.5">
+                <div
+                  className={`w-full rounded-xs ${
+                    d.attempts_count > 0 ? "bg-indigo-600" : "bg-slate-200"
+                  }`}
+                  style={{ height: `${heightPct}%` }}
+                />
+              </div>
+              <span className="font-mono text-[10px] text-slate-400 tabular-nums">
+                {shortDate}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function SkillAnalyticsRow({ item }: { item: SkillAnalyticsDetailOut }) {
+  const cfg = STATUS_BADGE[item.status];
+  const masteryPct = toPercentage(item.p_mastery);
+  const predictedPct = toPercentage(item.predicted_correct);
+  const review = formatReviewDue(item.review_due_at);
+  const avgSec =
+    item.avg_time_spent_ms > 0
+      ? `${(item.avg_time_spent_ms / 1000).toFixed(1)}s`
+      : "—";
+
+  return (
+    <tr className="hover:bg-slate-50/70">
+      <td className="py-3 pr-4">
+        <div className="font-medium text-slate-900">{item.skill_name}</div>
+        <div className="mt-0.5 text-[11px] text-slate-400">
+          {`Chặng ${item.depth + 1} · Bài giảng: ${
+            item.lesson_status === "completed"
+              ? "Đã xong"
+              : item.lesson_status === "in_progress"
+                ? "Đang xem"
+                : "Chưa mở"
+          }`}
+        </div>
+      </td>
+      <td className="px-3 py-3">
+        <span
+          className={`inline-flex rounded px-2 py-0.5 text-xs font-medium ${cfg.badgeClass}`}
+        >
+          {cfg.label}
+        </span>
+      </td>
+      <td className="px-3 py-3">
+        <div className="flex items-center gap-2">
+          <div className="h-1.5 w-20 overflow-hidden rounded-full bg-slate-100">
+            <div
+              className={`h-full rounded-full ${cfg.barClass}`}
+              style={{ width: `${masteryPct}%` }}
+            />
+          </div>
+          <span className="font-mono text-xs font-semibold text-slate-900 tabular-nums">
+            {`${masteryPct}%`}
+          </span>
+        </div>
+      </td>
+      <td className="px-3 py-3 text-right font-mono text-xs text-slate-700 tabular-nums">
+        {`${predictedPct}%`}
+      </td>
+      <td className="px-3 py-3 text-right font-mono text-xs text-slate-600 tabular-nums">
+        {`${item.correct_count}/${item.attempts_count} (${avgSec})`}
+      </td>
+      <td className="px-3 py-3 text-right text-xs">
+        <span
+          className={
+            review.isOverdue
+              ? "font-semibold text-indigo-600"
+              : "text-slate-500"
+          }
+        >
+          {review.text}
+        </span>
+      </td>
+      <td className="pl-3 py-3 text-right">
+        <Link
+          to={`/practice?skill=${item.skill_id}`}
+          className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+        >
+          Luyện
+        </Link>
+      </td>
+    </tr>
   );
 }
 
 export function Mastery() {
-  const {
-    subjects,
-    selectedSubject,
-    effectiveSubjectId,
-    setSelectedSubjectId,
-    isPending: isSubjectsPending,
-    isFetching: isSubjectsFetching,
-    isError: isSubjectsError,
-    error: subjectsError,
-    refetchSubjects,
-  } = useSubject();
+  const { effectiveSubjectId, isPending: isSubjectsPending } = useSubject();
+  const [selectedSkillFilter, setSelectedSkillFilter] = useState<
+    number | "all"
+  >("all");
+  const [showModelParams, setShowModelParams] = useState(false);
 
-  const [statusFilter, setStatusFilter] = useState<MasteryFilter>("all");
-  const [sortBy, setSortBy] = useState<MasterySort>("default");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [showComparisonChart, setShowComparisonChart] = useState(true);
-
-  const masteryQuery = useQuery({
-    queryKey: queryKeys.mastery(effectiveSubjectId ?? 0),
-    queryFn: () => {
-      if (effectiveSubjectId === null) {
-        return Promise.resolve([]);
-      }
-      return getMastery(effectiveSubjectId);
-    },
+  const analyticsQuery = useQuery({
+    queryKey: queryKeys.analytics(effectiveSubjectId ?? 0),
+    queryFn: () =>
+      effectiveSubjectId !== null
+        ? getAnalytics(effectiveSubjectId)
+        : Promise.resolve(null),
     enabled: effectiveSubjectId !== null,
   });
 
-  if (isSubjectsPending) {
+  if (isSubjectsPending || analyticsQuery.isPending) {
     return (
-      <Card title="Phân tích Năng lực BKT">
-        <div className="flex items-center gap-3 py-8 text-slate-600">
-          <Spinner size="md" className="text-indigo-600" />
-          <span className="text-sm font-medium">
-            Đang tải danh sách môn học...
-          </span>
+      <Card title="Tiến độ & Phân tích">
+        <div className="flex items-center gap-2.5 py-6 text-slate-500">
+          <Spinner size="sm" className="text-indigo-600" />
+          <span className="text-sm">Đang tải dữ liệu phân tích...</span>
         </div>
       </Card>
     );
   }
 
-  if (isSubjectsError && subjects.length === 0) {
+  if (analyticsQuery.isError || !analyticsQuery.data) {
     return (
-      <Card title="Phân tích Năng lực BKT">
-        <div className="space-y-4">
-          <Alert variant="error" title="Không thể tải danh sách môn học">
+      <Card title="Tiến độ & Phân tích">
+        <div className="space-y-3">
+          <Alert variant="error">
             {extractApiErrorMessage(
-              subjectsError,
-              "Đã xảy ra lỗi khi tải danh sách môn học. Vui lòng thử lại."
+              analyticsQuery.error,
+              "Không thể tải dữ liệu năng lực và hành vi."
             )}
           </Alert>
           <Button
-            onClick={() => void refetchSubjects()}
-            isLoading={isSubjectsFetching}
-            loadingText="Đang thử lại..."
+            size="sm"
+            onClick={() => void analyticsQuery.refetch()}
+            isLoading={analyticsQuery.isFetching}
           >
             Thử lại
           </Button>
@@ -289,449 +358,321 @@ export function Mastery() {
     );
   }
 
-  if (subjects.length === 0) {
-    return (
-      <Card
-        title="Phân tích Năng lực BKT"
-        headerAction={
-          <Button
-            variant="outline"
-            size="sm"
-            isLoading={isSubjectsFetching}
-            loadingText="Đang làm mới..."
-            onClick={() => void refetchSubjects()}
-          >
-            Làm mới
-          </Button>
-        }
-      >
-        <Alert variant="info">
-          Chưa có môn học nào để hiển thị dữ liệu năng lực.
-        </Alert>
-      </Card>
-    );
-  }
+  const { metrics, segment, alerts, readiness, skills, trajectory } =
+    analyticsQuery.data;
 
-  const masteryItems = masteryQuery.data ?? [];
-  const masteredCount = masteryItems.filter(
-    (item) => item.status === "mastered"
-  ).length;
-  const learningCount = masteryItems.filter(
-    (item) => item.status === "learning"
-  ).length;
-  const notStartedCount = masteryItems.filter(
-    (item) => item.status === "not_started"
-  ).length;
+  const filteredTrajectory =
+    selectedSkillFilter === "all"
+      ? trajectory
+      : trajectory.filter((pt) => pt.skill_id === selectedSkillFilter);
 
-  const avgMasteryPct =
-    masteryItems.length > 0
-      ? toPercentage(
-          masteryItems.reduce((sum, item) => sum + item.p_mastery, 0) /
-            masteryItems.length
-        )
-      : 0;
-  const avgPredictedPct =
-    masteryItems.length > 0
-      ? toPercentage(
-          masteryItems.reduce((sum, item) => sum + item.predicted_correct, 0) /
-            masteryItems.length
-        )
-      : 0;
-  const totalAttempts = masteryItems.reduce(
-    (sum, item) => sum + item.attempts_count,
-    0
+  const avgResponseSec =
+    metrics.avg_time_spent_ms > 0
+      ? `${(metrics.avg_time_spent_ms / 1000).toFixed(1)}s`
+      : "—";
+  const studyMinutes = Math.max(
+    0,
+    Math.round(metrics.total_study_time_sec / 60)
   );
-
-  const normalizedQuery = searchQuery.trim().toLowerCase();
-  const filteredAndSortedItems = [...masteryItems]
-    .filter((item) => {
-      if (statusFilter !== "all" && item.status !== statusFilter) {
-        return false;
-      }
-      if (
-        normalizedQuery.length > 0 &&
-        !item.skill_name.toLowerCase().includes(normalizedQuery)
-      ) {
-        return false;
-      }
-      return true;
-    })
-    .sort((a, b) => {
-      if (sortBy === "mastery_asc") {
-        return a.p_mastery - b.p_mastery;
-      }
-      if (sortBy === "mastery_desc") {
-        return b.p_mastery - a.p_mastery;
-      }
-      if (sortBy === "attempts_desc") {
-        return b.attempts_count - a.attempts_count;
-      }
-      return 0;
-    });
 
   return (
     <div className="space-y-6">
-      <Card
-        icon={<BrainCircuit className="h-5 w-5" aria-hidden="true" />}
-        title="Trung tâm Phân tích Năng lực (Bayesian Knowledge Tracing)"
-        description={
-          selectedSubject
-            ? `Môn học: ${selectedSubject.name}`
-            : "Theo dõi xác suất làm chủ kiến thức và dự báo kết quả câu tiếp theo."
-        }
-        headerAction={
-          <div className="flex flex-wrap items-center gap-2">
-            <LinkButton to="/practice" size="sm">
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Luyện tập nâng điểm</span>
-            </LinkButton>
-            <Button
-              variant="outline"
-              size="sm"
-              isLoading={masteryQuery.isFetching || isSubjectsFetching}
-              loadingText="Đang làm mới..."
-              onClick={() => {
-                if (isSubjectsError) {
-                  void refetchSubjects();
-                }
-                if (effectiveSubjectId !== null) {
-                  void masteryQuery.refetch();
-                }
-              }}
-            >
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Làm mới</span>
-            </Button>
+      {/* Hàng 1: 4 chỉ số cốt lõi */}
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="rounded-xl border border-slate-200 bg-white p-4">
+          <p className="text-xs text-slate-500">Mức độ sẵn sàng</p>
+          <div className="mt-1 flex items-baseline justify-between gap-2">
+            <span className="font-mono text-2xl font-bold text-slate-900 tabular-nums">
+              {`${readiness.readiness_score}%`}
+            </span>
+            <span className="text-xs font-medium text-indigo-600">
+              {READINESS_LABELS[readiness.readiness_level]}
+            </span>
           </div>
-        }
-      >
-        <div className="space-y-5">
-          {subjects.length > 1 ? (
-            <div className="space-y-2">
-              <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                Chọn môn học
-              </p>
-              <div
-                role="group"
-                aria-label="Chọn môn học"
-                className="flex flex-wrap gap-2"
-              >
-                {subjects.map((subject) => {
-                  const isSelected = subject.id === effectiveSubjectId;
-                  return (
-                    <Button
-                      key={subject.id}
-                      size="sm"
-                      variant={isSelected ? "primary" : "outline"}
-                      aria-pressed={isSelected}
-                      onClick={() => setSelectedSubjectId(subject.id)}
-                    >
-                      {subject.name}
-                    </Button>
-                  );
-                })}
-              </div>
-            </div>
-          ) : null}
-
-          {masteryQuery.isPending ? (
-            <div className="flex items-center gap-3 py-6 text-slate-600">
-              <Spinner size="md" className="text-indigo-600" />
-              <span className="text-sm font-medium">
-                Đang tải dữ liệu năng lực BKT...
-              </span>
-            </div>
-          ) : null}
-
-          {masteryQuery.isError && !masteryQuery.data ? (
-            <div className="space-y-4">
-              <Alert variant="error" title="Không thể tải dữ liệu năng lực">
-                {extractApiErrorMessage(
-                  masteryQuery.error,
-                  "Đã xảy ra lỗi khi tải mức độ thành thạo. Vui lòng thử lại."
-                )}
-              </Alert>
-              <Button
-                onClick={() => void masteryQuery.refetch()}
-                isLoading={masteryQuery.isFetching}
-                loadingText="Đang thử lại..."
-              >
-                Thử lại
-              </Button>
-            </div>
-          ) : null}
-
-          {masteryQuery.data && masteryItems.length === 0 ? (
-            <Alert variant="info">
-              Môn học này hiện chưa có kỹ năng nào được thiết lập.
-            </Alert>
-          ) : null}
-
-          {masteryQuery.data && masteryItems.length > 0 ? (
-            <div className="flex flex-col items-center gap-6 rounded-2xl border border-slate-200/80 bg-gradient-to-br from-indigo-50/40 via-white to-slate-50/70 p-5 md:flex-row">
-              <MasteryDonutChart
-                avgMasteryPct={avgMasteryPct}
-                masteredCount={masteredCount}
-                learningCount={learningCount}
-                notStartedCount={notStartedCount}
-              />
-
-              <div className="grid flex-1 grid-cols-1 gap-3 w-full sm:grid-cols-2 xl:grid-cols-4">
-                <div className="rounded-xl border border-emerald-100 bg-emerald-50/70 px-4 py-3.5">
-                  <div className="flex items-center justify-between">
-                    <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">
-                      Thành thạo
-                    </p>
-                    <Award
-                      className="h-4 w-4 text-emerald-600"
-                      aria-hidden="true"
-                    />
-                  </div>
-                  <p className="mt-1.5 font-mono text-2xl font-extrabold tabular-nums text-emerald-950">
-                    {masteredCount}
-                  </p>
-                  <p className="mt-0.5 text-[11px] font-medium text-emerald-700/80">
-                    {`Trên tổng ${masteryItems.length} kỹ năng`}
-                  </p>
-                </div>
-
-                <div className="rounded-xl border border-amber-100 bg-amber-50/70 px-4 py-3.5">
-                  <div className="flex items-center justify-between">
-                    <p className="text-xs font-bold uppercase tracking-wider text-amber-700">
-                      Đang học
-                    </p>
-                    <Clock
-                      className="h-4 w-4 text-amber-600"
-                      aria-hidden="true"
-                    />
-                  </div>
-                  <p className="mt-1.5 font-mono text-2xl font-extrabold tabular-nums text-amber-950">
-                    {learningCount}
-                  </p>
-                  <p className="mt-0.5 text-[11px] font-medium text-amber-700/80">
-                    Đang tích lũy điểm BKT
-                  </p>
-                </div>
-
-                <div className="rounded-xl border border-slate-200 bg-white px-4 py-3.5">
-                  <div className="flex items-center justify-between">
-                    <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                      Chưa học
-                    </p>
-                    <Circle
-                      className="h-4 w-4 text-slate-400"
-                      aria-hidden="true"
-                    />
-                  </div>
-                  <p className="mt-1.5 font-mono text-2xl font-extrabold tabular-nums text-slate-900">
-                    {notStartedCount}
-                  </p>
-                  <p className="mt-0.5 text-[11px] font-medium text-slate-500">
-                    Chưa có lượt trả lời
-                  </p>
-                </div>
-
-                <div className="rounded-xl border border-indigo-100 bg-indigo-50/70 px-4 py-3.5">
-                  <div className="flex items-center justify-between">
-                    <p className="text-xs font-bold uppercase tracking-wider text-indigo-700">
-                      Dự báo đúng TB
-                    </p>
-                    <TrendingUp
-                      className="h-4 w-4 text-indigo-600"
-                      aria-hidden="true"
-                    />
-                  </div>
-                  <p className="mt-1.5 font-mono text-2xl font-extrabold tabular-nums text-indigo-950">
-                    {`${avgPredictedPct}%`}
-                  </p>
-                  <p className="mt-0.5 text-[11px] font-medium text-indigo-700/80 tabular-nums">
-                    {`Qua ${totalAttempts} lượt làm bài`}
-                  </p>
-                </div>
-              </div>
-            </div>
-          ) : null}
+          <p className="mt-2 text-[11px] text-slate-400 tabular-nums">
+            {`Dự báo đúng câu tiếp: ${toPercentage(readiness.estimated_accuracy)}%`}
+          </p>
         </div>
-      </Card>
 
-      {masteryQuery.isError && masteryQuery.data ? (
-        <Alert
-          variant="error"
-          title="Không thể làm mới dữ liệu năng lực"
-          action={
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => void masteryQuery.refetch()}
-              isLoading={masteryQuery.isFetching}
-              loadingText="Đang thử..."
-            >
-              Thử lại
-            </Button>
-          }
-        >
-          {extractApiErrorMessage(
-            masteryQuery.error,
-            "Không thể đồng bộ dữ liệu mới nhất từ máy chủ."
-          )}
-        </Alert>
-      ) : null}
+        <div className="rounded-xl border border-slate-200 bg-white p-4">
+          <p className="text-xs text-slate-500">Kỹ năng đạt</p>
+          <p className="mt-1 font-mono text-2xl font-bold text-slate-900 tabular-nums">
+            {`${readiness.mastered_skills}/${readiness.total_skills}`}
+          </p>
+          <p className="mt-2 text-[11px] text-slate-400 tabular-nums">
+            {`${readiness.learning_skills} đang học · ${readiness.not_started_skills} chưa học`}
+          </p>
+        </div>
 
-      {/* Visual BKT Comparison Chart */}
-      {masteryItems.length > 0 ? (
-        <Card
-          icon={<BarChart3 className="h-5 w-5" aria-hidden="true" />}
-          title="Biểu đồ tương quan P(Mastery) & Dự báo câu tiếp theo"
-          description="So sánh trực quan xác suất thành thạo và xác suất trả lời đúng câu hỏi kế tiếp theo mô hình BKT"
-          headerAction={
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setShowComparisonChart((prev) => !prev)}
-            >
-              {showComparisonChart ? "Thu gọn biểu đồ" : "Hiện biểu đồ"}
-            </Button>
-          }
-        >
-          {showComparisonChart ? (
+        <div className="rounded-xl border border-slate-200 bg-white p-4">
+          <p className="text-xs text-slate-500">Tốc độ phản hồi TB</p>
+          <p className="mt-1 font-mono text-2xl font-bold text-slate-900 tabular-nums">
+            {avgResponseSec}
+          </p>
+          <p className="mt-2 text-[11px] text-slate-400 tabular-nums">
+            {`Chính xác: ${
+              metrics.total_attempts > 0
+                ? `${toPercentage(metrics.overall_accuracy)}% (${metrics.total_correct}/${metrics.total_attempts})`
+                : "—"
+            }`}
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-white p-4">
+          <p className="text-xs text-slate-500">Thời gian & Lý thuyết</p>
+          <p className="mt-1 font-mono text-2xl font-bold text-slate-900 tabular-nums">
+            {`${studyMinutes} phút`}
+          </p>
+          <p className="mt-2 text-[11px] text-slate-400 tabular-nums">
+            {`Hoàn thành ${metrics.lessons_completed_count}/${metrics.total_lessons_count} bài giảng`}
+          </p>
+        </div>
+      </section>
+
+      {/* Hàng 2: Biểu đồ năng lực + Phân tích hành vi */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="lg:col-span-7">
+          <Card
+            className="h-full"
+            title="Biểu đồ tiến bộ năng lực"
+            headerAction={
+              <select
+                value={selectedSkillFilter}
+                onChange={(e) =>
+                  setSelectedSkillFilter(
+                    e.target.value === "all" ? "all" : Number(e.target.value)
+                  )
+                }
+                aria-label="Lọc theo chuyên đề"
+                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none"
+              >
+                <option value="all">Tất cả chuyên đề</option>
+                {skills.map((s) => (
+                  <option key={s.skill_id} value={s.skill_id}>
+                    {s.skill_name}
+                  </option>
+                ))}
+              </select>
+            }
+          >
+            <TrajectoryChart points={filteredTrajectory} />
+          </Card>
+        </div>
+
+        <div className="lg:col-span-5">
+          <Card className="h-full" title="Phân tích hành vi học tập">
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center gap-4 text-xs font-semibold text-slate-600">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-3 w-3 rounded-sm bg-indigo-600" />
-                  <span>Xác suất thành thạo P(Mastery)</span>
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-3 w-3 rounded-sm bg-teal-400" />
-                  <span>Dự đoán làm đúng câu tiếp (Predicted Correct)</span>
-                </span>
+              {/* Nhóm phong cách học */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-slate-500">
+                    Phong cách học hiện tại
+                  </span>
+                  <span className="rounded bg-indigo-50 px-2 py-0.5 text-xs font-bold text-indigo-700">
+                    {segment.label}
+                  </span>
+                </div>
+                <p className="mt-1.5 text-xs text-slate-700">
+                  {segment.summary}
+                </p>
+                <p className="mt-1 text-xs font-medium text-slate-900">
+                  {segment.advice}
+                </p>
               </div>
 
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                {masteryItems.map((item) => {
-                  const mPct = toPercentage(item.p_mastery);
-                  const pPct = toPercentage(item.predicted_correct);
-                  return (
+              {/* Các chỉ số hành vi */}
+              <dl className="grid grid-cols-2 gap-2.5 text-xs">
+                <div className="rounded-lg border border-slate-100 p-2.5">
+                  <dt className="text-slate-500">Học lý thuyết trước</dt>
+                  <dd className="mt-0.5 font-mono font-bold text-slate-900 tabular-nums">
+                    {`${toPercentage(metrics.theory_first_rate)}%`}
+                  </dd>
+                </div>
+                <div className="rounded-lg border border-slate-100 p-2.5">
+                  <dt className="text-slate-500">Chọn vội (&lt; 4s, sai)</dt>
+                  <dd className="mt-0.5 font-mono font-bold text-slate-900 tabular-nums">
+                    {`${metrics.rapid_guess_count} câu (${toPercentage(metrics.rapid_guess_rate)}%)`}
+                  </dd>
+                </div>
+                <div className="rounded-lg border border-slate-100 p-2.5">
+                  <dt className="text-slate-500">Bỏ qua câu hỏi</dt>
+                  <dd className="mt-0.5 font-mono font-bold text-slate-900 tabular-nums">
+                    {`${metrics.skip_count} câu (${toPercentage(metrics.skip_rate)}%)`}
+                  </dd>
+                </div>
+                <div className="rounded-lg border border-slate-100 p-2.5">
+                  <dt className="text-slate-500">Tương tác video</dt>
+                  <dd className="mt-0.5 font-mono font-bold text-slate-900 tabular-nums">
+                    {`${metrics.video_play_count} phát · ${metrics.video_seek_count} tua`}
+                  </dd>
+                </div>
+              </dl>
+
+              <WeeklyActivityMini days={metrics.daily_activity} />
+
+              {alerts.length > 0 ? (
+                <div className="space-y-2 border-t border-slate-100 pt-3">
+                  {alerts.slice(0, 2).map((alert) => (
                     <div
-                      key={item.skill_id}
-                      className="rounded-xl border border-slate-100 bg-slate-50/60 p-3.5"
+                      key={alert.code}
+                      className="flex items-start justify-between gap-2 rounded-lg bg-amber-50/70 px-3 py-2 text-xs"
                     >
-                      <div className="mb-2 flex items-center justify-between gap-2">
-                        <span className="truncate text-xs font-bold text-slate-800 sm:text-sm">
-                          {item.skill_name}
-                        </span>
-                        <span className="shrink-0 font-mono text-xs font-bold text-slate-600 tabular-nums">
-                          {`${mPct}% / ${pPct}%`}
-                        </span>
-                      </div>
-                      <div className="space-y-1.5">
-                        <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200/80">
-                          <div
-                            className="h-full rounded-full bg-indigo-600 transition-all duration-300"
-                            style={{ width: `${mPct}%` }}
-                          />
-                        </div>
-                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80">
-                          <div
-                            className="h-full rounded-full bg-teal-400 transition-all duration-300"
-                            style={{ width: `${pPct}%` }}
-                          />
+                      <div className="flex items-start gap-2">
+                        <AlertCircle
+                          className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600"
+                          aria-hidden="true"
+                        />
+                        <div>
+                          <span className="font-semibold text-slate-900">
+                            {`${alert.title}: `}
+                          </span>
+                          <span className="text-slate-600">
+                            {alert.message}
+                          </span>
                         </div>
                       </div>
                     </div>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          </Card>
+        </div>
+      </div>
+
+      {/* Hàng 3: Bảng chi tiết kỹ năng & Lịch ôn tập */}
+      <Card
+        title="Chi tiết kỹ năng & Lịch ôn tập"
+        headerAction={
+          <button
+            type="button"
+            onClick={() => setShowModelParams((prev) => !prev)}
+            className="text-xs font-medium text-slate-500 hover:text-slate-900 cursor-pointer"
+          >
+            {showModelParams ? "Ẩn tham số BKT" : "Xem tham số BKT"}
+          </button>
+        }
+      >
+        <div className="space-y-4">
+          {showModelParams ? (
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-600">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div>
+                  <span className="font-semibold text-slate-800">P(L₀):</span>{" "}
+                  Xác suất biết ban đầu
+                </div>
+                <div>
+                  <span className="font-semibold text-slate-800">P(T):</span>{" "}
+                  Xác suất học được sau mỗi câu
+                </div>
+                <div>
+                  <span className="font-semibold text-slate-800">P(G):</span>{" "}
+                  Xác suất đoán trúng
+                </div>
+                <div>
+                  <span className="font-semibold text-slate-800">P(S):</span>{" "}
+                  Xác suất sơ suất làm sai
+                </div>
+              </div>
+            </div>
+          ) : null}
+
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
+              <thead>
+                <tr className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  <th scope="col" className="pb-2.5 pr-4">
+                    Chuyên đề
+                  </th>
+                  <th scope="col" className="px-3 pb-2.5">
+                    Trạng thái
+                  </th>
+                  <th scope="col" className="px-3 pb-2.5">
+                    Mức nắm vững
+                  </th>
+                  <th scope="col" className="px-3 pb-2.5 text-right">
+                    Dự đoán đúng
+                  </th>
+                  <th scope="col" className="px-3 pb-2.5 text-right">
+                    Lượt làm (Tốc độ)
+                  </th>
+                  <th scope="col" className="px-3 pb-2.5 text-right">
+                    Lịch ôn
+                  </th>
+                  {showModelParams ? (
+                    <th scope="col" className="px-3 pb-2.5 text-right">
+                      P(L₀)/P(T)/P(G)/P(S)
+                    </th>
+                  ) : null}
+                  <th scope="col" className="pl-3 pb-2.5 text-right">
+                    Thao tác
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {skills.map((item) => {
+                  if (!showModelParams) {
+                    return <SkillAnalyticsRow key={item.skill_id} item={item} />;
+                  }
+                  const cfg = STATUS_BADGE[item.status];
+                  const masteryPct = toPercentage(item.p_mastery);
+                  const predictedPct = toPercentage(item.predicted_correct);
+                  const review = formatReviewDue(item.review_due_at);
+                  const avgSec =
+                    item.avg_time_spent_ms > 0
+                      ? `${(item.avg_time_spent_ms / 1000).toFixed(1)}s`
+                      : "—";
+
+                  return (
+                    <tr key={item.skill_id} className="hover:bg-slate-50/70">
+                      <td className="py-3 pr-4">
+                        <div className="font-medium text-slate-900">
+                          {item.skill_name}
+                        </div>
+                        <div className="mt-0.5 text-[11px] text-slate-400">
+                          {`Chặng ${item.depth + 1}`}
+                        </div>
+                      </td>
+                      <td className="px-3 py-3">
+                        <span
+                          className={`inline-flex rounded px-2 py-0.5 text-xs font-medium ${cfg.badgeClass}`}
+                        >
+                          {cfg.label}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3">
+                        <span className="font-mono text-xs font-semibold text-slate-900 tabular-nums">
+                          {`${masteryPct}%`}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3 text-right font-mono text-xs text-slate-700 tabular-nums">
+                        {`${predictedPct}%`}
+                      </td>
+                      <td className="px-3 py-3 text-right font-mono text-xs text-slate-600 tabular-nums">
+                        {`${item.correct_count}/${item.attempts_count} (${avgSec})`}
+                      </td>
+                      <td className="px-3 py-3 text-right text-xs">
+                        {review.text}
+                      </td>
+                      <td className="px-3 py-3 text-right font-mono text-[11px] text-slate-500 tabular-nums">
+                        {`${item.p_init}/${item.p_learn}/${item.p_guess}/${item.p_slip}`}
+                      </td>
+                      <td className="pl-3 py-3 text-right">
+                        <Link
+                          to={`/practice?skill=${item.skill_id}`}
+                          className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        >
+                          Luyện
+                        </Link>
+                      </td>
+                    </tr>
                   );
                 })}
-              </div>
-            </div>
-          ) : (
-            <p className="text-xs text-slate-500">
-              Biểu đồ đang được thu gọn. Nhấn &ldquo;Hiện biểu đồ&rdquo; để xem
-              tương quan chi tiết.
-            </p>
-          )}
-        </Card>
-      ) : null}
-
-      {/* Filter & Sort Toolbar + Skill Cards Grid */}
-      {masteryItems.length > 0 ? (
-        <div className="space-y-4">
-          <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(
-                [
-                  { key: "all", label: `Tất cả (${masteryItems.length})` },
-                  { key: "learning", label: `Đang học (${learningCount})` },
-                  { key: "mastered", label: `Thành thạo (${masteredCount})` },
-                  { key: "not_started", label: `Chưa học (${notStartedCount})` },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => setStatusFilter(tab.key)}
-                  className={`rounded-xl px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
-                    statusFilter === tab.key
-                      ? "bg-indigo-600 text-white shadow-2xs"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200/80"
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-              <div className="relative flex-1 sm:w-60">
-                <Search
-                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-                  aria-hidden="true"
-                />
-                <input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Tìm tên kỹ năng..."
-                  aria-label="Tìm tên kỹ năng"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-1.5 pl-9 pr-3 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-                />
-              </div>
-
-              <div className="flex items-center gap-2">
-                <ArrowUpDown
-                  className="h-4 w-4 shrink-0 text-slate-400"
-                  aria-hidden="true"
-                />
-                <select
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as MasterySort)}
-                  aria-label="Sắp xếp kỹ năng"
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-                >
-                  <option value="default">Thứ tự mặc định</option>
-                  <option value="mastery_asc">
-                    Năng lực: Thấp → Cao (Ưu tiên)
-                  </option>
-                  <option value="mastery_desc">Năng lực: Cao → Thấp</option>
-                  <option value="attempts_desc">Số lượt làm nhiều nhất</option>
-                </select>
-              </div>
-            </div>
+              </tbody>
+            </table>
           </div>
-
-          {filteredAndSortedItems.length === 0 ? (
-            <Card>
-              <p className="py-6 text-center text-sm text-slate-500">
-                Không tìm thấy kỹ năng nào phù hợp với bộ lọc hiện tại.
-              </p>
-            </Card>
-          ) : (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {filteredAndSortedItems.map((item) => (
-                <SkillMasteryCard key={item.skill_id} item={item} />
-              ))}
-            </div>
-          )}
         </div>
-      ) : null}
+      </Card>
     </div>
   );
 }

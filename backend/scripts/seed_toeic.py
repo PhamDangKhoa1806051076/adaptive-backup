@@ -385,13 +385,40 @@ def seed(db: Session, data_dir: Path = DEFAULT_DATA_DIR) -> Counter[str]:
     return stats
 
 
+def _apply_optional_videos(db: Session, data_dir: Path, stats: Counter[str]) -> None:
+    """Gắn thông tin video từ videos.json (nếu có) khi chạy CLI seed cho môi trường dev."""
+    videos_path = data_dir / "videos.json"
+    if not videos_path.is_file():
+        return
+    videos_map = json.loads(videos_path.read_text(encoding="utf-8"))
+    if not isinstance(videos_map, dict):
+        return
+    for code, video in videos_map.items():
+        _validate_video(code, video)
+        lesson = db.scalar(select(Lesson).where(Lesson.code == code))
+        if lesson is None or video is None:
+            continue
+        values = {
+            "video_provider": VideoProvider(video["provider"]),
+            "video_id": video["id"],
+            "video_source": video["source"],
+            "duration_sec": video["duration_sec"],
+        }
+        if _apply(lesson, values):
+            stats["lessons_video_attached"] += 1
+    db.flush()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA_DIR)
+    parser.add_argument("--no-videos", action="store_true", help="Bỏ qua videos.json")
     args = parser.parse_args()
 
     with SessionLocal() as db:
         stats = seed(db, args.data_dir)
+        if not args.no_videos:
+            _apply_optional_videos(db, args.data_dir, stats)
         db.commit()
         subject_code = _load(args.data_dir, "subject.json")["code"]
         subject = db.scalar(select(Subject).where(Subject.code == subject_code))

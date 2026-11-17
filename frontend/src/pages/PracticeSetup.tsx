@@ -1,26 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  ArrowRight,
-  CheckCircle2,
-  CheckSquare,
-  History,
-  PlayCircle,
-  RefreshCw,
-  SlidersHorizontal,
-  Sparkles,
-  Square,
-  Target,
-  Zap,
-} from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { getSkills } from "../api/content";
 import { extractApiErrorMessage } from "../api/errors";
-import { getMastery } from "../api/mastery";
 import { listSessions, startSession } from "../api/practice";
 import { queryKeys } from "../api/queryKeys";
 import type {
-  MasteryStatus,
   PracticeMode,
   PracticeSessionCreateIn,
   PracticeSessionStartOut,
@@ -32,33 +17,18 @@ import { Card } from "../components/ui/Card";
 import { LinkButton } from "../components/ui/LinkButton";
 import { Spinner } from "../components/ui/Spinner";
 import { useSubject } from "../context/useSubject";
-import { formatDateTimeHCM, toPercentage } from "../lib/format";
+import { formatDateTimeHCM } from "../lib/format";
 
-const QUESTION_COUNT_PRESETS = [5, 10, 15, 20] as const;
+const QUESTION_COUNT_PRESETS = [5, 10, 20] as const;
 const DEFAULT_QUESTION_COUNT = 10;
 const MIN_QUESTION_COUNT = 1;
 const MAX_QUESTION_COUNT = 100;
 
-const SESSION_MODE_BADGES: Record<
-  PracticeMode,
-  { label: string; badgeClass: string }
-> = {
-  adaptive: {
-    label: "Luyện thông minh",
-    badgeClass:
-      "bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-500/20",
-  },
-  practice: {
-    label: "Theo kỹ năng",
-    badgeClass:
-      "bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200/80",
-  },
-};
+type SetupTab = "adaptive" | "diagnostic" | "custom";
 
-const MASTERY_BADGE_CLASSES: Record<MasteryStatus, string> = {
-  not_started: "bg-slate-100 text-slate-600",
-  learning: "bg-amber-50 text-amber-700",
-  mastered: "bg-emerald-50 text-emerald-700",
+const SESSION_MODE_LABELS: Record<PracticeMode, string> = {
+  adaptive: "Theo lộ trình",
+  practice: "Theo kỹ năng",
 };
 
 function parsePositiveSkillId(rawValue: string | null): number | null {
@@ -99,9 +69,7 @@ export function PracticeSetup() {
 
   const {
     subjects,
-    selectedSubject,
     effectiveSubjectId,
-    setSelectedSubjectId,
     isPending: isSubjectsPending,
     isFetching: isSubjectsFetching,
     isError: isSubjectsError,
@@ -109,7 +77,9 @@ export function PracticeSetup() {
     refetchSubjects,
   } = useSubject();
 
-  const [practiceMode, setPracticeMode] = useState<PracticeMode>("practice");
+  const [activeTab, setActiveTab] = useState<SetupTab>(() =>
+    skillIdFromQuery !== null ? "custom" : "adaptive"
+  );
   const [customSkillIdsBySubject, setCustomSkillIdsBySubject] = useState<
     Record<number, number[]>
   >({});
@@ -121,23 +91,10 @@ export function PracticeSetup() {
 
   const skillsQuery = useQuery({
     queryKey: queryKeys.skills(effectiveSubjectId ?? 0),
-    queryFn: () => {
-      if (effectiveSubjectId === null) {
-        return Promise.resolve([]);
-      }
-      return getSkills(effectiveSubjectId);
-    },
-    enabled: effectiveSubjectId !== null,
-  });
-
-  const masteryQuery = useQuery({
-    queryKey: queryKeys.mastery(effectiveSubjectId ?? 0),
-    queryFn: () => {
-      if (effectiveSubjectId === null) {
-        return Promise.resolve([]);
-      }
-      return getMastery(effectiveSubjectId);
-    },
+    queryFn: () =>
+      effectiveSubjectId !== null
+        ? getSkills(effectiveSubjectId)
+        : Promise.resolve([]),
     enabled: effectiveSubjectId !== null,
   });
 
@@ -147,16 +104,14 @@ export function PracticeSetup() {
       status: "active",
       limit: 1,
     }),
-    queryFn: () => {
-      if (effectiveSubjectId === null) {
-        return Promise.resolve([]);
-      }
-      return listSessions({
-        subject_id: effectiveSubjectId,
-        status: "active",
-        limit: 1,
-      });
-    },
+    queryFn: () =>
+      effectiveSubjectId !== null
+        ? listSessions({
+            subject_id: effectiveSubjectId,
+            status: "active",
+            limit: 1,
+          })
+        : Promise.resolve([]),
     enabled: effectiveSubjectId !== null,
   });
 
@@ -164,18 +119,16 @@ export function PracticeSetup() {
     queryKey: queryKeys.practiceSessions({
       subject_id: effectiveSubjectId ?? 0,
       status: "finished",
-      limit: 10,
+      limit: 8,
     }),
-    queryFn: () => {
-      if (effectiveSubjectId === null) {
-        return Promise.resolve([]);
-      }
-      return listSessions({
-        subject_id: effectiveSubjectId,
-        status: "finished",
-        limit: 10,
-      });
-    },
+    queryFn: () =>
+      effectiveSubjectId !== null
+        ? listSessions({
+            subject_id: effectiveSubjectId,
+            status: "finished",
+            limit: 8,
+          })
+        : Promise.resolve([]),
     enabled: effectiveSubjectId !== null,
   });
 
@@ -192,6 +145,9 @@ export function PracticeSetup() {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.recommendationsRoot,
       });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.analyticsRoot,
+      });
       navigate(`/practice/sessions/${res.session.id}`);
     },
     onSettled: () => {
@@ -200,9 +156,6 @@ export function PracticeSetup() {
   });
 
   const skills = skillsQuery.data ?? [];
-  const masteryBySkillId = new Map(
-    (masteryQuery.data ?? []).map((m) => [m.skill_id, m])
-  );
   const validSkillIds = new Set(skills.map((skill) => skill.id));
   const defaultSkillIds =
     skillIdFromQuery !== null && validSkillIds.has(skillIdFromQuery)
@@ -231,11 +184,6 @@ export function PracticeSetup() {
     }
   };
 
-  const handleSelectSubject = (subjectId: number) => {
-    setSelectedSubjectId(subjectId);
-    resetFormFeedback();
-  };
-
   const handleToggleSkill = (skillId: number) => {
     if (effectiveSubjectId === null) {
       return;
@@ -254,68 +202,18 @@ export function PracticeSetup() {
     });
   };
 
-  const handleSelectAllSkills = () => {
-    if (effectiveSubjectId === null) {
-      return;
-    }
-    resetFormFeedback();
-    setCustomSkillIdsBySubject((prev) => ({
-      ...prev,
-      [effectiveSubjectId]: skills.map((skill) => skill.id),
-    }));
-  };
-
-  const handleSelectWeakSkills = () => {
-    if (effectiveSubjectId === null) {
-      return;
-    }
-    resetFormFeedback();
-    const weakIds = skills
-      .filter((skill) => {
-        const m = masteryBySkillId.get(skill.id);
-        return !m || m.status !== "mastered";
-      })
-      .map((s) => s.id);
-    setCustomSkillIdsBySubject((prev) => ({
-      ...prev,
-      [effectiveSubjectId]:
-        weakIds.length > 0 ? weakIds : skills.map((s) => s.id),
-    }));
-  };
-
-  const handleDeselectAllSkills = () => {
-    if (effectiveSubjectId === null) {
-      return;
-    }
-    resetFormFeedback();
-    setCustomSkillIdsBySubject((prev) => ({
-      ...prev,
-      [effectiveSubjectId]: [],
-    }));
-  };
-
-  const handleSelectPresetSize = (preset: number) => {
-    setSizeInput(String(preset));
-    resetFormFeedback();
-  };
-
-  const handleSizeInputChange = (value: string) => {
-    setSizeInput(value);
-    resetFormFeedback();
-  };
-
   const validateBeforeStart = (): number | null => {
     if (effectiveSubjectId === null) {
       setValidationError("Vui lòng chọn môn học.");
       return null;
     }
-    if (practiceMode === "practice" && selectedSkillIds.length === 0) {
-      setValidationError("Vui lòng chọn ít nhất 1 kỹ năng để luyện tập.");
+    if (activeTab === "custom" && selectedSkillIds.length === 0) {
+      setValidationError("Vui lòng chọn ít nhất 1 chuyên đề.");
       return null;
     }
     if (parsedSize === null) {
       setValidationError(
-        `Số lượng câu hỏi phải là số nguyên từ ${MIN_QUESTION_COUNT} đến ${MAX_QUESTION_COUNT}.`
+        `Số câu phải từ ${MIN_QUESTION_COUNT} đến ${MAX_QUESTION_COUNT}.`
       );
       return null;
     }
@@ -333,10 +231,20 @@ export function PracticeSetup() {
     setConfirmReplace(false);
     setValidationError(null);
 
-    if (practiceMode === "adaptive") {
+    if (activeTab === "adaptive") {
       startMutation.mutate({
         subject_id: effectiveSubjectId,
         mode: "adaptive",
+        size: validSize,
+      });
+      return;
+    }
+
+    if (activeTab === "diagnostic") {
+      startMutation.mutate({
+        subject_id: effectiveSubjectId,
+        mode: "practice",
+        skill_ids: null,
         size: validSize,
       });
       return;
@@ -359,21 +267,8 @@ export function PracticeSetup() {
     if (validSize === null) {
       return;
     }
-
     if (activeSession !== null && !confirmReplace) {
       setConfirmReplace(true);
-      return;
-    }
-
-    executeStartMutation(validSize);
-  };
-
-  const handleConfirmReplaceClick = () => {
-    if (startMutation.isError) {
-      startMutation.reset();
-    }
-    const validSize = validateBeforeStart();
-    if (validSize === null) {
       return;
     }
     executeStartMutation(validSize);
@@ -381,12 +276,10 @@ export function PracticeSetup() {
 
   if (isSubjectsPending) {
     return (
-      <Card title="Thiết lập phiên luyện tập">
-        <div className="flex items-center gap-3 py-8 text-slate-600">
-          <Spinner size="md" className="text-indigo-600" />
-          <span className="text-sm font-medium">
-            Đang tải danh sách môn học...
-          </span>
+      <Card title="Luyện tập">
+        <div className="flex items-center gap-2.5 py-6 text-slate-500">
+          <Spinner size="sm" className="text-indigo-600" />
+          <span className="text-sm">Đang tải...</span>
         </div>
       </Card>
     );
@@ -394,18 +287,15 @@ export function PracticeSetup() {
 
   if (isSubjectsError && subjects.length === 0) {
     return (
-      <Card title="Thiết lập phiên luyện tập">
-        <div className="space-y-4">
-          <Alert variant="error" title="Không thể tải danh sách môn học">
-            {extractApiErrorMessage(
-              subjectsError,
-              "Đã xảy ra lỗi khi tải danh sách môn học. Vui lòng thử lại."
-            )}
+      <Card title="Luyện tập">
+        <div className="space-y-3">
+          <Alert variant="error">
+            {extractApiErrorMessage(subjectsError, "Không thể tải môn học.")}
           </Alert>
           <Button
+            size="sm"
             onClick={() => void refetchSubjects()}
             isLoading={isSubjectsFetching}
-            loadingText="Đang thử lại..."
           >
             Thử lại
           </Button>
@@ -414,641 +304,313 @@ export function PracticeSetup() {
     );
   }
 
-  if (subjects.length === 0) {
-    return (
-      <Card
-        title="Thiết lập phiên luyện tập"
-        headerAction={
-          <Button
-            variant="outline"
-            size="sm"
-            isLoading={isSubjectsFetching}
-            loadingText="Đang làm mới..."
-            onClick={() => void refetchSubjects()}
-          >
-            Làm mới
-          </Button>
-        }
-      >
-        <Alert variant="info">
-          Chưa có môn học nào khả dụng để luyện tập.
-        </Alert>
-      </Card>
-    );
-  }
-
   const isStartDisabled =
     startMutation.isPending ||
     skillsQuery.isPending ||
     activeSessionsQuery.isPending ||
-    activeSessionsQuery.isError ||
     skills.length === 0 ||
     effectiveSubjectId === null;
 
   return (
     <div className="space-y-6">
-      {activeSessionsQuery.isError ? (
-        <Alert
-          variant="error"
-          title="Không thể kiểm tra phiên đang làm"
-          action={
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => void activeSessionsQuery.refetch()}
-              isLoading={activeSessionsQuery.isFetching}
-              loadingText="Đang thử..."
-            >
-              Thử lại
-            </Button>
-          }
-        >
-          {extractApiErrorMessage(
-            activeSessionsQuery.error,
-            "Không thể tải trạng thái phiên luyện tập hiện tại."
-          )}
-        </Alert>
+      {activeSession ? (
+        <div className="flex flex-col justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/60 p-4 sm:flex-row sm:items-center">
+          <div className="space-y-0.5">
+            <p className="text-xs font-semibold text-amber-800">
+              {`Phiên đang mở · ${SESSION_MODE_LABELS[activeSession.mode]}`}
+            </p>
+            <p className="text-sm font-bold text-slate-900">
+              {`Đã làm ${activeSession.submitted}/${activeSession.total} câu`}
+            </p>
+          </div>
+          <LinkButton to={`/practice/sessions/${activeSession.id}`} size="sm">
+            Làm tiếp
+          </LinkButton>
+        </div>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Left Column: Setup Configuration (8/12) */}
-        <div className="space-y-6 lg:col-span-8">
-          <Card
-            icon={<SlidersHorizontal className="h-5 w-5" aria-hidden="true" />}
-            title="Thiết lập Phiên Luyện tập"
-            description={
-              selectedSubject
-                ? `Môn học: ${selectedSubject.name}`
-                : "Chọn chế độ luyện tập, kỹ năng trọng tâm và số lượng câu hỏi."
-            }
-          >
-            <div className="space-y-6">
-              {subjects.length > 1 ? (
-                <div className="space-y-2">
-                  <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                    Chọn môn học
+      <Card title="Tạo phiên luyện tập">
+        <div className="space-y-5">
+          {/* Chọn chế độ */}
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+            {(
+              [
+                {
+                  key: "adaptive",
+                  title: "Theo lộ trình",
+                  desc: "Tự động chọn câu theo mức nắm vững và lịch ôn",
+                },
+                {
+                  key: "diagnostic",
+                  title: "Kiểm tra tổng hợp",
+                  desc: "Phân bổ câu hỏi đều qua tất cả chuyên đề",
+                },
+                {
+                  key: "custom",
+                  title: "Tự chọn chuyên đề",
+                  desc: "Chọn một hoặc nhiều chuyên đề cụ thể",
+                },
+              ] as const
+            ).map((modeItem) => {
+              const isSelected = activeTab === modeItem.key;
+              return (
+                <button
+                  key={modeItem.key}
+                  type="button"
+                  onClick={() => {
+                    setActiveTab(modeItem.key);
+                    resetFormFeedback();
+                  }}
+                  className={`rounded-xl border p-3.5 text-left transition-colors cursor-pointer ${
+                    isSelected
+                      ? "border-indigo-600 bg-indigo-50/50"
+                      : "border-slate-200 bg-white hover:bg-slate-50"
+                  }`}
+                >
+                  <p className="text-sm font-bold text-slate-900">
+                    {modeItem.title}
                   </p>
-                  <div
-                    role="group"
-                    aria-label="Chọn môn học"
-                    className="flex flex-wrap gap-2"
-                  >
-                    {subjects.map((subject) => {
-                      const isSelected = subject.id === effectiveSubjectId;
-                      return (
-                        <Button
-                          key={subject.id}
-                          size="sm"
-                          variant={isSelected ? "primary" : "outline"}
-                          aria-pressed={isSelected}
-                          disabled={startMutation.isPending}
-                          onClick={() => handleSelectSubject(subject.id)}
-                        >
-                          {subject.name}
-                        </Button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ) : null}
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    {modeItem.desc}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
 
-              {/* Mode Selector */}
-              <div className="space-y-2.5">
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                  1. Chọn chế độ luyện tập
-                </p>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {/* Danh sách chuyên đề khi ở tab custom */}
+          {activeTab === "custom" ? (
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-600">
+                  {`Chuyên đề (${selectedSkillIds.length}/${skills.length})`}
+                </span>
+                <div className="flex gap-2">
                   <button
                     type="button"
-                    disabled={startMutation.isPending}
                     onClick={() => {
-                      setPracticeMode("practice");
+                      if (effectiveSubjectId === null) {
+                        return;
+                      }
                       resetFormFeedback();
+                      setCustomSkillIdsBySubject((prev) => ({
+                        ...prev,
+                        [effectiveSubjectId]: skills.map((s) => s.id),
+                      }));
                     }}
-                    className={`flex items-start gap-3.5 rounded-2xl border p-4 text-left transition-all cursor-pointer ${
-                      practiceMode === "practice"
-                        ? "border-indigo-600 bg-indigo-50/50 ring-2 ring-indigo-600/15"
-                        : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
-                    }`}
+                    className="text-xs font-medium text-indigo-600 hover:underline cursor-pointer"
                   >
-                    <div
-                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                        practiceMode === "practice"
-                          ? "bg-indigo-600 text-white"
-                          : "bg-slate-100 text-slate-600"
-                      }`}
-                    >
-                      <Target className="h-5 w-5" aria-hidden="true" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-extrabold text-slate-900">
-                        Luyện theo kỹ năng
-                      </p>
-                      <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
-                        Chủ động chọn các chuyên đề cụ thể bạn muốn ôn tập.
-                      </p>
-                    </div>
+                    Chọn tất cả
                   </button>
-
+                  <span className="text-xs text-slate-300">·</span>
                   <button
                     type="button"
-                    disabled={startMutation.isPending}
                     onClick={() => {
-                      setPracticeMode("adaptive");
+                      if (effectiveSubjectId === null) {
+                        return;
+                      }
                       resetFormFeedback();
+                      setCustomSkillIdsBySubject((prev) => ({
+                        ...prev,
+                        [effectiveSubjectId]: [],
+                      }));
                     }}
-                    className={`flex items-start gap-3.5 rounded-2xl border p-4 text-left transition-all cursor-pointer ${
-                      practiceMode === "adaptive"
-                        ? "border-indigo-600 bg-indigo-50/50 ring-2 ring-indigo-600/15"
-                        : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
-                    }`}
+                    className="text-xs font-medium text-slate-500 hover:underline cursor-pointer"
                   >
-                    <div
-                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                        practiceMode === "adaptive"
-                          ? "bg-gradient-to-br from-indigo-600 to-violet-600 text-white"
-                          : "bg-slate-100 text-slate-600"
-                      }`}
-                    >
-                      <Sparkles className="h-5 w-5" aria-hidden="true" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <p className="text-sm font-extrabold text-slate-900">
-                          Luyện thông minh AI
-                        </p>
-                        <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700">
-                          BKT
-                        </span>
-                      </div>
-                      <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
-                        Tự động phân bổ câu hỏi vào kỹ năng cần cải thiện nhất.
-                      </p>
-                    </div>
+                    Bỏ chọn
                   </button>
                 </div>
               </div>
 
-              {/* Skill Selection (when practiceMode === 'practice') */}
-              {practiceMode === "practice" ? (
-                <div className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                        2. Chọn kỹ năng luyện tập
-                      </p>
-                      {skillsQuery.data && skills.length > 0 ? (
-                        <p className="mt-0.5 text-xs font-medium text-slate-600">
-                          {`Đã chọn ${selectedSkillIds.length}/${skills.length} kỹ năng`}
-                        </p>
-                      ) : null}
-                    </div>
-
-                    {skills.length > 0 ? (
-                      <div className="flex flex-wrap gap-1.5">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={
-                            startMutation.isPending ||
-                            selectedSkillIds.length === skills.length
-                          }
-                          onClick={handleSelectAllSkills}
-                        >
-                          <CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Chọn tất cả</span>
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={startMutation.isPending}
-                          onClick={handleSelectWeakSkills}
-                        >
-                          <Zap
-                            className="h-3.5 w-3.5 text-amber-600"
-                            aria-hidden="true"
-                          />
-                          <span>Chưa thành thạo</span>
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={
-                            startMutation.isPending ||
-                            selectedSkillIds.length === 0
-                          }
-                          onClick={handleDeselectAllSkills}
-                        >
-                          <Square className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Bỏ chọn tất cả</span>
-                        </Button>
-                      </div>
-                    ) : null}
-                  </div>
-
-                  {skillsQuery.isPending ? (
-                    <div className="flex items-center gap-3 py-4 text-slate-600">
-                      <Spinner size="md" className="text-indigo-600" />
-                      <span className="text-sm font-medium">
-                        Đang tải danh sách kỹ năng...
-                      </span>
-                    </div>
-                  ) : skillsQuery.isError && !skillsQuery.data ? (
-                    <div className="space-y-3">
-                      <Alert
-                        variant="error"
-                        title="Không thể tải danh sách kỹ năng"
-                      >
-                        {extractApiErrorMessage(
-                          skillsQuery.error,
-                          "Đã xảy ra lỗi khi tải danh sách kỹ năng. Vui lòng thử lại."
-                        )}
-                      </Alert>
-                      <Button
-                        size="sm"
-                        onClick={() => void skillsQuery.refetch()}
-                        isLoading={skillsQuery.isFetching}
-                        loadingText="Đang thử lại..."
-                      >
-                        Thử lại
-                      </Button>
-                    </div>
-                  ) : skills.length === 0 ? (
-                    <Alert variant="info">
-                      Môn học này hiện chưa có kỹ năng nào khả dụng.
-                    </Alert>
-                  ) : (
-                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                      {skills.map((skill) => {
-                        const isChecked = selectedSkillIdSet.has(skill.id);
-                        const mastery = masteryBySkillId.get(skill.id);
-                        const masteryPct = mastery
-                          ? toPercentage(mastery.p_mastery)
-                          : null;
-
-                        return (
-                          <label
-                            key={skill.id}
-                            className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-3.5 transition-all ${
-                              isChecked
-                                ? "border-indigo-400 bg-indigo-50/50 shadow-2xs"
-                                : "border-slate-200/80 bg-white hover:border-slate-300 hover:bg-slate-50/60"
-                            }`}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={isChecked}
-                              disabled={startMutation.isPending}
-                              onChange={() => handleToggleSkill(skill.id)}
-                              className="mt-1 h-4 w-4 shrink-0 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-                            />
-                            <div className="min-w-0 flex-1 space-y-1.5">
-                              <div className="flex items-start justify-between gap-2">
-                                <span className="min-w-0 flex-1 break-words text-sm font-bold text-slate-900">
-                                  {skill.name}
-                                </span>
-                                <span className="shrink-0 rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-slate-600">
-                                  {`${skill.question_count} câu`}
-                                </span>
-                              </div>
-
-                              {mastery && masteryPct !== null ? (
-                                <div className="flex items-center justify-between gap-2">
-                                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200/80">
-                                    <div
-                                      className={`h-full rounded-full ${
-                                        mastery.status === "mastered"
-                                          ? "bg-emerald-500"
-                                          : mastery.status === "learning"
-                                            ? "bg-indigo-600"
-                                            : "bg-slate-400"
-                                      }`}
-                                      style={{ width: `${masteryPct}%` }}
-                                    />
-                                  </div>
-                                  <span
-                                    className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums ${MASTERY_BADGE_CLASSES[mastery.status]}`}
-                                  >
-                                    {`BKT ${masteryPct}%`}
-                                  </span>
-                                </div>
-                              ) : null}
-                            </div>
-                          </label>
-                        );
-                      })}
-                    </div>
-                  )}
+              {skillsQuery.isPending ? (
+                <div className="flex items-center gap-2 py-3 text-slate-500">
+                  <Spinner size="sm" className="text-indigo-600" />
+                  <span className="text-xs">Đang tải chuyên đề...</span>
                 </div>
               ) : (
-                <div className="rounded-2xl border border-indigo-200/80 bg-gradient-to-br from-indigo-50/70 via-white to-violet-50/60 p-4">
-                  <div className="flex items-start gap-3">
-                    <Sparkles
-                      className="mt-0.5 h-5 w-5 shrink-0 text-indigo-600"
-                      aria-hidden="true"
-                    />
-                    <div className="space-y-1 text-xs leading-relaxed text-slate-600 sm:text-sm">
-                      <p className="font-bold text-slate-900">
-                        Chế độ Luyện thông minh AI (Adaptive BKT) đã bật
-                      </p>
-                      <p>
-                        Hệ thống sẽ tự động phân tích lịch sử làm bài và chọn
-                        câu hỏi từ các kỹ năng bạn đang yếu hoặc đến hạn ôn tập
-                        để tối ưu tốc độ thành thạo.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Question Count Selector */}
-              <div className="space-y-2.5">
-                <label
-                  htmlFor={sizeInputId}
-                  className="block text-xs font-bold uppercase tracking-wider text-slate-400"
-                >
-                  {practiceMode === "practice"
-                    ? "3. Số lượng câu hỏi"
-                    : "2. Số lượng câu hỏi"}
-                </label>
-                <div className="flex flex-wrap items-center gap-2">
-                  {QUESTION_COUNT_PRESETS.map((preset) => {
-                    const isSelected = parsedSize === preset;
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {skills.map((skill) => {
+                    const isChecked = selectedSkillIdSet.has(skill.id);
                     return (
-                      <Button
-                        key={preset}
-                        size="sm"
-                        variant={isSelected ? "primary" : "outline"}
-                        aria-pressed={isSelected}
-                        disabled={startMutation.isPending}
-                        onClick={() => handleSelectPresetSize(preset)}
+                      <label
+                        key={skill.id}
+                        className={`flex cursor-pointer items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs transition-colors ${
+                          isChecked
+                            ? "border-indigo-300 bg-indigo-50/40"
+                            : "border-slate-200 bg-white hover:bg-slate-50"
+                        }`}
                       >
-                        {`${preset} câu`}
-                      </Button>
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            disabled={startMutation.isPending}
+                            onChange={() => handleToggleSkill(skill.id)}
+                            className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600"
+                          />
+                          <span className="truncate font-medium text-slate-800">
+                            {skill.name}
+                          </span>
+                        </div>
+                        <span className="shrink-0 font-mono text-[11px] text-slate-400 tabular-nums">
+                          {`${skill.question_count} câu`}
+                        </span>
+                      </label>
                     );
                   })}
-                  <div className="flex items-center gap-2 pl-1">
-                    <input
-                      id={sizeInputId}
-                      type="number"
-                      min={MIN_QUESTION_COUNT}
-                      max={MAX_QUESTION_COUNT}
-                      step={1}
-                      value={sizeInput}
-                      disabled={startMutation.isPending}
-                      onChange={(event) =>
-                        handleSizeInputChange(event.target.value)
-                      }
-                      aria-label="Số lượng câu hỏi tùy chỉnh"
-                      className="w-24 rounded-xl border border-slate-300 bg-white px-3 py-1.5 font-mono text-sm font-bold tabular-nums text-slate-900 transition-colors focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:cursor-not-allowed disabled:bg-slate-50"
-                    />
-                    <span className="text-xs font-medium text-slate-500">
-                      câu (1–100)
-                    </span>
-                  </div>
                 </div>
-              </div>
-
-              {validationError ? (
-                <Alert variant="error">{validationError}</Alert>
-              ) : null}
-
-              {startMutation.isError ? (
-                <Alert variant="error">
-                  {extractApiErrorMessage(
-                    startMutation.error,
-                    "Không thể tạo phiên luyện tập."
-                  )}
-                </Alert>
-              ) : null}
-
-              <div className="space-y-3 pt-2">
-                <Button
-                  fullWidth
-                  size="lg"
-                  disabled={isStartDisabled}
-                  isLoading={startMutation.isPending}
-                  loadingText="Đang tạo phiên luyện tập..."
-                  onClick={handlePrimaryStartClick}
-                >
-                  <Sparkles className="h-5 w-5" aria-hidden="true" />
-                  <span>Bắt đầu luyện tập</span>
-                  <ArrowRight className="h-5 w-5" aria-hidden="true" />
-                </Button>
-
-                {confirmReplace && activeSession ? (
-                  <Alert variant="info" title="Xác nhận tạo phiên mới">
-                    <div className="space-y-3">
-                      <p>
-                        Phiên đang làm ({activeSession.submitted}/
-                        {activeSession.total} câu) sẽ được kết thúc để tạo phiên
-                        mới.
-                      </p>
-                      <div className="flex flex-wrap gap-2">
-                        <Button
-                          size="sm"
-                          variant="primary"
-                          disabled={startMutation.isPending}
-                          isLoading={startMutation.isPending}
-                          loadingText="Đang bắt đầu..."
-                          onClick={handleConfirmReplaceClick}
-                        >
-                          Xác nhận bắt đầu
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={startMutation.isPending}
-                          onClick={() => setConfirmReplace(false)}
-                        >
-                          Hủy
-                        </Button>
-                      </div>
-                    </div>
-                  </Alert>
-                ) : null}
-              </div>
-            </div>
-          </Card>
-        </div>
-
-        {/* Right Column: Active Session & Recent History (4/12) */}
-        <div className="space-y-6 lg:col-span-4">
-          {activeSession ? (
-            <div className="rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-600 via-indigo-600 to-violet-700 p-5 text-white shadow-md shadow-indigo-950/10">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-bold text-white">
-                  <PlayCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                  Phiên đang thực hiện
-                </span>
-                <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-100">
-                  {SESSION_MODE_BADGES[activeSession.mode].label}
-                </span>
-              </div>
-
-              <p className="mt-3 text-lg font-extrabold text-white">
-                {`Đã làm ${activeSession.submitted}/${activeSession.total} câu hỏi`}
-              </p>
-
-              <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-white/20">
-                <div
-                  className="h-full rounded-full bg-amber-300 transition-all"
-                  style={{
-                    width: `${
-                      activeSession.total > 0
-                        ? Math.round(
-                            (activeSession.submitted / activeSession.total) *
-                              100
-                          )
-                        : 0
-                    }%`,
-                  }}
-                />
-              </div>
-
-              <div className="mt-4">
-                <LinkButton
-                  to={`/practice/sessions/${activeSession.id}`}
-                  fullWidth
-                  className="bg-white text-indigo-950 hover:bg-indigo-50"
-                >
-                  <span>
-                    {`Làm tiếp ${activeSession.submitted}/${activeSession.total}`}
-                  </span>
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </LinkButton>
-              </div>
+              )}
             </div>
           ) : null}
 
-          <Card
-            icon={<History className="h-5 w-5" aria-hidden="true" />}
-            title="Phiên đã hoàn thành"
-            description="10 phiên gần nhất của môn học này"
-            headerAction={
-              <Button
-                variant="outline"
-                size="sm"
-                isLoading={finishedSessionsQuery.isFetching}
-                loadingText="Đang làm mới..."
-                onClick={() => void finishedSessionsQuery.refetch()}
+          {/* Số lượng câu */}
+          <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <label
+                htmlFor={sizeInputId}
+                className="mr-1 text-xs font-semibold text-slate-600"
               >
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              </Button>
-            }
-          >
-            {finishedSessionsQuery.isPending ? (
-              <div className="flex items-center gap-3 py-4 text-slate-600">
-                <Spinner size="md" className="text-indigo-600" />
-                <span className="text-sm font-medium">
-                  Đang tải lịch sử phiên...
-                </span>
-              </div>
-            ) : finishedSessionsQuery.isError && !finishedSessionsQuery.data ? (
-              <div className="space-y-3">
-                <Alert variant="error" title="Không thể tải lịch sử phiên">
-                  {extractApiErrorMessage(
-                    finishedSessionsQuery.error,
-                    "Đã xảy ra lỗi khi tải danh sách phiên đã hoàn thành."
-                  )}
-                </Alert>
+                Số câu:
+              </label>
+              {QUESTION_COUNT_PRESETS.map((preset) => (
                 <Button
+                  key={preset}
                   size="sm"
-                  onClick={() => void finishedSessionsQuery.refetch()}
-                  isLoading={finishedSessionsQuery.isFetching}
-                  loadingText="Đang thử lại..."
+                  variant={parsedSize === preset ? "primary" : "outline"}
+                  disabled={startMutation.isPending}
+                  onClick={() => {
+                    setSizeInput(String(preset));
+                    resetFormFeedback();
+                  }}
                 >
-                  Thử lại
+                  {`${preset} câu`}
                 </Button>
-              </div>
-            ) : finishedSessions.length === 0 ? (
-              <Alert variant="info">
-                Bạn chưa hoàn thành phiên luyện tập nào cho môn học này.
-              </Alert>
-            ) : (
-              <div className="space-y-3">
-                {finishedSessionsQuery.isError ? (
-                  <Alert
-                    variant="error"
-                    title="Không thể làm mới lịch sử phiên"
-                    action={
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => void finishedSessionsQuery.refetch()}
-                        isLoading={finishedSessionsQuery.isFetching}
-                        loadingText="Đang thử..."
-                      >
-                        Thử lại
-                      </Button>
-                    }
+              ))}
+              <input
+                id={sizeInputId}
+                type="number"
+                min={MIN_QUESTION_COUNT}
+                max={MAX_QUESTION_COUNT}
+                step={1}
+                value={sizeInput}
+                disabled={startMutation.isPending}
+                onChange={(e) => {
+                  setSizeInput(e.target.value);
+                  resetFormFeedback();
+                }}
+                aria-label="Số lượng câu hỏi"
+                className="w-20 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs tabular-nums text-slate-900 focus:border-indigo-500 focus:outline-none"
+              />
+            </div>
+
+            <Button
+              size="md"
+              disabled={isStartDisabled}
+              isLoading={startMutation.isPending}
+              onClick={handlePrimaryStartClick}
+            >
+              Bắt đầu làm bài
+            </Button>
+          </div>
+
+          {validationError ? (
+            <Alert variant="error">{validationError}</Alert>
+          ) : null}
+
+          {startMutation.isError ? (
+            <Alert variant="error">
+              {extractApiErrorMessage(
+                startMutation.error,
+                "Không thể tạo phiên luyện tập."
+              )}
+            </Alert>
+          ) : null}
+
+          {confirmReplace && activeSession ? (
+            <Alert variant="info" title="Đóng phiên đang làm?">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-xs text-slate-600">
+                  Phiên đang mở sẽ kết thúc để tạo phiên mới.
+                </span>
+                <div className="flex shrink-0 gap-2">
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    disabled={startMutation.isPending}
+                    isLoading={startMutation.isPending}
+                    onClick={() => {
+                      const validSize = validateBeforeStart();
+                      if (validSize !== null) {
+                        executeStartMutation(validSize);
+                      }
+                    }}
                   >
-                    {extractApiErrorMessage(
-                      finishedSessionsQuery.error,
-                      "Không thể đồng bộ dữ liệu mới nhất từ máy chủ."
-                    )}
-                  </Alert>
-                ) : null}
-
-                <ul className="divide-y divide-slate-100">
-                  {finishedSessions.map((session) => {
-                    const modeBadge = SESSION_MODE_BADGES[session.mode];
-                    const accPct =
-                      session.total > 0
-                        ? Math.round((session.correct / session.total) * 100)
-                        : 0;
-
-                    return (
-                      <li
-                        key={session.id}
-                        className="flex flex-col gap-2.5 py-3 first:pt-0 last:pb-0"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span
-                            className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${modeBadge.badgeClass}`}
-                          >
-                            {modeBadge.label}
-                          </span>
-                          <span className="text-xs text-slate-400">
-                            {formatDateTimeHCM(
-                              session.finished_at ?? session.started_at
-                            )}
-                          </span>
-                        </div>
-
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 text-xs">
-                            <span className="inline-flex items-center gap-1 font-mono font-bold text-emerald-700 tabular-nums">
-                              <CheckCircle2
-                                className="h-3.5 w-3.5"
-                                aria-hidden="true"
-                              />
-                              {`${session.correct}/${session.total} đúng (${accPct}%)`}
-                            </span>
-                            <span className="text-slate-300">•</span>
-                            <span className="font-mono text-slate-500 tabular-nums">
-                              {`Đã nộp ${session.submitted}/${session.total}`}
-                            </span>
-                          </div>
-
-                          <LinkButton
-                            to={`/practice/sessions/${session.id}`}
-                            variant="outline"
-                            size="sm"
-                            className="shrink-0"
-                          >
-                            Xem kết quả
-                          </LinkButton>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
+                    Đồng ý
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={startMutation.isPending}
+                    onClick={() => setConfirmReplace(false)}
+                  >
+                    Hủy
+                  </Button>
+                </div>
               </div>
-            )}
-          </Card>
+            </Alert>
+          ) : null}
         </div>
-      </div>
+      </Card>
+
+      {/* Lịch sử gần đây */}
+      <Card title="Lịch sử gần đây">
+        {finishedSessionsQuery.isPending ? (
+          <div className="flex items-center gap-2 py-4 text-slate-500">
+            <Spinner size="sm" className="text-indigo-600" />
+            <span className="text-xs">Đang tải...</span>
+          </div>
+        ) : finishedSessions.length === 0 ? (
+          <p className="py-3 text-sm text-slate-500">
+            Chưa có phiên luyện tập nào hoàn thành.
+          </p>
+        ) : (
+          <ul className="divide-y divide-slate-100">
+            {finishedSessions.map((session) => {
+              const acc =
+                session.total > 0
+                  ? Math.round((session.correct / session.total) * 100)
+                  : 0;
+              return (
+                <li
+                  key={session.id}
+                  className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
+                >
+                  <div className="flex flex-wrap items-center gap-2.5 text-xs">
+                    <span className="rounded bg-slate-100 px-2 py-0.5 font-medium text-slate-700">
+                      {SESSION_MODE_LABELS[session.mode]}
+                    </span>
+                    <span className="font-semibold text-slate-900 tabular-nums">
+                      {`${session.correct}/${session.total} đúng (${acc}%)`}
+                    </span>
+                    <span className="text-slate-400">
+                      {formatDateTimeHCM(
+                        session.finished_at ?? session.started_at
+                      )}
+                    </span>
+                  </div>
+                  <LinkButton
+                    to={`/practice/sessions/${session.id}`}
+                    variant="outline"
+                    size="sm"
+                  >
+                    Xem lại
+                  </LinkButton>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Card>
     </div>
   );
 }
