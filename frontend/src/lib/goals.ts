@@ -45,7 +45,7 @@ export function behaviorNotes(s: AnalyticsSummaryOut): string[] {
       .join(", ");
     const more = rush.length > 2 ? ` và ${rush.length - 2} bài khác` : "";
     out.push(
-      `Trả lời quá nhanh ở ${names}${more}. Những lượt đó không tính vào năng lực; đã thêm việc đọc lại lý thuyết.`
+      `Trả lời quá nhanh ở ${names}${more}. Những lượt đó không tính vào năng lực; nên đọc lại lý thuyết trước khi luyện.`
     );
   }
   if (f.review_first)
@@ -53,7 +53,7 @@ export function behaviorNotes(s: AnalyticsSummaryOut): string[] {
       `${f.overdue_reviews} bài quá hạn ôn. Tạm dừng bài mới, đưa ôn tập lên trước.`
     );
   else if (f.overdue_reviews > 0)
-    out.push(`${f.overdue_reviews} bài quá hạn ôn. Đã thêm vào việc hôm nay.`);
+    out.push(`${f.overdue_reviews} bài quá hạn ôn. Ôn trước để không quên.`);
   if (f.cramming)
     out.push("Học dồn vào ít ngày. Nên chia đều mỗi ngày một ít.");
   if (f.short_sessions)

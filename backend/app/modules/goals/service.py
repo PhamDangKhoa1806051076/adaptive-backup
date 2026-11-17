@@ -136,7 +136,7 @@ def _seconds_per_question(db: Session, user_id: int, subject_id: int) -> int:
     if len(times) < 10:
         return DEFAULT_SECONDS_PER_QUESTION
     # Cộng thêm thời gian đọc giải thích sau mỗi câu
-    return max(15, min(120, round(statistics.median(times) / 1000) + 10))
+    return max(30, min(120, round(statistics.median(times) / 1000) + 10))
 
 
 def get_plan(db: Session, user_id: int, subject_id: int, now: datetime | None = None) -> PlanOut:
