@@ -35,7 +35,7 @@ function NodeShape({ level, cx, cy, current }: { level: Level; cx: number; cy: n
       </g>
     );
   }
-  if (level === 3) {
+  if (level >= 3) {
     return (
       <g>
         <circle cx={cx} cy={cy} r={R} fill="var(--color-accent-soft)" stroke="var(--color-accent)" strokeWidth={1.6} />

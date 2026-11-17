@@ -20,9 +20,18 @@ class PracticeSessionCreateIn(BaseModel):
     # practice: người học chọn kỹ năng; adaptive: hệ thống tự chọn câu theo lộ trình;
     # mock: thi thử, trộn câu từ mọi kỹ năng và giới hạn thời gian
     mode: PracticeMode = PracticeMode.PRACTICE
+    # Chỉ dùng với kiểm tra chương (unit_test)
+    unit_id: int | None = None
 
     @model_validator(mode="after")
     def _adaptive_has_no_skill_filter(self) -> "PracticeSessionCreateIn":
+        if self.mode == PracticeMode.UNIT_TEST:
+            if self.unit_id is None:
+                raise ValueError("Kiểm tra chương cần unit_id")
+            if self.skill_ids:
+                raise ValueError("Kiểm tra chương lấy câu theo chương, không nhận skill_ids")
+        elif self.unit_id is not None:
+            raise ValueError("unit_id chỉ dùng cho kiểm tra chương")
         if self.mode == PracticeMode.ADAPTIVE and self.skill_ids:
             raise ValueError("Phiên luyện thông minh tự chọn kỹ năng, không nhận skill_ids")
         if self.mode == PracticeMode.MOCK and self.skill_ids:
@@ -38,6 +47,7 @@ class PracticeSessionOut(BaseModel):
     id: int
     subject_id: int
     mode: PracticeMode
+    unit_id: int | None = None
     started_at: datetime
     finished_at: datetime | None = None
     # total = số câu đã phát trong phiên, correct = số câu trả lời đúng

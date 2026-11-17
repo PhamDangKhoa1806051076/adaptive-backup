@@ -7,7 +7,7 @@ import type {
   QuestionFeedbackOut,
   SubmitAnswerOut,
 } from "../../api/types";
-import { MODE_LABELS } from "../../lib/course";
+import { MODE_LABELS, UNIT_TEST_PASS_PERCENT, isTestMode } from "../../lib/course";
 import { courseTabPath } from "../../lib/learn";
 import { formatDateTimeHCM, formatDurationMMSS, toPercentage } from "../../lib/format";
 import { Alert } from "../ui/Alert";
@@ -46,7 +46,8 @@ function SessionResultView({
     data.unanswered_feedbacks.map((fb) => [fb.question_id, fb])
   );
   const wrongCount = Math.max(0, result.answered - result.correct);
-  const isMock = data.session.mode === "mock";
+  const isMock = isTestMode(data.session.mode);
+  const isUnitTest = data.session.mode === "unit_test";
   const scorePercent = Math.round(result.score);
   const usedSeconds =
     (Date.parse(result.finished_at) - Date.parse(result.started_at)) / 1000;
@@ -108,7 +109,13 @@ function SessionResultView({
             <span className="text-ink-3">/{result.total}</span> câu
           </>
         }
-        sub={`${formatDateTimeHCM(result.started_at)} · làm trong ${formatDurationMMSS(usedSeconds)}`}
+        sub={`${formatDateTimeHCM(result.started_at)} · làm trong ${formatDurationMMSS(usedSeconds)}${
+          isUnitTest
+            ? scorePercent >= UNIT_TEST_PASS_PERCENT
+              ? " · Đạt"
+              : ` · Chưa đạt (cần ${UNIT_TEST_PASS_PERCENT}%)`
+            : ""
+        }`}
         side={
           <>
             {isMock ? (

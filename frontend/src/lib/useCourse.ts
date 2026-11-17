@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
-import { getSkills, getSubjects } from "../api/content";
+import { getSkills, getSubjects, getUnits } from "../api/content";
 import { getSubjectLessons } from "../api/lessons";
 import { getMastery } from "../api/mastery";
 import { queryKeys } from "../api/queryKeys";
@@ -39,14 +39,27 @@ export function useCourse(subjectId?: number | null) {
     enabled,
   });
 
-  const queries = [subjectsQuery, skillsQuery, masteryQuery, lessonsQuery];
+  const unitsQuery = useQuery({
+    queryKey: queryKeys.units(sid),
+    queryFn: () => getUnits(sid),
+    enabled,
+  });
+
+  const queries = [
+    subjectsQuery,
+    skillsQuery,
+    masteryQuery,
+    lessonsQuery,
+    unitsQuery,
+  ];
   const failed = queries.find((q) => q.isError && !q.data) ?? null;
   const pending =
     subjectsQuery.isPending || (enabled && queries.some((q) => q.isPending));
   const chapters = buildChapters(
     skillsQuery.data ?? [],
     masteryQuery.data ?? [],
-    lessonsQuery.data ?? []
+    lessonsQuery.data ?? [],
+    unitsQuery.data ?? []
   );
   const prereqs = new Map(
     (lessonsQuery.data ?? []).map((g) => [g.skill.id, g.prerequisite_skill_ids])

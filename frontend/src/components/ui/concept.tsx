@@ -106,13 +106,20 @@ export function LevelIcon({ level, size = 18 }: { level: Level; size?: number })
   const r = c - 1;
   return (
     <svg width={size} height={size} aria-hidden="true" className="flex-none">
-      {level === 3 ? (
+      {level >= 3 ? (
         <>
-          <circle cx={c} cy={c} r={r} fill="var(--color-accent-soft)" stroke="var(--color-accent)" strokeWidth={1.3} />
+          <circle
+            cx={c}
+            cy={c}
+            r={r}
+            fill={level === 4 ? "var(--color-accent-deep)" : "var(--color-accent-soft)"}
+            stroke={level === 4 ? "var(--color-accent-deep)" : "var(--color-accent)"}
+            strokeWidth={1.3}
+          />
           <path
             d={`M${c - size * 0.2} ${c} l${size * 0.14} ${size * 0.14} l${size * 0.26} -${size * 0.28}`}
             fill="none"
-            stroke="var(--color-accent-deep)"
+            stroke={level === 4 ? "var(--color-paper-2)" : "var(--color-accent-deep)"}
             strokeWidth={1.6}
             strokeLinecap="round"
             strokeLinejoin="round"

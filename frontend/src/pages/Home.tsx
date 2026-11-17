@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { getSkills, getSubjects } from "../api/content";
+import { getSkills, getSubjects, getUnits } from "../api/content";
 import { extractApiErrorMessage } from "../api/errors";
 import { getSubjectLessons } from "../api/lessons";
 import { getMastery } from "../api/mastery";
@@ -325,6 +325,11 @@ export function Home() {
     queryFn: () => getSubjectLessons(sid),
     enabled,
   });
+  const unitsQuery = useQuery({
+    queryKey: queryKeys.units(sid),
+    queryFn: () => getUnits(sid),
+    enabled,
+  });
   const recsQuery = useQuery({
     queryKey: queryKeys.recommendations(sid),
     queryFn: () => getRecommendations(sid),
@@ -393,7 +398,8 @@ export function Home() {
   const chapters = buildChapters(
     skillsQuery.data ?? [],
     masteryQuery.data ?? [],
-    lessonsQuery.data ?? []
+    lessonsQuery.data ?? [],
+    unitsQuery.data ?? []
   );
   const allSkills = chapters.flatMap((c) => c.skills);
   const sessions = sessionsQuery.data ?? [];

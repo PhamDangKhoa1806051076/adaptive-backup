@@ -19,6 +19,7 @@ import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { LinkButton } from "../components/ui/LinkButton";
 import { Spinner } from "../components/ui/Spinner";
+import { isTestMode } from "../lib/course";
 import { formatDurationMMSS } from "../lib/format";
 
 const MAX_TIME_SPENT_MS = 3_600_000;
@@ -27,6 +28,7 @@ const SESSION_MODE_TITLES: Record<PracticeMode, string> = {
   adaptive: "Luyện thông minh",
   practice: "Luyện tập theo kỹ năng",
   mock: "Thi thử Part 5–6",
+  unit_test: "Kiểm tra chương",
 };
 
 function MockTimer({ seconds }: { seconds: number }) {
@@ -136,7 +138,7 @@ export function PracticeSessionView({ sessionId }: { sessionId: number }) {
         const updated = queryClient.getQueryData<PracticeSessionDetailOut>(
           queryKeys.practiceSession(sessionId)
         );
-        if (updated?.session.mode === "mock") {
+        if (updated && isTestMode(updated.session.mode)) {
           // Thi thử: không hiện đáp án, sang câu kế; làm hết thì nộp bài luôn
           setSelectedOptionId(null);
           if (updated.answers.length >= updated.questions.length) {
@@ -188,7 +190,7 @@ export function PracticeSessionView({ sessionId }: { sessionId: number }) {
   const isSessionFinished = Boolean(
     data && data.session.finished_at !== null
   );
-  const isMock = data?.session.mode === "mock";
+  const isMock = isTestMode(data?.session.mode);
   const deadlineMs =
     isMock && data?.session.deadline_at
       ? Date.parse(data.session.deadline_at)

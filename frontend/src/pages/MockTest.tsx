@@ -22,7 +22,8 @@ import {
   dayKey,
 } from "../lib/course";
 import { formatDurationMMSS } from "../lib/format";
-import { useCourseId } from "../lib/useCourse";
+import { useCourse, useCourseId } from "../lib/useCourse";
+import { UnitTestList } from "../components/course/UnitTest";
 
 const RULES = [
   "Mỗi câu chỉ trả lời một lần, không quay lại.",
@@ -144,6 +145,7 @@ export function MockTest() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [now] = useState(() => Date.now());
+  const course = useCourse(courseId);
 
   const subjectsQuery = useQuery({
     queryKey: queryKeys.subjects,
@@ -220,6 +222,7 @@ export function MockTest() {
 
   return (
     <div>
+      <UnitTestList chapters={course.chapters} subjectId={sid} />
       <div className="flex flex-wrap items-end justify-between gap-5">
         <div>
           <h2 className="font-serif text-[1.7rem] leading-tight font-medium">

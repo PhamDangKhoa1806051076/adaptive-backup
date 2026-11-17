@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { extractApiErrorMessage } from "../api/errors";
 import { Chevron, StepDot, StepIcon } from "../components/course/CourseSidebar";
+import { UnitTestRow } from "../components/course/UnitTest";
 import { Alert } from "../components/ui/Alert";
 import { LevelIcon } from "../components/ui/concept";
 import type { SkillView } from "../lib/course";
@@ -10,7 +11,7 @@ import { useCourse, useCourseId } from "../lib/useCourse";
 
 /** Tab Bài học của một khóa: số liệu và mục lục chương → bài → mục. */
 export function CourseLessons() {
-  const { subject, chapters, steps, prereqs, failedError, pending } = useCourse(
+  const { subject, sid, chapters, steps, prereqs, failedError, pending } = useCourse(
     useCourseId()
   );
   // Chương/bài đang mở; null = chưa chọn, mặc định mở chương và bài đang học
@@ -119,6 +120,7 @@ export function CourseLessons() {
                   <span className="block font-serif text-[1.15rem] leading-snug font-medium">{c.title}</span>
                   <span className="font-mono text-[10.5px] text-ink-3">
                     {c.skills.length} bài · {done} xong
+                    {c.test?.passed ? " · đã đạt kiểm tra" : ""}
                   </span>
                 </span>
                 <span className="hidden w-28 items-center gap-2 sm:flex">
@@ -185,6 +187,7 @@ export function CourseLessons() {
                     );
                   })
                 : null}
+              {cOpen ? <UnitTestRow chapter={c} subjectId={sid} /> : null}
             </section>
           );
         })}

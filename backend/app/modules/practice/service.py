@@ -10,7 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.models.activity import Attempt, PracticeMode, PracticeSession, PracticeSessionQuestion
-from app.models.content import Question, QuestionOption, Skill, Subject
+from app.models.content import Question, QuestionOption, Skill, Subject, Unit
 from app.modules.analytics import flags as analytics_flags
 from app.modules.analytics import service as analytics_service
 from app.modules.bkt import service as bkt_service
@@ -281,6 +281,16 @@ def create_session(
         ids = path_service.plan_adaptive_session(db, user_id, data.subject_id, size, now)
         if not ids:
             raise BadRequestError("Chưa có câu hỏi khả dụng cho lựa chọn này")
+    elif data.mode == PracticeMode.UNIT_TEST:
+        unit = db.get(Unit, data.unit_id)
+        if unit is None or unit.subject_id != data.subject_id:
+            raise NotFoundError("Không tìm thấy chương trong môn học này")
+        unit_skill_ids = list(
+            db.scalars(select(Skill.id).where(Skill.unit_id == unit.id).order_by(Skill.position))
+        )
+        if not unit_skill_ids:
+            raise BadRequestError("Chương chưa có kỹ năng nào")
+        ids = _pick_practice_question_ids(db, data.model_copy(update={"skill_ids": unit_skill_ids}))
     else:
         ids = _pick_practice_question_ids(db, data)
 
@@ -315,7 +325,11 @@ def create_session(
         db.flush()
 
     session = PracticeSession(
-        user_id=user_id, subject_id=data.subject_id, mode=data.mode, total=len(selected)
+        user_id=user_id,
+        subject_id=data.subject_id,
+        mode=data.mode,
+        unit_id=data.unit_id if data.mode == PracticeMode.UNIT_TEST else None,
+        total=len(selected),
     )
     session.session_questions = [
         PracticeSessionQuestion(question_id=q.id, position=i)
@@ -609,6 +623,7 @@ def list_sessions(
             id=session.id,
             subject_id=session.subject_id,
             mode=session.mode,
+            unit_id=session.unit_id,
             started_at=session.started_at,
             finished_at=session.finished_at,
             total=session.total,

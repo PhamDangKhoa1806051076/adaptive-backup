@@ -25,6 +25,7 @@ class PracticeMode(enum.StrEnum):
     PRACTICE = "practice"  # người học tự chọn kỹ năng
     ADAPTIVE = "adaptive"  # hệ thống tự chọn câu theo lộ trình
     MOCK = "mock"  # thi thử: trộn mọi kỹ năng, có giới hạn thời gian, nộp xong mới xem đáp án
+    UNIT_TEST = "unit_test"  # kiểm tra chương: câu từ các kỹ năng của một chương
 
 
 # Thi thử: mỗi câu 45 giây, 20 câu = 15 phút
@@ -50,6 +51,8 @@ class PracticeSession(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     subject_id: Mapped[int] = mapped_column(ForeignKey("subjects.id", ondelete="RESTRICT"))
+    # Chỉ có ở kiểm tra chương
+    unit_id: Mapped[int | None] = mapped_column(ForeignKey("units.id", ondelete="SET NULL"))
     mode: Mapped[PracticeMode] = mapped_column(
         Enum(PracticeMode, name="practice_mode", values_callable=lambda e: [m.value for m in e]),
         default=PracticeMode.PRACTICE,

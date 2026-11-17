@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { getSkills, getSubjects } from "../api/content";
+import { getSkills, getSubjects, getUnits } from "../api/content";
 import { extractApiErrorMessage } from "../api/errors";
 import { getSubjectLessons } from "../api/lessons";
 import { getMastery } from "../api/mastery";
@@ -98,7 +98,18 @@ export function Mastery() {
     queryFn: () => getSubjectLessons(sid),
     enabled,
   });
-  const queries = [subjectsQuery, skillsQuery, masteryQuery, lessonsQuery];
+  const unitsQuery = useQuery({
+    queryKey: queryKeys.units(sid),
+    queryFn: () => getUnits(sid),
+    enabled,
+  });
+  const queries = [
+    subjectsQuery,
+    skillsQuery,
+    masteryQuery,
+    lessonsQuery,
+    unitsQuery,
+  ];
   const failed = queries.find((q) => q.isError && !q.data);
   if (failed) {
     return (
@@ -127,7 +138,8 @@ export function Mastery() {
   const chapters = buildChapters(
     skillsQuery.data ?? [],
     masteryQuery.data ?? [],
-    lessonsQuery.data ?? []
+    lessonsQuery.data ?? [],
+    unitsQuery.data ?? []
   );
   const all = chapters.flatMap((c) => c.skills);
   const masteryById = new Map<number, SkillMasteryOut>(
@@ -151,8 +163,8 @@ export function Mastery() {
         Ước lượng từ mọi câu bạn đã trả lời trong khóa. Bài tập đạt mức <b>Quen</b> thì mục Bài tập được tính là xong.
       </p>
 
-      <div className="grid grid-cols-2 border-y border-line sm:grid-cols-4">
-        {([3, 2, 1, 0] as Level[]).map((l) => (
+      <div className="grid grid-cols-2 border-y border-line sm:grid-cols-5">
+        {([4, 3, 2, 1, 0] as Level[]).map((l) => (
           <div key={l} className="flex items-center gap-4 border-line px-6 py-5 first:pl-0 sm:border-l sm:first:border-l-0">
             <LevelIcon level={l} size={22} />
             <div>

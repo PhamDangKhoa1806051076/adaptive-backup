@@ -5,6 +5,8 @@ import type {
   SkillLessonsOut,
   SkillMasteryOut,
   SkillOut,
+  UnitOut,
+  UnitTestStatsOut,
 } from "../api/types";
 
 /**
@@ -43,14 +45,18 @@ export function shortSkillName(skill: Pick<SkillOut, "code" | "name">): string {
   return SHORT_NAMES[skill.code] ?? skill.name;
 }
 
-/** Mức thành thạo hiển thị: 0 chưa học, 1 đã làm, 2 quen, 3 thành thạo. */
-export type Level = 0 | 1 | 2 | 3;
+/**
+ * Mức thành thạo hiển thị: 0 chưa học, 1 đã làm, 2 quen, 3 thành thạo,
+ * 4 vững (thành thạo và đã đạt kiểm tra chương).
+ */
+export type Level = 0 | 1 | 2 | 3 | 4;
 
 export const LEVEL_LABELS: Record<Level, string> = {
   0: "Chưa học",
   1: "Đã làm",
   2: "Quen",
   3: "Thành thạo",
+  4: "Vững",
 };
 
 export const QUEN_THRESHOLD = 0.7;
@@ -74,6 +80,9 @@ export interface SkillView {
 
 export interface ChapterView {
   no: number;
+  /** id chương trong DB; null khi dùng danh sách chương dự phòng */
+  unitId: number | null;
+  test: UnitTestStatsOut | null;
   title: string;
   short: string;
   skills: SkillView[];
@@ -85,7 +94,8 @@ export interface ChapterView {
 export function buildChapters(
   skills: SkillOut[],
   mastery: SkillMasteryOut[],
-  lessons: SkillLessonsOut[]
+  lessons: SkillLessonsOut[],
+  units: UnitOut[] = []
 ): ChapterView[] {
   const masteryById = new Map(mastery.map((m) => [m.skill_id, m]));
   const lessonBySkill = new Map(
@@ -107,6 +117,30 @@ export function buildChapters(
   const byCode = new Map(skills.map((s) => [s.code, s]));
   const used = new Set<string>();
   const chapters: ChapterView[] = [];
+  if (units.length > 0) {
+    // Chương lấy từ DB (bảng units); kỹ năng chưa xếp chương vào "Khác"
+    const byId = new Map(skills.map((s) => [s.id, s]));
+    for (const u of units) {
+      const views = u.skill_ids
+        .map((id) => byId.get(id))
+        .filter((s): s is SkillOut => s !== undefined)
+        .map(toView);
+      if (u.test?.passed) {
+        for (const v of views) if (v.level === 3) v.level = 4;
+      }
+      views.forEach((v) => used.add(v.skill.code));
+      if (views.length > 0) {
+        chapters.push(
+          summarize(chapters.length + 1, u.title, u.short_title, views, u.id, u.test)
+        );
+      }
+    }
+    const rest = skills.filter((s) => !used.has(s.code)).map(toView);
+    if (rest.length > 0) {
+      chapters.push(summarize(chapters.length + 1, "Khác", "Khác", rest));
+    }
+    return chapters;
+  }
   for (const def of TOEIC_CHAPTERS) {
     const views = def.skillCodes
       .map((c) => byCode.get(c))
@@ -126,11 +160,15 @@ function summarize(
   no: number,
   title: string,
   short: string,
-  skills: SkillView[]
+  skills: SkillView[],
+  unitId: number | null = null,
+  test: UnitTestStatsOut | null = null
 ): ChapterView {
-  const mastered = skills.filter((s) => s.level === 3).length;
+  const mastered = skills.filter((s) => s.level >= 3).length;
   return {
     no,
+    unitId,
+    test,
     title,
     short,
     skills,
@@ -231,7 +269,17 @@ export const MODE_LABELS: Record<PracticeMode, string> = {
   practice: "Luyện tập",
   adaptive: "Luyện thông minh",
   mock: "Thi thử",
+  unit_test: "Kiểm tra chương",
 };
+
+/** Kiểm tra chương: 10 câu từ các kỹ năng của chương, đạt khi đúng từ 80%. */
+export const UNIT_TEST_SIZE = 10;
+export const UNIT_TEST_PASS_PERCENT = 80;
+
+/** Phiên kiểu bài kiểm tra: nộp xong mới xem đáp án. */
+export function isTestMode(mode: PracticeMode | undefined): boolean {
+  return mode === "mock" || mode === "unit_test";
+}
 
 /** Thời gian thi thử: 20 câu, mỗi câu 45 giây (khớp với backend). */
 export const MOCK_SIZE = 20;

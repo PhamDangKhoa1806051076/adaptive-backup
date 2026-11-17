@@ -1,8 +1,12 @@
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models.content import Question, Skill, Subject
-from app.modules.content.schemas import SkillOut, SubjectOut
+from app.models.activity import PracticeMode, PracticeSession
+from app.models.content import Question, Skill, Subject, Unit
+from app.modules.content.schemas import SkillOut, SubjectOut, UnitOut, UnitTestStatsOut
+
+# Đạt kiểm tra chương khi đúng từ 80% số câu trở lên
+UNIT_TEST_PASS_SCORE = 80.0
 
 
 def list_subjects(db: Session) -> list[SubjectOut]:
@@ -63,6 +67,71 @@ def list_subject_skills(db: Session, subject_id: int) -> list[SkillOut] | None:
             name=skill.name,
             description=skill.description,
             question_count=question_count,
+            unit_id=skill.unit_id,
+            position=skill.position,
         )
         for skill, question_count in rows
     ]
+
+
+def _score(correct: int, total: int) -> float:
+    return round(100 * correct / total, 1) if total else 0.0
+
+
+def list_units(db: Session, user_id: int, subject_id: int) -> list[UnitOut] | None:
+    """Chương của môn theo thứ tự, kèm kết quả kiểm tra chương (chỉ tính bài đã nộp)."""
+    if db.get(Subject, subject_id) is None:
+        return None
+    units = db.scalars(
+        select(Unit).where(Unit.subject_id == subject_id).order_by(Unit.position)
+    ).all()
+    skills = db.execute(
+        select(Skill.id, Skill.unit_id)
+        .where(Skill.subject_id == subject_id, Skill.unit_id.is_not(None))
+        .order_by(Skill.position, Skill.id)
+    ).all()
+    tests = db.scalars(
+        select(PracticeSession)
+        .where(
+            PracticeSession.user_id == user_id,
+            PracticeSession.subject_id == subject_id,
+            PracticeSession.mode == PracticeMode.UNIT_TEST,
+            PracticeSession.finished_at.is_not(None),
+        )
+        .order_by(PracticeSession.finished_at.desc())
+    ).all()
+    by_unit: dict[int, list[PracticeSession]] = {}
+    for t in tests:
+        if t.unit_id is not None:
+            by_unit.setdefault(t.unit_id, []).append(t)
+
+    out: list[UnitOut] = []
+    for unit in units:
+        stats = None
+        done = by_unit.get(unit.id, [])
+        if done:
+            last = done[0]
+            best = max(done, key=lambda t: (_score(t.correct, t.total), t.correct))
+            best_score = _score(best.correct, best.total)
+            stats = UnitTestStatsOut(
+                attempts=len(done),
+                best_correct=best.correct,
+                best_total=best.total,
+                best_score=best_score,
+                last_correct=last.correct,
+                last_total=last.total,
+                last_finished_at=last.finished_at.isoformat(),
+                passed=best_score >= UNIT_TEST_PASS_SCORE,
+            )
+        out.append(
+            UnitOut(
+                id=unit.id,
+                code=unit.code,
+                title=unit.title,
+                short_title=unit.short_title,
+                position=unit.position,
+                skill_ids=[sid for sid, uid in skills if uid == unit.id],
+                test=stats,
+            )
+        )
+    return out

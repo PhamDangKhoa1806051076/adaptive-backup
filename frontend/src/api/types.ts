@@ -52,6 +52,30 @@ export interface SkillOut {
   name: string;
   description: string | null;
   question_count: number;
+  unit_id: number | null;
+  position: number;
+}
+
+export interface UnitTestStatsOut {
+  attempts: number;
+  best_correct: number;
+  best_total: number;
+  best_score: number;
+  last_correct: number;
+  last_total: number;
+  last_finished_at: string;
+  passed: boolean;
+}
+
+/** Chương của khóa: kỹ năng theo thứ tự và kết quả kiểm tra chương. */
+export interface UnitOut {
+  id: number;
+  code: string;
+  title: string;
+  short_title: string;
+  position: number;
+  skill_ids: number[];
+  test: UnitTestStatsOut | null;
 }
 
 export interface PassageOut {
@@ -61,7 +85,7 @@ export interface PassageOut {
 
 export type QuestionType = "single_choice";
 
-export type PracticeMode = "practice" | "adaptive" | "mock";
+export type PracticeMode = "practice" | "adaptive" | "mock" | "unit_test";
 
 export interface PracticeOptionOut {
   id: number;
@@ -87,12 +111,14 @@ export interface PracticeSessionCreateIn {
   skill_ids?: number[] | null;
   size?: number;
   mode?: PracticeMode;
+  unit_id?: number | null;
 }
 
 export interface PracticeSessionOut {
   id: number;
   subject_id: number;
   mode: PracticeMode;
+  unit_id?: number | null;
   started_at: string;
   finished_at: string | null;
   total: number;
