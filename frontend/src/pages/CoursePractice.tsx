@@ -7,7 +7,7 @@ import { queryKeys } from "../api/queryKeys";
 import type { PracticeSessionCreateIn, PracticeSessionStartOut } from "../api/types";
 import { Alert } from "../components/ui/Alert";
 import { ArrowRight, Icon, LevelIcon, monoLink, primaryBtn } from "../components/ui/concept";
-import { LEVEL_LABELS, MODE_LABELS, dayKey } from "../lib/course";
+import { LEVEL_LABELS, MODE_LABELS, dayKey, isTestMode } from "../lib/course";
 import { useCourse, useCourseId } from "../lib/useCourse";
 
 const SIZES = [10, 20] as const;
@@ -87,7 +87,7 @@ export function CoursePractice() {
     .filter((s) => s.attempts > 0 && s.level < 3)
     .sort((a, b) => a.pMastery - b.pMastery)
     .slice(0, 3);
-  const sessions = (sessionsQuery.data ?? []).filter((s) => s.mode !== "mock");
+  const sessions = (sessionsQuery.data ?? []).filter((s) => !isTestMode(s.mode));
   const open = sessions.find((s) => s.finished_at === null) ?? null;
   const history = sessions.filter((s) => s.finished_at !== null).slice(0, 15);
   const busy = startMutation.isPending;

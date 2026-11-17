@@ -34,6 +34,8 @@ class PracticeSessionCreateIn(BaseModel):
             raise ValueError("unit_id chỉ dùng cho kiểm tra chương")
         if self.mode == PracticeMode.ADAPTIVE and self.skill_ids:
             raise ValueError("Phiên luyện thông minh tự chọn kỹ năng, không nhận skill_ids")
+        if self.mode == PracticeMode.PLACEMENT and self.skill_ids:
+            raise ValueError("Kiểm tra đầu vào lấy câu từ mọi kỹ năng, không nhận skill_ids")
         if self.mode == PracticeMode.MOCK and self.skill_ids:
             raise ValueError("Bài thi thử lấy câu từ mọi kỹ năng, không nhận skill_ids")
         return self
@@ -55,6 +57,9 @@ class PracticeSessionOut(BaseModel):
     correct: int
     # Chỉ có ở bài thi thử: hạn nộp = started_at + total * 45 giây
     deadline_at: datetime | None = None
+    # Chỉ có ở bài thi thử: số câu đúng dự đoán lúc tạo đề và độ lệch chuẩn
+    predicted_correct: float | None = None
+    predicted_sd: float | None = None
 
 
 class PracticeOptionOut(BaseModel):

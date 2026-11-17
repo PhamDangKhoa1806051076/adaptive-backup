@@ -29,6 +29,7 @@ const SESSION_MODE_TITLES: Record<PracticeMode, string> = {
   practice: "Luyện tập theo kỹ năng",
   mock: "Thi thử Part 5–6",
   unit_test: "Kiểm tra chương",
+  placement: "Kiểm tra đầu vào",
 };
 
 function MockTimer({ seconds }: { seconds: number }) {
@@ -180,6 +181,9 @@ export function PracticeSessionView({ sessionId }: { sessionId: number }) {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.recommendationsRoot,
       });
+      for (const root of ["plan", "goal", "units", "analytics"]) {
+        void queryClient.invalidateQueries({ queryKey: [root] });
+      }
     },
     onSettled: () => {
       actionInFlightRef.current = false;

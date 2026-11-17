@@ -18,6 +18,7 @@ import type {
   RecommendationOut,
 } from "../api/types";
 import { useAuth } from "../auth/useAuth";
+import { GoalStrip } from "../components/goals/GoalStrip";
 import { PathLegend, PathMap } from "../components/home/PathMap";
 import { Alert } from "../components/ui/Alert";
 import {
@@ -664,6 +665,8 @@ export function Home() {
           />
         </div>
       </header>
+
+      <GoalStrip subjectId={sid} />
 
       {/* ---------- 01 Lộ trình ---------- */}
       <section className="pt-14">

@@ -11,6 +11,8 @@ import { Login } from "./pages/Login";
 import { Mastery } from "./pages/Mastery";
 import { MockTest } from "./pages/MockTest";
 import { NotFound } from "./pages/NotFound";
+import { Onboarding } from "./pages/Onboarding";
+import { Progress } from "./pages/Progress";
 import { PracticeSession } from "./pages/PracticeSession";
 import { Register } from "./pages/Register";
 
@@ -38,6 +40,10 @@ export const router = createBrowserRouter([
             element: <Courses />,
           },
           {
+            path: "/bat-dau",
+            element: <Onboarding />,
+          },
+          {
             path: "/courses/:subjectId",
             element: <CourseLayout />,
             children: [
@@ -45,6 +51,7 @@ export const router = createBrowserRouter([
               { path: "luyen-tap", element: <CoursePractice /> },
               { path: "kiem-tra", element: <MockTest /> },
               { path: "nang-luc", element: <Mastery /> },
+              { path: "tien-do", element: <Progress /> },
             ],
           },
           {

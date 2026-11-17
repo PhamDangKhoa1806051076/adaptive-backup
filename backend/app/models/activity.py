@@ -26,6 +26,7 @@ class PracticeMode(enum.StrEnum):
     ADAPTIVE = "adaptive"  # hệ thống tự chọn câu theo lộ trình
     MOCK = "mock"  # thi thử: trộn mọi kỹ năng, có giới hạn thời gian, nộp xong mới xem đáp án
     UNIT_TEST = "unit_test"  # kiểm tra chương: câu từ các kỹ năng của một chương
+    PLACEMENT = "placement"  # kiểm tra đầu vào: vài câu mỗi kỹ năng, BKT không cộng p_learn
 
 
 # Thi thử: mỗi câu 45 giây, 20 câu = 15 phút
@@ -62,6 +63,9 @@ class PracticeSession(Base):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     total: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
     correct: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
+    # Thi thử: số câu đúng dự đoán từ BKT lúc tạo đề (tổng P(đúng)) và độ lệch chuẩn
+    predicted_correct: Mapped[float | None] = mapped_column(Float)
+    predicted_sd: Mapped[float | None] = mapped_column(Float)
 
     # Câu hỏi đã phát cho phiên, theo thứ tự hiển thị. Chỉ nhận câu trả lời cho các câu này.
     session_questions: Mapped[list["PracticeSessionQuestion"]] = relationship(

@@ -48,6 +48,9 @@ function SessionResultView({
   const wrongCount = Math.max(0, result.answered - result.correct);
   const isMock = isTestMode(data.session.mode);
   const isUnitTest = data.session.mode === "unit_test";
+  const isPlacement = data.session.mode === "placement";
+  const predicted = data.session.predicted_correct ?? null;
+  const predictedSd = data.session.predicted_sd ?? null;
   const scorePercent = Math.round(result.score);
   const usedSeconds =
     (Date.parse(result.finished_at) - Date.parse(result.started_at)) / 1000;
@@ -115,10 +118,18 @@ function SessionResultView({
               ? " · Đạt"
               : ` · Chưa đạt (cần ${UNIT_TEST_PASS_PERCENT}%)`
             : ""
-        }`}
+        }${
+          predicted !== null
+            ? ` · dự đoán trước khi thi ${predicted.toLocaleString("vi-VN", { maximumFractionDigits: 1 })} ± ${(predictedSd ?? 0).toLocaleString("vi-VN", { maximumFractionDigits: 1 })} câu`
+            : ""
+        }${isPlacement ? " · năng lực ban đầu đã được xếp theo kết quả này" : ""}`}
         side={
           <>
-            {isMock ? (
+            {isPlacement ? (
+              <Link to="/" className={primaryBtn}>
+                Vào học <ArrowRight />
+              </Link>
+            ) : isMock ? (
               <Link to={courseTabPath(data.session.subject_id, "kiem-tra")} className={primaryBtn}>
                 Về Kiểm tra <ArrowRight />
               </Link>

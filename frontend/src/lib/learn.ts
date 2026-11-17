@@ -90,13 +90,14 @@ export function lessonDone(view: SkillView): boolean {
 }
 
 /** Các tab trong một khóa; "" là tab Bài học. */
-export type CourseTab = "" | "luyen-tap" | "kiem-tra" | "nang-luc";
+export type CourseTab = "" | "luyen-tap" | "kiem-tra" | "nang-luc" | "tien-do";
 
 export const COURSE_TABS: ReadonlyArray<{ key: CourseTab; label: string }> = [
   { key: "", label: "Bài học" },
   { key: "luyen-tap", label: "Luyện tập" },
   { key: "kiem-tra", label: "Kiểm tra" },
   { key: "nang-luc", label: "Năng lực" },
+  { key: "tien-do", label: "Tiến độ" },
 ];
 
 export function courseTabPath(subjectId: number, tab: CourseTab): string {

@@ -270,6 +270,7 @@ export const MODE_LABELS: Record<PracticeMode, string> = {
   adaptive: "Luyện thông minh",
   mock: "Thi thử",
   unit_test: "Kiểm tra chương",
+  placement: "Kiểm tra đầu vào",
 };
 
 /** Kiểm tra chương: 10 câu từ các kỹ năng của chương, đạt khi đúng từ 80%. */
@@ -278,7 +279,7 @@ export const UNIT_TEST_PASS_PERCENT = 80;
 
 /** Phiên kiểu bài kiểm tra: nộp xong mới xem đáp án. */
 export function isTestMode(mode: PracticeMode | undefined): boolean {
-  return mode === "mock" || mode === "unit_test";
+  return mode === "mock" || mode === "unit_test" || mode === "placement";
 }
 
 /** Thời gian thi thử: 20 câu, mỗi câu 45 giây (khớp với backend). */

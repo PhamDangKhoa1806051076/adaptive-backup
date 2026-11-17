@@ -60,7 +60,7 @@ def test_units_unknown_subject_is_404(client):
     assert client.get("/subjects/999999/units", headers=headers).status_code == 404
 
 
-def test_seed_is_idempotent_for_units():
+def test_seed_is_idempotent_for_units(db):  # db: dọn dữ liệu sau test
     _seed()
     with TestSession() as db:
         stats = seed(db)

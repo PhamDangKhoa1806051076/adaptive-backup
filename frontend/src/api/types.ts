@@ -85,7 +85,12 @@ export interface PassageOut {
 
 export type QuestionType = "single_choice";
 
-export type PracticeMode = "practice" | "adaptive" | "mock" | "unit_test";
+export type PracticeMode =
+  | "practice"
+  | "adaptive"
+  | "mock"
+  | "unit_test"
+  | "placement";
 
 export interface PracticeOptionOut {
   id: number;
@@ -125,6 +130,9 @@ export interface PracticeSessionOut {
   correct: number;
   /** Chỉ có ở bài thi thử. */
   deadline_at?: string | null;
+  /** Thi thử: số câu đúng dự đoán lúc tạo đề và độ lệch chuẩn. */
+  predicted_correct?: number | null;
+  predicted_sd?: number | null;
 }
 
 export interface PracticeSessionStartOut {
@@ -315,4 +323,84 @@ export interface RecommendationOut {
 export interface RecommendationAcceptOut {
   id: number;
   accepted_at: string;
+}
+
+// ---------- Mục tiêu, kiểm tra đầu vào, kế hoạch ----------
+
+export interface GoalIn {
+  target_percent: number;
+  exam_date: string | null;
+  daily_minutes: number;
+}
+
+export interface GoalOut extends GoalIn {
+  subject_id: number;
+  updated_at: string;
+}
+
+export interface PlacementOut {
+  session_id: number;
+  finished_at: string | null;
+  correct: number;
+  total: number;
+}
+
+export interface GoalStateOut {
+  goal: GoalOut | null;
+  placement: PlacementOut | null;
+}
+
+export type PlanStatus =
+  | "no_goal"
+  | "done"
+  | "on_track"
+  | "behind"
+  | "no_date"
+  | "unreachable";
+
+export interface PlanOut {
+  subject_id: number;
+  status: PlanStatus;
+  target_percent: number | null;
+  current_percent: number;
+  exam_date: string | null;
+  days_left: number | null;
+  daily_minutes: number | null;
+  minutes_today: number;
+  questions_needed: number;
+  minutes_needed: number;
+  minutes_needed_per_day: number | null;
+  seconds_per_question: number;
+  mock_expected_correct: number;
+  mock_expected_sd: number;
+  mock_size: number;
+}
+
+// ---------- Phân tích học tập ----------
+
+export interface PeriodMetricsOut {
+  active_days: number;
+  minutes: number;
+  questions: number;
+  accuracy: number | null;
+  median_time_ms: number | null;
+  rapid_guess_rate: number | null;
+  sessions: number;
+  abandoned_sessions: number;
+  recommendations_shown: number;
+  recommendations_accepted: number;
+}
+
+export interface AnalyticsSummaryOut {
+  subject_id: number;
+  this_week: PeriodMetricsOut;
+  last_week: PeriodMetricsOut;
+  daily: { day: string; minutes: number }[];
+  flags: {
+    rushing_skills: { skill_id: number; skill_name: string }[];
+    short_sessions: boolean;
+    cramming: boolean;
+    overdue_reviews: number;
+    review_first: boolean;
+  };
 }

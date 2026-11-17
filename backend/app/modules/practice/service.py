@@ -255,6 +255,61 @@ def _pick_practice_question_ids(db: Session, data: PracticeSessionCreateIn) -> l
     return [r.id for r in picked]
 
 
+# Kiểm tra đầu vào: số câu mỗi kỹ năng (Part 6 lấy trọn một đoạn văn)
+PLACEMENT_PER_SKILL = 2
+
+
+def _pick_placement_question_ids(db: Session, subject_id: int) -> list[int]:
+    """Placement: PLACEMENT_PER_SKILL câu mỗi kỹ năng, đoạn văn Part 6 giữ nguyên cụm."""
+    skills = db.scalars(
+        select(Skill)
+        .where(Skill.subject_id == subject_id)
+        .order_by(Skill.unit_id.nulls_last(), Skill.position, Skill.id)
+    ).all()
+    ids: list[int] = []
+    for skill in skills:
+        rows = db.execute(
+            select(Question.id, Question.passage_id, Question.code).where(
+                Question.skill_id == skill.id,
+                Question.is_active.is_(True),
+                Question.difficulty <= 2,
+            )
+        ).all()
+        if not rows:
+            continue
+        picked = _sample_question_units(rows, PLACEMENT_PER_SKILL)
+        if not picked:
+            # Cụm đoạn văn dài hơn 2 câu: lấy trọn cụm nhỏ nhất
+            picked = _sample_question_units(rows, 6)
+        ids.extend(r.id for r in picked)
+    if not ids:
+        raise BadRequestError("Chưa có câu hỏi khả dụng cho kiểm tra đầu vào")
+    return ids
+
+
+def _predict_session(db: Session, user_id: int, questions: list[Question]) -> tuple[float, float]:
+    """Số câu đúng dự đoán (tổng P(đúng) theo BKT) và độ lệch chuẩn của một đề."""
+    from app.models.mastery import SkillMastery
+    from app.modules.bkt import engine
+
+    skill_ids = {q.skill_id for q in questions}
+    p_by_skill = dict(
+        db.execute(
+            select(SkillMastery.skill_id, SkillMastery.p_mastery).where(
+                SkillMastery.user_id == user_id, SkillMastery.skill_id.in_(skill_ids)
+            )
+        ).all()
+    )
+    mean = 0.0
+    var = 0.0
+    for q in questions:
+        p = p_by_skill.get(q.skill_id, q.skill.p_init)
+        pc = engine.predict_correct(p, q.skill.p_guess, q.skill.p_slip)
+        mean += pc
+        var += pc * (1 - pc)
+    return round(mean, 2), round(var**0.5, 2)
+
+
 def create_session(
     db: Session,
     user_id: int,
@@ -281,6 +336,8 @@ def create_session(
         ids = path_service.plan_adaptive_session(db, user_id, data.subject_id, size, now)
         if not ids:
             raise BadRequestError("Chưa có câu hỏi khả dụng cho lựa chọn này")
+    elif data.mode == PracticeMode.PLACEMENT:
+        ids = _pick_placement_question_ids(db, data.subject_id)
     elif data.mode == PracticeMode.UNIT_TEST:
         unit = db.get(Unit, data.unit_id)
         if unit is None or unit.subject_id != data.subject_id:
@@ -331,6 +388,8 @@ def create_session(
         unit_id=data.unit_id if data.mode == PracticeMode.UNIT_TEST else None,
         total=len(selected),
     )
+    if data.mode == PracticeMode.MOCK:
+        session.predicted_correct, session.predicted_sd = _predict_session(db, user_id, selected)
     session.session_questions = [
         PracticeSessionQuestion(question_id=q.id, position=i)
         for i, q in enumerate(selected, start=1)
@@ -414,6 +473,11 @@ def submit_answer(
         if rapid:
             # Đoán mò: lưu lượt nhưng không cập nhật năng lực và lịch ôn
             mastery = bkt_service.peek_attempt(db, user_id, question.skill)
+        elif session.mode == PracticeMode.PLACEMENT:
+            # Kiểm tra đầu vào: chỉ đo, không tính là đã học (p_learn = 0), chưa lập lịch ôn
+            mastery = bkt_service.apply_attempt(
+                db, user_id, question.skill, is_correct, learn=False
+            )
         else:
             mastery = bkt_service.apply_attempt(db, user_id, question.skill, is_correct)
             # Cùng transaction với lượt trả lời và BKT: lỗi thì cả ba cùng rollback.
@@ -629,6 +693,8 @@ def list_sessions(
             total=session.total,
             correct=session.correct,
             deadline_at=session.deadline_at,
+            predicted_correct=session.predicted_correct,
+            predicted_sd=session.predicted_sd,
             submitted=submitted,
         )
         for session, submitted in rows

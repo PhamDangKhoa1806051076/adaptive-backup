@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { getSubjects } from "../api/content";
+import { getPlan } from "../api/goals";
 import { extractApiErrorMessage } from "../api/errors";
 import { listSessions, startSession } from "../api/practice";
 import { queryKeys } from "../api/queryKeys";
@@ -146,6 +147,12 @@ export function MockTest() {
   const queryClient = useQueryClient();
   const [now] = useState(() => Date.now());
   const course = useCourse(courseId);
+  const planQuery = useQuery({
+    queryKey: queryKeys.plan(courseId),
+    queryFn: () => getPlan(courseId),
+    enabled: courseId > 0,
+  });
+  const plan = planQuery.data;
 
   const subjectsQuery = useQuery({
     queryKey: queryKeys.subjects,
@@ -231,6 +238,13 @@ export function MockTest() {
           <p className="mt-1 text-ink-2">
             {MOCK_SIZE} câu trộn từ cả khóa · {TOTAL_MINUTES} phút · nộp xong mới xem đáp án
           </p>
+          {plan ? (
+            <p className="mt-1 font-mono text-[11.5px] text-accent-deep">
+              Dự kiến nếu thi bây giờ:{" "}
+              {plan.mock_expected_correct.toLocaleString("vi-VN", { maximumFractionDigits: 1 })} ±{" "}
+              {plan.mock_expected_sd.toLocaleString("vi-VN", { maximumFractionDigits: 1 })} câu đúng
+            </p>
+          ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {openMock ? (
