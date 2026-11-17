@@ -7,7 +7,9 @@ Các luật xét từ trên xuống; gợi ý chính là luật đúng đầu ti
 đúng tiếp theo, bỏ mục trùng:
 1. RESUME        có phiên luyện tập đang mở trong môn.
 2. STUCK         kỹ năng đang luyện bị kẹt hoặc người học bỏ qua bài giảng.
-3. REVIEW_DUE    có kỹ năng đến hạn ôn.
+   RUSHING       kỹ năng bị làm quá nhanh (đoán mò): xem lại bài giảng.
+3. REVIEW_DUE    có kỹ năng đến hạn ôn. Quá nhiều kỹ năng quá hạn thì lý do là REVIEW_FIRST
+   (REVIEW_FIRST) và luật 5 không gợi ý bài giảng mới.
 4. CONTINUE      kỹ năng đang luyện chưa thành thạo và chuỗi chưa đủ dài.
 5. NEW_LESSON /  kỹ năng đã mở khóa, chưa thành thạo, yếu nhất; bài chưa mở thì xem bài,
    WEAKEST       đã mở thì luyện.
@@ -20,6 +22,7 @@ from datetime import datetime
 from typing import Literal
 
 from app.models.path import ReasonCode
+from app.modules.analytics import flags
 from app.modules.bkt import engine
 
 Action = Literal["resume", "lesson", "practice"]
@@ -60,6 +63,8 @@ class LearnerState:
     open_session: OpenSession | None
     # Kỹ năng của các lượt trả lời gần nhất trong môn (khoảng 50), mới nhất đứng trước
     recent_skill_ids: tuple[int, ...]
+    # Kỹ năng bị làm quá nhanh gần đây (analytics.flags.rushing_skill_ids)
+    rushing_skill_ids: frozenset[int] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -78,6 +83,8 @@ class PolicyConfig:
     skip_lesson_min_attempts: int = 5
     skip_lesson_min_wrong: int = 3
     max_streak: int = 6
+    overdue_grace_days: int = 2
+    overdue_block_count: int = 3
 
 
 DEFAULT_POLICY_CONFIG = PolicyConfig()
@@ -200,10 +207,24 @@ def recommend(
                 target = min(prereqs, key=weakest_first)
                 candidates.append(_practice(ReasonCode.STUCK, target.skill_id))
 
-    # 3. REVIEW_DUE: quá hạn lâu nhất trước
+    # 2b. RUSHING: kỹ năng làm quá nhanh có bài giảng, yếu nhất trước
+    for skill in sorted(
+        (skills[i] for i in state.rushing_skill_ids if i in skills), key=weakest_first
+    ):
+        if skill.lesson_id is not None:
+            candidates.append(
+                Suggestion(ReasonCode.RUSHING, "lesson", skill.skill_id, skill.lesson_id, None)
+            )
+
+    # 3. REVIEW_DUE / REVIEW_FIRST: quá hạn lâu nhất trước
+    behavior = flags.BehaviorConfig(
+        overdue_grace_days=cfg.overdue_grace_days, overdue_block_count=cfg.overdue_block_count
+    )
+    block_new = flags.review_first((s.due_at for s in state.skills), now, behavior)
+    review_reason = ReasonCode.REVIEW_FIRST if block_new else ReasonCode.REVIEW_DUE
     due = [s for s in state.skills if s.due_at is not None and s.due_at <= now]
     for skill in sorted(due, key=lambda s: (s.due_at, s.skill_id)):
-        candidates.append(_practice(ReasonCode.REVIEW_DUE, skill.skill_id))
+        candidates.append(_practice(review_reason, skill.skill_id))
 
     # 4. CONTINUE (kỹ năng đang luyện luôn chưa thành thạo, xem current_skill_and_streak)
     if current is not None and streak < cfg.max_streak:
@@ -215,6 +236,8 @@ def recommend(
         unlocked = [s for s in unlocked if s.skill_id != current.skill_id]
     for skill in unlocked:
         if skill.lesson_id is not None and not skill.lesson_opened:
+            if block_new:
+                continue
             candidates.append(
                 Suggestion(ReasonCode.NEW_LESSON, "lesson", skill.skill_id, skill.lesson_id, None)
             )

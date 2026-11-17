@@ -1,7 +1,7 @@
 """Hoạt động luyện tập: phiên làm bài và từng lượt trả lời (dữ liệu đầu vào cho BKT)."""
 
 import enum
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from sqlalchemy import (
     Boolean,
@@ -24,6 +24,13 @@ from app.core.db import Base
 class PracticeMode(enum.StrEnum):
     PRACTICE = "practice"  # người học tự chọn kỹ năng
     ADAPTIVE = "adaptive"  # hệ thống tự chọn câu theo lộ trình
+    MOCK = "mock"  # thi thử: trộn mọi kỹ năng, có giới hạn thời gian, nộp xong mới xem đáp án
+    UNIT_TEST = "unit_test"  # kiểm tra chương: câu từ các kỹ năng của một chương
+    PLACEMENT = "placement"  # kiểm tra đầu vào: vài câu mỗi kỹ năng, BKT không cộng p_learn
+
+
+# Thi thử: mỗi câu 45 giây, 20 câu = 15 phút
+MOCK_SECONDS_PER_QUESTION = 45
 
 
 class PracticeSession(Base):
@@ -45,6 +52,8 @@ class PracticeSession(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     subject_id: Mapped[int] = mapped_column(ForeignKey("subjects.id", ondelete="RESTRICT"))
+    # Chỉ có ở kiểm tra chương
+    unit_id: Mapped[int | None] = mapped_column(ForeignKey("units.id", ondelete="SET NULL"))
     mode: Mapped[PracticeMode] = mapped_column(
         Enum(PracticeMode, name="practice_mode", values_callable=lambda e: [m.value for m in e]),
         default=PracticeMode.PRACTICE,
@@ -54,6 +63,9 @@ class PracticeSession(Base):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     total: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
     correct: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
+    # Thi thử: số câu đúng dự đoán từ BKT lúc tạo đề (tổng P(đúng)) và độ lệch chuẩn
+    predicted_correct: Mapped[float | None] = mapped_column(Float)
+    predicted_sd: Mapped[float | None] = mapped_column(Float)
 
     # Câu hỏi đã phát cho phiên, theo thứ tự hiển thị. Chỉ nhận câu trả lời cho các câu này.
     session_questions: Mapped[list["PracticeSessionQuestion"]] = relationship(
@@ -67,6 +79,13 @@ class PracticeSession(Base):
         cascade="all, delete-orphan",
         passive_deletes=True,
     )
+
+    @property
+    def deadline_at(self) -> datetime | None:
+        """Hạn nộp của bài thi thử; các chế độ khác không giới hạn thời gian."""
+        if self.mode != PracticeMode.MOCK or self.started_at is None:
+            return None
+        return self.started_at + timedelta(seconds=self.total * MOCK_SECONDS_PER_QUESTION)
 
 
 class PracticeSessionQuestion(Base):
@@ -118,6 +137,11 @@ class Attempt(Base):
     )
     is_correct: Mapped[bool] = mapped_column(Boolean)
     time_spent_ms: Mapped[int] = mapped_column(Integer)
+    # Trả lời nhanh hơn ngưỡng đoán mò (xem app/modules/analytics/flags.py). Lượt này được lưu
+    # nhưng không cập nhật BKT và lịch ôn.
+    is_rapid_guess: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=text("false")
+    )
     p_mastery_before: Mapped[float | None] = mapped_column(Float)
     p_mastery_after: Mapped[float | None] = mapped_column(Float)
     predicted_correct: Mapped[float | None] = mapped_column(Float)

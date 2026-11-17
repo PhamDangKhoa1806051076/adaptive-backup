@@ -39,6 +39,14 @@ def _seed_toeic():
         return toeic.id, [s.id for s in skills], {s.code: s.id for s in skills}
 
 
+def _count_active(db, skill_id: int) -> int:
+    return db.scalar(
+        select(func.count())
+        .select_from(Question)
+        .where(Question.skill_id == skill_id, Question.is_active.is_(True))
+    )
+
+
 def _create_second_subject_with_question():
     with TestSession() as db:
         subj = Subject(code="math", name="Toán", description="Toán cơ bản")
@@ -116,15 +124,17 @@ def test_start_session_filters_by_skill_ids_and_caps_by_available(client):
     noun_id = skill_map["pos_noun"]
     p6_id = skill_map["p6_text_completion"]
 
-    # pos_noun has 5 questions; requesting size=10 should return all 5 cleanly
+    # Xin nhiều hơn số câu của pos_noun: trả đúng toàn bộ câu đang có, không lỗi
+    with TestSession() as db:
+        noun_bank = _count_active(db, noun_id)
     r1 = client.post(
         "/practice/sessions",
-        json={"subject_id": subject_id, "skill_ids": [noun_id, noun_id], "size": 10},
+        json={"subject_id": subject_id, "skill_ids": [noun_id, noun_id], "size": noun_bank + 5},
         headers=headers,
     )
     assert r1.status_code == 201
     qs1 = r1.json()["questions"]
-    assert len(qs1) == 5
+    assert len(qs1) == noun_bank
     assert all(q["skill_id"] == noun_id for q in qs1)
     assert all(q["passage"] is None for q in qs1)
 
@@ -136,7 +146,8 @@ def test_start_session_filters_by_skill_ids_and_caps_by_available(client):
     )
     assert r2.status_code == 201
     qs2 = r2.json()["questions"]
-    assert len(qs2) == 6
+    # Đoạn văn không bị tách, nên có thể ít hơn 6 câu (vd đoạn 4 câu + không vừa đoạn nào nữa)
+    assert 3 <= len(qs2) <= 6
     assert all(
         isinstance(q["passage"], dict)
         and set(q["passage"]) == {"id", "content"}
@@ -223,6 +234,8 @@ def test_submit_answers_and_finish_session_full_flow(client):
 
     # Load 2 questions from noun and 1 from adverb so we can verify per-skill breakdown
     with TestSession() as db:
+        noun_bank = _count_active(db, noun_id)
+        adv_bank = _count_active(db, adv_id)
         noun_qs = list(
             db.scalars(
                 select(Question).where(Question.skill_id == noun_id).order_by(Question.id).limit(2)
@@ -244,9 +257,11 @@ def test_submit_answers_and_finish_session_full_flow(client):
         q3_id = adv_q.id
         q3_correct_opt = next(o for o in adv_q.options if o.is_correct)
 
+    # Phát toàn bộ câu của hai kỹ năng để chắc chắn ba câu trên nằm trong phiên
+    size = noun_bank + adv_bank
     r_start = client.post(
         "/practice/sessions",
-        json={"subject_id": subject_id, "skill_ids": [noun_id, adv_id], "size": 10},
+        json={"subject_id": subject_id, "skill_ids": [noun_id, adv_id], "size": size},
         headers=headers,
     )
     assert r_start.status_code == 201
@@ -307,26 +322,36 @@ def test_submit_answers_and_finish_session_full_flow(client):
     assert summary["session_id"] == session_id
     assert summary["subject_id"] == subject_id
     assert summary["finished_at"] is not None
-    # 10 câu đã phát (5 noun + 5 adverb): 2 trả lời, 1 bỏ qua, 7 chưa làm
-    assert summary["total"] == 10
+    # Mọi câu của noun + adverb đã phát: 2 trả lời, 1 bỏ qua, còn lại chưa làm
+    assert summary["total"] == size
     assert summary["answered"] == 2
     assert summary["skipped"] == 1
-    assert summary["unanswered"] == 7
+    assert summary["unanswered"] == size - 3
     assert summary["correct"] == 1
-    assert summary["score"] == 10.0
+    assert summary["score"] == round(100 / size, 2)
     assert summary["accuracy"] == 0.5
 
     by_skill = {item["skill_code"]: item for item in summary["by_skill"]}
     assert set(by_skill) == {"pos_noun", "pos_adverb"}
     noun = by_skill["pos_noun"]
-    assert (noun["total"], noun["answered"], noun["skipped"], noun["unanswered"]) == (5, 2, 0, 3)
+    assert (noun["total"], noun["answered"], noun["skipped"], noun["unanswered"]) == (
+        noun_bank,
+        2,
+        0,
+        noun_bank - 2,
+    )
     assert noun["correct"] == 1
-    assert noun["score"] == 20.0
+    assert noun["score"] == round(100 / noun_bank, 2)
     assert noun["accuracy"] == 0.5
     assert noun["avg_time_spent_ms"] == 1800.0
 
     adv = by_skill["pos_adverb"]
-    assert (adv["total"], adv["answered"], adv["skipped"], adv["unanswered"]) == (5, 0, 1, 4)
+    assert (adv["total"], adv["answered"], adv["skipped"], adv["unanswered"]) == (
+        adv_bank,
+        0,
+        1,
+        adv_bank - 1,
+    )
     assert adv["correct"] == 0
     assert adv["score"] == 0.0
     assert adv["accuracy"] == 0.0
@@ -334,7 +359,7 @@ def test_submit_answers_and_finish_session_full_flow(client):
 
     with TestSession() as db:
         sess = db.get(PracticeSession, session_id)
-        assert (sess.total, sess.correct) == (10, 1)
+        assert (sess.total, sess.correct) == (size, 1)
 
     # Re-finishing is idempotent
     r_finish_again = client.post(f"/practice/sessions/{session_id}/finish", headers=headers)
@@ -583,6 +608,15 @@ def test_start_session_part6_cluster_sampling_and_too_small_size(client):
         existing = db.get(PracticeSession, existing_session_id)
         assert existing.finished_at is None
 
+    with TestSession() as db:
+        cluster_size = dict(
+            db.execute(
+                select(Question.passage_id, func.count())
+                .where(Question.passage_id.is_not(None), Question.is_active.is_(True))
+                .group_by(Question.passage_id)
+            ).all()
+        )
+
     # 3. Mixed sampling (size=10 across p6 + standalone) never splits any Part 6 cluster
     for _ in range(10):
         r_mix = client.post(
@@ -599,10 +633,10 @@ def test_start_session_part6_cluster_sampling_and_too_small_size(client):
             if q["passage"] is not None:
                 positions_by_passage[q["passage"]["id"]].append((idx, q["code"]))
 
-        for entries in positions_by_passage.values():
+        for passage_id, entries in positions_by_passage.items():
             indices = [pos for pos, _ in entries]
             codes = [code for _, code in entries]
-            assert len(entries) == 3
+            assert len(entries) == cluster_size[passage_id]
             assert indices == list(range(indices[0], indices[0] + len(indices)))
             assert codes == sorted(codes)
 

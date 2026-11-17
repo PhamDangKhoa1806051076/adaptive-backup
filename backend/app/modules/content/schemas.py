@@ -25,3 +25,30 @@ class SkillOut(BaseModel):
     name: str
     description: str | None = None
     question_count: int = 0
+    unit_id: int | None = None
+    position: int = 0
+
+
+class UnitTestStatsOut(BaseModel):
+    """Kết quả kiểm tra chương của người học: lần gần nhất và lần cao nhất."""
+
+    attempts: int
+    best_correct: int
+    best_total: int
+    best_score: float
+    last_correct: int
+    last_total: int
+    last_finished_at: str
+    passed: bool
+
+
+class UnitOut(BaseModel):
+    """Chương của môn: kỹ năng theo thứ tự và kết quả kiểm tra chương của người học."""
+
+    id: int
+    code: str
+    title: str
+    short_title: str
+    position: int
+    skill_ids: list[int]
+    test: UnitTestStatsOut | None = None

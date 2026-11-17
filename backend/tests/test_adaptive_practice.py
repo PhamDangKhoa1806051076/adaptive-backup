@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.models.activity import PracticeSession
 from app.models.content import Question, Skill, Subject
@@ -154,13 +154,19 @@ def test_full_session_when_every_skill_is_mastered(client):
                 )
             )
         db.commit()
+        bank = db.scalar(
+            select(func.count())
+            .select_from(Question)
+            .where(Question.skill_id == skills["pos_noun"], Question.is_active.is_(True))
+        )
+    size = bank + 5
 
-    r = _start(client, headers, {"subject_id": subject_id, "mode": "adaptive", "size": 10})
+    r = _start(client, headers, {"subject_id": subject_id, "mode": "adaptive", "size": size})
 
     assert r.status_code == 201
     served = _skill_of_questions([q["id"] for q in r.json()["questions"]])
-    # Ngân hàng một kỹ năng không đủ 10 câu: phần còn lại lấy từ kỹ năng đã thành thạo khác
-    assert len(served) == 10
+    # Ngân hàng một kỹ năng không đủ cả phiên: phần còn lại lấy từ kỹ năng đã thành thạo khác
+    assert len(served) == size
     assert served[0] == skills["pos_noun"]
     assert len(set(served)) > 1
 

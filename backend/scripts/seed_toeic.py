@@ -28,7 +28,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.db import SessionLocal
-from app.models.content import Passage, Question, QuestionOption, Skill, Subject
+from app.models.content import Passage, Question, QuestionOption, Skill, Subject, Unit
 from app.models.learning import Lesson, SkillPrerequisite, VideoProvider
 
 DEFAULT_DATA_DIR = Path(__file__).resolve().parents[2] / "data" / "courses" / "toeic-p56"
@@ -255,6 +255,78 @@ def _sync_lessons(
     db.flush()
 
 
+def _load_units(data_dir: Path, skill_codes: set[str]) -> list[dict[str, Any]] | None:
+    """Đọc và kiểm tra units.json (chương). None nếu môn chưa chia chương."""
+    if not (data_dir / "units.json").exists():
+        return None
+    units = _load(data_dir, "units.json")
+    seen_units: set[str] = set()
+    seen_skills: set[str] = set()
+    for item in units:
+        code = item["code"]
+        if not isinstance(code, str) or not LESSON_CODE_RE.fullmatch(code):
+            raise ValueError(f"{code}: mã chương chỉ gồm chữ thường, số, '_' và '-'")
+        if code in seen_units:
+            raise ValueError(f"{code}: mã chương bị trùng")
+        seen_units.add(code)
+        for field in ("title", "short_title"):
+            if not isinstance(item.get(field), str) or not item[field].strip():
+                raise ValueError(f"{code}: thiếu {field}")
+        if not isinstance(item.get("skills"), list) or not item["skills"]:
+            raise ValueError(f"{code}: chương cần ít nhất một kỹ năng")
+        for skill_code in item["skills"]:
+            if skill_code not in skill_codes:
+                raise ValueError(f"{code}: kỹ năng '{skill_code}' không có trong skills.json")
+            if skill_code in seen_skills:
+                raise ValueError(f"{code}: kỹ năng '{skill_code}' đã thuộc chương khác")
+            seen_skills.add(skill_code)
+    return units
+
+
+def _sync_units(
+    db: Session,
+    subject: Subject,
+    units_data: list[dict[str, Any]],
+    skills_by_code: dict[str, Skill],
+    stats: Counter[str],
+) -> None:
+    """Tạo/cập nhật chương theo file, xếp kỹ năng vào chương. Kỹ năng không có trong file
+    được đưa ra khỏi chương (unit_id = null); chương bị xoá khỏi file được giữ nhưng không còn
+    kỹ năng nào."""
+    existing = {u.code: u for u in db.scalars(select(Unit).where(Unit.subject_id == subject.id))}
+    # Đẩy vị trí cũ ra xa để đổi thứ tự không đụng nhau (position chỉ cần >= 1)
+    for unit in existing.values():
+        unit.position += 1000
+    db.flush()
+    placed: set[str] = set()
+    for position, item in enumerate(units_data, start=1):
+        values = {
+            "title": item["title"],
+            "short_title": item["short_title"],
+            "position": position,
+        }
+        unit = existing.get(item["code"])
+        if unit is None:
+            unit = Unit(subject_id=subject.id, code=item["code"], **values)
+            db.add(unit)
+            db.flush()
+            stats["units_created"] += 1
+        else:
+            unit.position -= 1000
+            if _apply(unit, values):
+                stats["units_updated"] += 1
+        for skill_position, skill_code in enumerate(item["skills"], start=1):
+            skill = skills_by_code[skill_code]
+            if _apply(skill, {"unit_id": unit.id, "position": skill_position}):
+                stats["skills_placed"] += 1
+            placed.add(skill_code)
+    for code, skill in skills_by_code.items():
+        if code not in placed and skill.unit_id is not None:
+            skill.unit_id = None
+            stats["skills_unplaced"] += 1
+    db.flush()
+
+
 def seed(db: Session, data_dir: Path = DEFAULT_DATA_DIR) -> Counter[str]:
     """Upsert môn học, kỹ năng, đoạn văn, câu hỏi và phương án. Không commit; trả về thống kê."""
     stats: Counter[str] = Counter()
@@ -268,6 +340,7 @@ def seed(db: Session, data_dir: Path = DEFAULT_DATA_DIR) -> Counter[str]:
         _validate_question(item)
     prerequisite_graph = _validate_prerequisites(skills_data)
     lessons_data = _load_lessons(data_dir, {item["code"] for item in skills_data})
+    units_data = _load_units(data_dir, {item["code"] for item in skills_data})
 
     subject = db.scalar(select(Subject).where(Subject.code == subject_data["code"]))
     subject_values = {"name": subject_data["name"], "description": subject_data.get("description")}
@@ -382,6 +455,8 @@ def seed(db: Session, data_dir: Path = DEFAULT_DATA_DIR) -> Counter[str]:
     _sync_prerequisites(db, prerequisite_graph, skills_by_code, stats)
     if lessons_data is not None:
         _sync_lessons(db, subject, lessons_data, skills_by_code, stats)
+    if units_data is not None:
+        _sync_units(db, subject, units_data, skills_by_code, stats)
     return stats
 
 

@@ -17,13 +17,27 @@ class PracticeSessionCreateIn(BaseModel):
     subject_id: int
     skill_ids: list[int] | None = Field(default=None, max_length=MAX_SKILL_FILTER)
     size: int = Field(default=10, ge=1, le=MAX_SESSION_SIZE)
-    # practice: người học chọn kỹ năng; adaptive: hệ thống tự chọn câu theo lộ trình
+    # practice: người học chọn kỹ năng; adaptive: hệ thống tự chọn câu theo lộ trình;
+    # mock: thi thử, trộn câu từ mọi kỹ năng và giới hạn thời gian
     mode: PracticeMode = PracticeMode.PRACTICE
+    # Chỉ dùng với kiểm tra chương (unit_test)
+    unit_id: int | None = None
 
     @model_validator(mode="after")
     def _adaptive_has_no_skill_filter(self) -> "PracticeSessionCreateIn":
+        if self.mode == PracticeMode.UNIT_TEST:
+            if self.unit_id is None:
+                raise ValueError("Kiểm tra chương cần unit_id")
+            if self.skill_ids:
+                raise ValueError("Kiểm tra chương lấy câu theo chương, không nhận skill_ids")
+        elif self.unit_id is not None:
+            raise ValueError("unit_id chỉ dùng cho kiểm tra chương")
         if self.mode == PracticeMode.ADAPTIVE and self.skill_ids:
             raise ValueError("Phiên luyện thông minh tự chọn kỹ năng, không nhận skill_ids")
+        if self.mode == PracticeMode.PLACEMENT and self.skill_ids:
+            raise ValueError("Kiểm tra đầu vào lấy câu từ mọi kỹ năng, không nhận skill_ids")
+        if self.mode == PracticeMode.MOCK and self.skill_ids:
+            raise ValueError("Bài thi thử lấy câu từ mọi kỹ năng, không nhận skill_ids")
         return self
 
 
@@ -35,11 +49,17 @@ class PracticeSessionOut(BaseModel):
     id: int
     subject_id: int
     mode: PracticeMode
+    unit_id: int | None = None
     started_at: datetime
     finished_at: datetime | None = None
     # total = số câu đã phát trong phiên, correct = số câu trả lời đúng
     total: int
     correct: int
+    # Chỉ có ở bài thi thử: hạn nộp = started_at + total * 45 giây
+    deadline_at: datetime | None = None
+    # Chỉ có ở bài thi thử: số câu đúng dự đoán lúc tạo đề và độ lệch chuẩn
+    predicted_correct: float | None = None
+    predicted_sd: float | None = None
 
 
 class PracticeOptionOut(BaseModel):
@@ -126,6 +146,8 @@ class SubmitAnswerOut(QuestionFeedbackOut):
     selected_option_rationale: str | None = None
     mastery_before: float | None = None
     mastery_after: float | None = None
+    # Trả lời quá nhanh: lượt được lưu nhưng không tính vào năng lực
+    is_rapid_guess: bool = False
 
 
 class ResultCounts(BaseModel):

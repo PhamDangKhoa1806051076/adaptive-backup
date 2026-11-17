@@ -14,6 +14,8 @@ from app.models.learning import Lesson, LessonProgress, SkillPrerequisite
 from app.models.mastery import SkillMastery
 from app.models.path import ReasonCode, Recommendation, SkillReview
 from app.models.user import User
+from app.modules.analytics import flags as analytics_flags
+from app.modules.analytics import service as analytics_service
 from app.modules.path import policy, review, selection
 from app.modules.path.schemas import RecommendationAcceptOut, RecommendationOut
 
@@ -36,6 +38,8 @@ def policy_config() -> policy.PolicyConfig:
         skip_lesson_min_attempts=settings.PATH_SKIP_LESSON_MIN_ATTEMPTS,
         skip_lesson_min_wrong=settings.PATH_SKIP_LESSON_MIN_WRONG,
         max_streak=settings.PATH_MAX_STREAK,
+        overdue_grace_days=settings.OVERDUE_GRACE_DAYS,
+        overdue_block_count=settings.OVERDUE_BLOCK_COUNT,
     )
 
 
@@ -173,14 +177,9 @@ def load_learner_state(db: Session, user_id: int, subject_id: int) -> policy.Lea
         else None
     )
 
-    # 6. Kỹ năng của các lượt trả lời gần nhất trong môn, mới trước
-    recent = db.scalars(
-        select(Attempt.skill_id)
-        .join(Skill, Skill.id == Attempt.skill_id)
-        .where(Attempt.user_id == user_id, Skill.subject_id == subject_id)
-        .order_by(Attempt.answered_at.desc(), Attempt.id.desc())
-        .limit(RECENT_ATTEMPTS_LIMIT)
-    ).all()
+    # 6. Các lượt trả lời gần nhất trong môn, mới trước: kỹ năng đang luyện và cờ làm quá nhanh
+    recent = analytics_service.recent_rapid_flags(db, user_id, subject_id, RECENT_ATTEMPTS_LIMIT)
+    rushing = analytics_flags.rushing_skill_ids(recent, analytics_service.behavior_config())
 
     skills = []
     for skill, mastery in skill_rows:
@@ -200,7 +199,10 @@ def load_learner_state(db: Session, user_id: int, subject_id: int) -> policy.Lea
             )
         )
     return policy.LearnerState(
-        skills=tuple(skills), open_session=open_session, recent_skill_ids=tuple(recent)
+        skills=tuple(skills),
+        open_session=open_session,
+        recent_skill_ids=tuple(skill_id for skill_id, _ in recent),
+        rushing_skill_ids=rushing,
     )
 
 
@@ -246,6 +248,10 @@ def _message(
             f"{stuck.name} chưa tiến bộ sau {stuck.attempts} câu. "
             f"Củng cố kỹ năng nền {name} ({p}%) trước."
         )
+    if reason == ReasonCode.RUSHING:
+        return f"Nhiều câu {name} trả lời quá nhanh. Xem lại bài giảng trước khi luyện tiếp."
+    if reason == ReasonCode.REVIEW_FIRST:
+        return f"Nhiều kỹ năng đã quá hạn ôn. Ôn {name} trước khi học bài mới."
     if reason == ReasonCode.REVIEW_DUE:
         return f"Đến hạn ôn {name}. Ôn đúng lúc giúp bạn không quên."
     if reason == ReasonCode.CONTINUE:

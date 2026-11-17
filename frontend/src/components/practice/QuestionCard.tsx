@@ -157,7 +157,9 @@ export function QuestionCard(props: QuestionCardProps) {
 
   const skillName = getSkillDisplayName(question);
   const resolvedFeedback = feedback ?? answer ?? null;
-  const masteryLine = answer
+  const masteryLine = answer?.is_rapid_guess
+    ? "Trả lời quá nhanh · lượt này không tính vào năng lực"
+    : answer
     ? formatMasteryChange(
         skillName,
         answer.mastery_before,

@@ -296,7 +296,7 @@ def test_full_learner_journey_through_the_learning_path(client):
         f"/practice/sessions/{r.json()['session']['id']}/answers",
         json={
             "question_id": first_q["id"],
-            "option_id": correct[first_q["id"]],
+            "option_id": _correct_options([first_q["id"]])[first_q["id"]],
             "time_spent_ms": 900,
         },
         headers=headers,

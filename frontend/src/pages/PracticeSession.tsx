@@ -19,13 +19,46 @@ import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { LinkButton } from "../components/ui/LinkButton";
 import { Spinner } from "../components/ui/Spinner";
+import { isTestMode } from "../lib/course";
+import { formatDurationMMSS } from "../lib/format";
 
 const MAX_TIME_SPENT_MS = 3_600_000;
 
 const SESSION_MODE_TITLES: Record<PracticeMode, string> = {
   adaptive: "Luyện thông minh",
   practice: "Luyện tập theo kỹ năng",
+  mock: "Thi thử Part 5–6",
+  unit_test: "Kiểm tra chương",
+  placement: "Kiểm tra đầu vào",
 };
+
+function MockTimer({ seconds }: { seconds: number }) {
+  const urgent = seconds <= 60;
+  return (
+    <div
+      role="timer"
+      aria-label={`Còn lại ${formatDurationMMSS(seconds)}`}
+      className={`flex items-baseline gap-2 rounded-xl border px-4 py-2 ${
+        urgent
+          ? "border-rose-300 bg-rose-50 text-rose-700"
+          : "border-line bg-paper-2 text-ink"
+      }`}
+    >
+      <span className="mono-label !text-[10px]">Còn lại</span>
+      <span className="font-mono text-2xl font-medium tabular-nums">
+        {formatDurationMMSS(seconds)}
+      </span>
+    </div>
+  );
+}
+
+function clampedElapsedMs(startedAt: number | null): number {
+  if (startedAt === null) {
+    return 0;
+  }
+  const elapsed = Math.round(performance.now() - startedAt);
+  return Math.max(0, Math.min(MAX_TIME_SPENT_MS, elapsed));
+}
 
 function parsePositiveSessionId(idParam: string | undefined): number | null {
   if (!idParam || !/^\d+$/.test(idParam)) {
@@ -59,7 +92,7 @@ function SessionNotFoundView() {
   );
 }
 
-function PracticeSessionView({ sessionId }: { sessionId: number }) {
+export function PracticeSessionView({ sessionId }: { sessionId: number }) {
   const queryClient = useQueryClient();
 
   const [selectedOptionId, setSelectedOptionId] = useState<number | null>(null);
@@ -73,6 +106,8 @@ function PracticeSessionView({ sessionId }: { sessionId: number }) {
 
   const actionInFlightRef = useRef(false);
   const questionStartTimeRef = useRef<number | null>(null);
+  const autoFinishFiredRef = useRef(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   const sessionQuery = useQuery({
     queryKey: queryKeys.practiceSession(sessionId),
@@ -101,6 +136,17 @@ function PracticeSessionView({ sessionId }: { sessionId: number }) {
             };
           }
         );
+        const updated = queryClient.getQueryData<PracticeSessionDetailOut>(
+          queryKeys.practiceSession(sessionId)
+        );
+        if (updated && isTestMode(updated.session.mode)) {
+          // Thi thử: không hiện đáp án, sang câu kế; làm hết thì nộp bài luôn
+          setSelectedOptionId(null);
+          if (updated.answers.length >= updated.questions.length) {
+            finishMutation.mutate();
+          }
+          return;
+        }
         setViewingSubmittedQuestionId(answerOut.question_id);
       },
       onError: (err) => {
@@ -135,6 +181,9 @@ function PracticeSessionView({ sessionId }: { sessionId: number }) {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.recommendationsRoot,
       });
+      for (const root of ["plan", "goal", "units", "analytics", "today"]) {
+        void queryClient.invalidateQueries({ queryKey: [root] });
+      }
     },
     onSettled: () => {
       actionInFlightRef.current = false;
@@ -145,6 +194,14 @@ function PracticeSessionView({ sessionId }: { sessionId: number }) {
   const isSessionFinished = Boolean(
     data && data.session.finished_at !== null
   );
+  const isMock = isTestMode(data?.session.mode);
+  const deadlineMs =
+    isMock && data?.session.deadline_at
+      ? Date.parse(data.session.deadline_at)
+      : null;
+  const secondsLeft =
+    deadlineMs !== null ? Math.max(0, Math.ceil((deadlineMs - nowMs) / 1000)) : null;
+  const timeUp = secondsLeft !== null && secondsLeft <= 0;
 
   const answersByQuestionId = new Map<number, SubmitAnswerOut>(
     (data?.answers ?? []).map((answer) => [answer.question_id, answer])
@@ -174,6 +231,36 @@ function PracticeSessionView({ sessionId }: { sessionId: number }) {
       questionStartTimeRef.current = performance.now();
     }
   }, [currentQuestionId, isCurrentQuestionSubmitted]);
+
+  // Đồng hồ thi thử: cập nhật mỗi giây khi bài còn mở
+  useEffect(() => {
+    if (deadlineMs === null || isSessionFinished) {
+      return;
+    }
+    const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [deadlineMs, isSessionFinished]);
+
+  // Hết giờ: tự nộp bài (một lần; nếu lỗi người học bấm nộp lại)
+  const submitPending = submitMutation.isPending;
+  const finishPending = finishMutation.isPending;
+  const finishSucceeded = finishMutation.isSuccess;
+  const mutateFinish = finishMutation.mutate;
+  useEffect(() => {
+    if (
+      !timeUp ||
+      isSessionFinished ||
+      autoFinishFiredRef.current ||
+      submitPending ||
+      finishPending ||
+      finishSucceeded
+    ) {
+      return;
+    }
+    autoFinishFiredRef.current = true;
+    actionInFlightRef.current = true;
+    mutateFinish();
+  }, [timeUp, isSessionFinished, submitPending, finishPending, finishSucceeded, mutateFinish]);
 
   if (sessionQuery.isPending) {
     return (
@@ -300,8 +387,10 @@ function PracticeSessionView({ sessionId }: { sessionId: number }) {
 
   const total = questions.length;
   const displayIndex = questions.findIndex((q) => q.id === currentQuestion.id);
-  const submittedFeedback =
-    answersByQuestionId.get(currentQuestion.id) ?? null;
+  // Thi thử: không hiện đáp án khi bài còn mở
+  const submittedFeedback = isMock
+    ? null
+    : (answersByQuestionId.get(currentQuestion.id) ?? null);
   const hasMoreUnanswered = questions.some(
     (q) => q.id !== currentQuestion.id && !answersByQuestionId.has(q.id)
   );
@@ -312,17 +401,11 @@ function PracticeSessionView({ sessionId }: { sessionId: number }) {
   const isMutating = submitMutation.isPending || finishMutation.isPending;
   const isTransitioningToResult =
     finishMutation.isSuccess && sessionQuery.isFetching;
-  const isActionLocked = isMutating || isTransitioningToResult;
+  const isActionLocked = isMutating || isTransitioningToResult || timeUp;
   const isRadioLocked = submittedFeedback !== null || isActionLocked;
 
-  const getClampedTimeSpentMs = (): number => {
-    const startedAt = questionStartTimeRef.current;
-    if (startedAt === null) {
-      return 0;
-    }
-    const elapsed = Math.round(performance.now() - startedAt);
-    return Math.max(0, Math.min(MAX_TIME_SPENT_MS, elapsed));
-  };
+  const getClampedTimeSpentMs = (): number =>
+    clampedElapsedMs(questionStartTimeRef.current);
 
   const handleSubmitSelectedOption = () => {
     if (selectedOptionId === null || isActionLocked) {
@@ -398,11 +481,36 @@ function PracticeSessionView({ sessionId }: { sessionId: number }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">
-          {sessionTitle}
-        </h1>
-      </div>
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-5">
+        <div>
+          <span className="kicker">{sessionTitle}</span>
+          <h1 className="mt-3 font-serif text-[1.9rem] leading-none font-medium tracking-tight">
+            Câu {displayIndex + 1}
+            <span className="text-ink-3">/{total}</span>
+          </h1>
+        </div>
+        {secondsLeft !== null ? <MockTimer seconds={secondsLeft} /> : null}
+      </header>
+
+      {timeUp ? (
+        <Alert variant="info" title="Hết giờ">
+          {finishMutation.isError ? (
+            <div className="space-y-3">
+              <p>
+                {extractApiErrorMessage(
+                  finishMutation.error,
+                  "Chưa nộp được bài. Vui lòng thử lại."
+                )}
+              </p>
+              <Button size="sm" onClick={handleFinishSession}>
+                Nộp bài
+              </Button>
+            </div>
+          ) : (
+            "Đang nộp bài và chấm điểm…"
+          )}
+        </Alert>
+      ) : null}
 
       {sessionQuery.isError ? (
         <Alert
@@ -445,7 +553,7 @@ function PracticeSessionView({ sessionId }: { sessionId: number }) {
         }}
         answer={submittedFeedback}
         feedback={submittedFeedback}
-        showSubmissionBanner
+        showSubmissionBanner={!isMock}
         beforeFeedback={
           hasMutationErrors ? (
             <>
@@ -516,7 +624,7 @@ function PracticeSessionView({ sessionId }: { sessionId: number }) {
                     loadingText="Đang nộp..."
                     onClick={handleSubmitSelectedOption}
                   >
-                    Nộp
+                    {isMock ? "Trả lời" : "Nộp"}
                   </Button>
                   <Button
                     variant="secondary"
@@ -535,16 +643,23 @@ function PracticeSessionView({ sessionId }: { sessionId: number }) {
                   disabled={isActionLocked || confirmFinishEarly}
                   onClick={handleRequestFinishEarly}
                 >
-                  Kết thúc sớm
+                  {isMock ? "Nộp bài" : "Kết thúc sớm"}
                 </Button>
               </div>
             )}
 
             {confirmFinishEarly &&
             (!submittedFeedback || hasMoreUnanswered) ? (
-              <Alert variant="info" title="Xác nhận kết thúc sớm">
+              <Alert
+                variant="info"
+                title={isMock ? "Xác nhận nộp bài" : "Xác nhận kết thúc sớm"}
+              >
                 <div className="space-y-3">
-                  <p>Kết thúc phiên? Các câu chưa làm sẽ tính là sai</p>
+                  <p>
+                    {isMock
+                      ? `Nộp bài khi còn ${total - data.answers.length} câu chưa làm? Các câu này tính là sai.`
+                      : "Kết thúc phiên? Các câu chưa làm sẽ tính là sai"}
+                  </p>
                   <div className="flex flex-wrap gap-2">
                     <Button
                       size="sm"

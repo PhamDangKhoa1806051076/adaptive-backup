@@ -2,7 +2,7 @@ import random
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Literal, Protocol
 
 from sqlalchemy import func, select
@@ -10,7 +10,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.models.activity import Attempt, PracticeMode, PracticeSession, PracticeSessionQuestion
-from app.models.content import Question, QuestionOption, Skill, Subject
+from app.models.content import Question, QuestionOption, Skill, Subject, Unit
+from app.modules.analytics import flags as analytics_flags
+from app.modules.analytics import service as analytics_service
 from app.modules.bkt import service as bkt_service
 from app.modules.path import service as path_service
 from app.modules.practice.schemas import (
@@ -29,6 +31,9 @@ from app.modules.practice.schemas import (
     SubmitAnswerIn,
     SubmitAnswerOut,
 )
+
+# Bù trễ mạng khi nộp câu cuối của bài thi thử sát giờ
+MOCK_GRACE_SECONDS = 30
 
 
 class PracticeError(Exception):
@@ -146,6 +151,7 @@ def _to_answer_out(attempt: Attempt, feedback: QuestionFeedbackOut) -> SubmitAns
         options=feedback.options,
         mastery_before=attempt.p_mastery_before,
         mastery_after=attempt.p_mastery_after,
+        is_rapid_guess=attempt.is_rapid_guess,
     )
 
 
@@ -249,6 +255,61 @@ def _pick_practice_question_ids(db: Session, data: PracticeSessionCreateIn) -> l
     return [r.id for r in picked]
 
 
+# Kiểm tra đầu vào: số câu mỗi kỹ năng (Part 6 lấy trọn một đoạn văn)
+PLACEMENT_PER_SKILL = 2
+
+
+def _pick_placement_question_ids(db: Session, subject_id: int) -> list[int]:
+    """Placement: PLACEMENT_PER_SKILL câu mỗi kỹ năng, đoạn văn Part 6 giữ nguyên cụm."""
+    skills = db.scalars(
+        select(Skill)
+        .where(Skill.subject_id == subject_id)
+        .order_by(Skill.unit_id.nulls_last(), Skill.position, Skill.id)
+    ).all()
+    ids: list[int] = []
+    for skill in skills:
+        rows = db.execute(
+            select(Question.id, Question.passage_id, Question.code).where(
+                Question.skill_id == skill.id,
+                Question.is_active.is_(True),
+                Question.difficulty <= 2,
+            )
+        ).all()
+        if not rows:
+            continue
+        picked = _sample_question_units(rows, PLACEMENT_PER_SKILL)
+        if not picked:
+            # Cụm đoạn văn dài hơn 2 câu: lấy trọn cụm nhỏ nhất
+            picked = _sample_question_units(rows, 6)
+        ids.extend(r.id for r in picked)
+    if not ids:
+        raise BadRequestError("Chưa có câu hỏi khả dụng cho kiểm tra đầu vào")
+    return ids
+
+
+def _predict_session(db: Session, user_id: int, questions: list[Question]) -> tuple[float, float]:
+    """Số câu đúng dự đoán (tổng P(đúng) theo BKT) và độ lệch chuẩn của một đề."""
+    from app.models.mastery import SkillMastery
+    from app.modules.bkt import engine
+
+    skill_ids = {q.skill_id for q in questions}
+    p_by_skill = dict(
+        db.execute(
+            select(SkillMastery.skill_id, SkillMastery.p_mastery).where(
+                SkillMastery.user_id == user_id, SkillMastery.skill_id.in_(skill_ids)
+            )
+        ).all()
+    )
+    mean = 0.0
+    var = 0.0
+    for q in questions:
+        p = p_by_skill.get(q.skill_id, q.skill.p_init)
+        pc = engine.predict_correct(p, q.skill.p_guess, q.skill.p_slip)
+        mean += pc
+        var += pc * (1 - pc)
+    return round(mean, 2), round(var**0.5, 2)
+
+
 def create_session(
     db: Session,
     user_id: int,
@@ -259,15 +320,34 @@ def create_session(
 
     practice: random questions from the chosen skills. adaptive: questions chosen by the
     learning path (main skill, review slots, target difficulty), see path_service.
+    mock: random questions from every skill, timed (see PracticeSession.deadline_at).
     """
     now = now or datetime.now(UTC)
     if db.get(Subject, data.subject_id) is None:
         raise NotFoundError("Không tìm thấy môn học")
 
     if data.mode == PracticeMode.ADAPTIVE:
-        ids = path_service.plan_adaptive_session(db, user_id, data.subject_id, data.size, now)
+        size = data.size
+        if analytics_service.should_shorten_adaptive(
+            db, user_id, data.subject_id, now, closing_open=True
+        ):
+            # Hay bỏ dở phiên: phiên luyện thông minh kế tiếp ngắn lại
+            size = min(size, analytics_service.behavior_config().abandon_short_size)
+        ids = path_service.plan_adaptive_session(db, user_id, data.subject_id, size, now)
         if not ids:
             raise BadRequestError("Chưa có câu hỏi khả dụng cho lựa chọn này")
+    elif data.mode == PracticeMode.PLACEMENT:
+        ids = _pick_placement_question_ids(db, data.subject_id)
+    elif data.mode == PracticeMode.UNIT_TEST:
+        unit = db.get(Unit, data.unit_id)
+        if unit is None or unit.subject_id != data.subject_id:
+            raise NotFoundError("Không tìm thấy chương trong môn học này")
+        unit_skill_ids = list(
+            db.scalars(select(Skill.id).where(Skill.unit_id == unit.id).order_by(Skill.position))
+        )
+        if not unit_skill_ids:
+            raise BadRequestError("Chương chưa có kỹ năng nào")
+        ids = _pick_practice_question_ids(db, data.model_copy(update={"skill_ids": unit_skill_ids}))
     else:
         ids = _pick_practice_question_ids(db, data)
 
@@ -302,8 +382,14 @@ def create_session(
         db.flush()
 
     session = PracticeSession(
-        user_id=user_id, subject_id=data.subject_id, mode=data.mode, total=len(selected)
+        user_id=user_id,
+        subject_id=data.subject_id,
+        mode=data.mode,
+        unit_id=data.unit_id if data.mode == PracticeMode.UNIT_TEST else None,
+        total=len(selected),
     )
+    if data.mode == PracticeMode.MOCK:
+        session.predicted_correct, session.predicted_sd = _predict_session(db, user_id, selected)
     session.session_questions = [
         PracticeSessionQuestion(question_id=q.id, position=i)
         for i, q in enumerate(selected, start=1)
@@ -340,6 +426,9 @@ def submit_answer(
     session = _load_owned_session(db, session_id, user_id, lock=True)
     if session.finished_at is not None:
         raise ConflictError("Phiên luyện tập đã kết thúc")
+    deadline = session.deadline_at
+    if deadline is not None and now > deadline + timedelta(seconds=MOCK_GRACE_SECONDS):
+        raise ConflictError("Đã hết giờ làm bài thi thử")
 
     # Chỉ nhận câu đã phát cho phiên. Câu bị tắt sau khi phát vẫn được chấm bình thường.
     question = db.scalar(
@@ -375,10 +464,26 @@ def submit_answer(
     is_correct = bool(selected_option and selected_option.is_correct)
     if is_correct:
         session.correct += 1
+    rapid = analytics_flags.is_rapid_guess(
+        data.time_spent_ms,
+        selected_option is not None,
+        analytics_service.rapid_threshold_for(db, question),
+    )
     try:
-        mastery = bkt_service.apply_attempt(db, user_id, question.skill, is_correct)
-        # Cùng transaction với lượt trả lời và BKT: lỗi thì cả ba cùng rollback.
-        path_service.update_review(db, user_id, question.skill_id, mastery.after, is_correct, now)
+        if rapid:
+            # Đoán mò: lưu lượt nhưng không cập nhật năng lực và lịch ôn
+            mastery = bkt_service.peek_attempt(db, user_id, question.skill)
+        elif session.mode == PracticeMode.PLACEMENT:
+            # Kiểm tra đầu vào: chỉ đo, không tính là đã học (p_learn = 0), chưa lập lịch ôn
+            mastery = bkt_service.apply_attempt(
+                db, user_id, question.skill, is_correct, learn=False
+            )
+        else:
+            mastery = bkt_service.apply_attempt(db, user_id, question.skill, is_correct)
+            # Cùng transaction với lượt trả lời và BKT: lỗi thì cả ba cùng rollback.
+            path_service.update_review(
+                db, user_id, question.skill_id, mastery.after, is_correct, now
+            )
         attempt = Attempt(
             session_id=session.id,
             user_id=user_id,
@@ -387,6 +492,7 @@ def submit_answer(
             selected_option_id=selected_option.id if selected_option else None,
             is_correct=is_correct,
             time_spent_ms=data.time_spent_ms,
+            is_rapid_guess=rapid,
             p_mastery_before=mastery.before,
             p_mastery_after=mastery.after,
             predicted_correct=mastery.predicted,
@@ -581,10 +687,14 @@ def list_sessions(
             id=session.id,
             subject_id=session.subject_id,
             mode=session.mode,
+            unit_id=session.unit_id,
             started_at=session.started_at,
             finished_at=session.finished_at,
             total=session.total,
             correct=session.correct,
+            deadline_at=session.deadline_at,
+            predicted_correct=session.predicted_correct,
+            predicted_sd=session.predicted_sd,
             submitted=submitted,
         )
         for session, submitted in rows

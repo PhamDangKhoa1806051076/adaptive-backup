@@ -40,6 +40,27 @@ class Subject(Base):
     description: Mapped[str | None] = mapped_column(Text)
 
     skills: Mapped[list["Skill"]] = relationship(back_populates="subject", order_by="Skill.id")
+    units: Mapped[list["Unit"]] = relationship(back_populates="subject", order_by="Unit.position")
+
+
+class Unit(Base):
+    """Chương của một môn: gom các kỹ năng theo thứ tự học, có bài kiểm tra chương."""
+
+    __tablename__ = "units"
+    __table_args__ = (
+        UniqueConstraint("subject_id", "code", name="uq_units_subject_id_code"),
+        CheckConstraint("position >= 1", name="ck_units_position"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    subject_id: Mapped[int] = mapped_column(ForeignKey("subjects.id", ondelete="CASCADE"))
+    code: Mapped[str] = mapped_column(String(50))
+    title: Mapped[str] = mapped_column(String(200))
+    short_title: Mapped[str] = mapped_column(String(100))
+    position: Mapped[int] = mapped_column(Integer)
+
+    subject: Mapped[Subject] = relationship(back_populates="units")
+    skills: Mapped[list["Skill"]] = relationship(back_populates="unit", order_by="Skill.position")
 
 
 class Skill(Base):
@@ -64,8 +85,14 @@ class Skill(Base):
     p_learn: Mapped[float] = mapped_column(Float, default=0.15, server_default=text("0.15"))
     p_guess: Mapped[float] = mapped_column(Float, default=0.2, server_default=text("0.2"))
     p_slip: Mapped[float] = mapped_column(Float, default=0.1, server_default=text("0.1"))
+    # Chương chứa kỹ năng và thứ tự trong chương (null = chưa xếp chương)
+    unit_id: Mapped[int | None] = mapped_column(
+        ForeignKey("units.id", ondelete="SET NULL"), index=True
+    )
+    position: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
 
     subject: Mapped[Subject] = relationship(back_populates="skills")
+    unit: Mapped["Unit | None"] = relationship(back_populates="skills")
     questions: Mapped[list["Question"]] = relationship(back_populates="skill")
 
 

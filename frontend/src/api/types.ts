@@ -52,6 +52,30 @@ export interface SkillOut {
   name: string;
   description: string | null;
   question_count: number;
+  unit_id: number | null;
+  position: number;
+}
+
+export interface UnitTestStatsOut {
+  attempts: number;
+  best_correct: number;
+  best_total: number;
+  best_score: number;
+  last_correct: number;
+  last_total: number;
+  last_finished_at: string;
+  passed: boolean;
+}
+
+/** Chương của khóa: kỹ năng theo thứ tự và kết quả kiểm tra chương. */
+export interface UnitOut {
+  id: number;
+  code: string;
+  title: string;
+  short_title: string;
+  position: number;
+  skill_ids: number[];
+  test: UnitTestStatsOut | null;
 }
 
 export interface PassageOut {
@@ -61,7 +85,12 @@ export interface PassageOut {
 
 export type QuestionType = "single_choice";
 
-export type PracticeMode = "practice" | "adaptive";
+export type PracticeMode =
+  | "practice"
+  | "adaptive"
+  | "mock"
+  | "unit_test"
+  | "placement";
 
 export interface PracticeOptionOut {
   id: number;
@@ -87,16 +116,23 @@ export interface PracticeSessionCreateIn {
   skill_ids?: number[] | null;
   size?: number;
   mode?: PracticeMode;
+  unit_id?: number | null;
 }
 
 export interface PracticeSessionOut {
   id: number;
   subject_id: number;
   mode: PracticeMode;
+  unit_id?: number | null;
   started_at: string;
   finished_at: string | null;
   total: number;
   correct: number;
+  /** Chỉ có ở bài thi thử. */
+  deadline_at?: string | null;
+  /** Thi thử: số câu đúng dự đoán lúc tạo đề và độ lệch chuẩn. */
+  predicted_correct?: number | null;
+  predicted_sd?: number | null;
 }
 
 export interface PracticeSessionStartOut {
@@ -144,6 +180,8 @@ export interface SubmitAnswerOut extends QuestionFeedbackOut {
   selected_option_rationale: string | null;
   mastery_before: number | null;
   mastery_after: number | null;
+  /** Trả lời quá nhanh: lượt được lưu nhưng không tính vào năng lực */
+  is_rapid_guess: boolean;
 }
 
 export interface ResultCounts {
@@ -263,7 +301,9 @@ export type ReasonCode =
   | "CONTINUE"
   | "NEW_LESSON"
   | "WEAKEST"
-  | "EARLY_REVIEW";
+  | "EARLY_REVIEW"
+  | "RUSHING"
+  | "REVIEW_FIRST";
 
 export type RecommendationAction = "resume" | "lesson" | "practice";
 
@@ -283,4 +323,118 @@ export interface RecommendationOut {
 export interface RecommendationAcceptOut {
   id: number;
   accepted_at: string;
+}
+
+// ---------- Mục tiêu, kiểm tra đầu vào, kế hoạch ----------
+
+export interface GoalIn {
+  target_percent: number;
+  exam_date: string | null;
+  daily_minutes: number;
+}
+
+export interface GoalOut extends GoalIn {
+  subject_id: number;
+  updated_at: string;
+}
+
+export interface PlacementOut {
+  session_id: number;
+  finished_at: string | null;
+  correct: number;
+  total: number;
+}
+
+export interface GoalStateOut {
+  goal: GoalOut | null;
+  placement: PlacementOut | null;
+}
+
+export type PlanStatus =
+  | "no_goal"
+  | "done"
+  | "on_track"
+  | "behind"
+  | "no_date"
+  | "unreachable";
+
+export interface PlanOut {
+  subject_id: number;
+  status: PlanStatus;
+  target_percent: number | null;
+  current_percent: number;
+  exam_date: string | null;
+  days_left: number | null;
+  daily_minutes: number | null;
+  minutes_today: number;
+  questions_needed: number;
+  minutes_needed: number;
+  minutes_needed_per_day: number | null;
+  seconds_per_question: number;
+  mock_expected_correct: number;
+  mock_expected_sd: number;
+  mock_size: number;
+}
+
+export type TodayTaskKind =
+  | "resume"
+  | "lesson"
+  | "practice"
+  | "review"
+  | "unit_test"
+  | "mock";
+
+export interface TodayTaskOut {
+  key: string;
+  kind: TodayTaskKind;
+  reason: string;
+  skill_id: number | null;
+  skill_name: string | null;
+  lesson_id: number | null;
+  unit_id: number | null;
+  unit_title: string | null;
+  session_id: number | null;
+  size: number | null;
+  minutes: number;
+  done: boolean;
+}
+
+export interface TodayOut {
+  subject_id: number;
+  day: string;
+  budget_minutes: number;
+  planned_minutes: number;
+  done_minutes: number;
+  plan_status: PlanStatus;
+  days_left: number | null;
+  tasks: TodayTaskOut[];
+}
+
+// ---------- Phân tích học tập ----------
+
+export interface PeriodMetricsOut {
+  active_days: number;
+  minutes: number;
+  questions: number;
+  accuracy: number | null;
+  median_time_ms: number | null;
+  rapid_guess_rate: number | null;
+  sessions: number;
+  abandoned_sessions: number;
+  recommendations_shown: number;
+  recommendations_accepted: number;
+}
+
+export interface AnalyticsSummaryOut {
+  subject_id: number;
+  this_week: PeriodMetricsOut;
+  last_week: PeriodMetricsOut;
+  daily: { day: string; minutes: number }[];
+  flags: {
+    rushing_skills: { skill_id: number; skill_name: string }[];
+    short_sessions: boolean;
+    cramming: boolean;
+    overdue_reviews: number;
+    review_first: boolean;
+  };
 }

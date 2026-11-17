@@ -28,10 +28,13 @@ def apply_attempt(
     user_id: int,
     skill: Skill,
     is_correct: bool,
+    *,
+    learn: bool = True,
 ) -> MasteryUpdate:
     """Update a learner's BKT mastery for a skill within the caller's transaction.
 
     Does not commit; the caller commits the attempt and the mastery together.
+    learn=False (kiểm tra đầu vào) chỉ cập nhật theo bằng chứng, không cộng p_learn.
     """
     # Tạo dòng nếu chưa có. ON CONFLICT DO NOTHING tránh lỗi unique khi hai request đầu tiên
     # của cùng người học + kỹ năng chạy song song (vd hai tab, hai phiên khác nhau).
@@ -53,7 +56,7 @@ def apply_attempt(
     row.p_mastery = engine.update(
         p=before,
         correct=is_correct,
-        p_learn=skill.p_learn,
+        p_learn=skill.p_learn if learn else 0.0,
         p_guess=skill.p_guess,
         p_slip=skill.p_slip,
     )
@@ -62,6 +65,19 @@ def apply_attempt(
         row.correct_count += 1
     db.flush()
     return MasteryUpdate(before=before, after=row.p_mastery, predicted=predicted)
+
+
+def peek_attempt(db: Session, user_id: int, skill: Skill) -> MasteryUpdate:
+    """Năng lực hiện tại, không cập nhật: dùng cho lượt đoán mò (before = after)."""
+    p = db.scalar(
+        select(SkillMastery.p_mastery).where(
+            SkillMastery.user_id == user_id, SkillMastery.skill_id == skill.id
+        )
+    )
+    p = skill.p_init if p is None else p
+    return MasteryUpdate(
+        before=p, after=p, predicted=engine.predict_correct(p, skill.p_guess, skill.p_slip)
+    )
 
 
 def list_subject_mastery(
