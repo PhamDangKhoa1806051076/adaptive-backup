@@ -1,5 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Flag,
+  Keyboard,
+  MinusCircle,
+  Send,
+  SkipForward,
+  Sparkles,
+  Target,
+  XCircle,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { extractApiErrorMessage } from "../api/errors";
@@ -23,7 +36,7 @@ import { Spinner } from "../components/ui/Spinner";
 const MAX_TIME_SPENT_MS = 3_600_000;
 
 const SESSION_MODE_TITLES: Record<PracticeMode, string> = {
-  adaptive: "Luyện thông minh",
+  adaptive: "Luyện thông minh AI",
   practice: "Luyện tập theo kỹ năng",
 };
 
@@ -41,11 +54,11 @@ function parsePositiveSessionId(idParam: string | undefined): number | null {
 function SessionNotFoundView() {
   return (
     <Card>
-      <div className="space-y-4 py-4 text-center">
-        <p className="text-4xl font-bold text-indigo-600">404</p>
+      <div className="space-y-4 py-8 text-center">
+        <p className="font-mono text-5xl font-extrabold text-indigo-600">404</p>
         <div className="space-y-1">
-          <h2 className="text-xl font-semibold text-slate-900">
-            Không tìm thấy phiên
+          <h2 className="text-xl font-bold text-slate-900">
+            Không tìm thấy phiên luyện tập
           </h2>
           <p className="text-sm text-slate-500">
             Phiên luyện tập này không tồn tại hoặc bạn không có quyền truy cập.
@@ -175,13 +188,71 @@ function PracticeSessionView({ sessionId }: { sessionId: number }) {
     }
   }, [currentQuestionId, isCurrentQuestionSubmitted]);
 
+  const isMutating = submitMutation.isPending || finishMutation.isPending;
+  const isTransitioningToResult =
+    finishMutation.isSuccess && sessionQuery.isFetching;
+  const isActionLocked = isMutating || isTransitioningToResult;
+
+  // Keyboard shortcuts: 1-4 or A-D to select option
+  useEffect(() => {
+    if (
+      !currentQuestion ||
+      isSessionFinished ||
+      isCurrentQuestionSubmitted ||
+      isActionLocked
+    ) {
+      return undefined;
+    }
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (event.metaKey || event.ctrlKey || event.altKey) {
+        return;
+      }
+
+      const key = event.key.toUpperCase();
+      const indexMap: Record<string, number> = {
+        "1": 0,
+        "2": 1,
+        "3": 2,
+        "4": 3,
+        A: 0,
+        B: 1,
+        C: 2,
+        D: 3,
+      };
+      const idx = indexMap[key];
+      if (idx !== undefined && idx < currentQuestion.options.length) {
+        event.preventDefault();
+        setSelectedOptionId(currentQuestion.options[idx].id);
+        setConfirmFinishEarly(false);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [
+    currentQuestion,
+    isActionLocked,
+    isCurrentQuestionSubmitted,
+    isSessionFinished,
+  ]);
+
   if (sessionQuery.isPending) {
     return (
       <Card title="Phiên luyện tập">
-        <div className="flex items-center gap-3 py-6 text-slate-600">
+        <div className="flex items-center gap-3 py-8 text-slate-600">
           <Spinner size="md" className="text-indigo-600" />
           <span className="text-sm font-medium">
-            Đang tải phiên luyện tập...
+            Đang tải dữ liệu phiên luyện tập...
           </span>
         </div>
       </Card>
@@ -309,11 +380,17 @@ function PracticeSessionView({ sessionId }: { sessionId: number }) {
     ? submittedFeedback.selected_option_id
     : selectedOptionId;
 
-  const isMutating = submitMutation.isPending || finishMutation.isPending;
-  const isTransitioningToResult =
-    finishMutation.isSuccess && sessionQuery.isFetching;
-  const isActionLocked = isMutating || isTransitioningToResult;
   const isRadioLocked = submittedFeedback !== null || isActionLocked;
+
+  const answeredCorrectCount = data.answers.filter(
+    (a) => a.selected_option_id !== null && a.is_correct
+  ).length;
+  const answeredWrongCount = data.answers.filter(
+    (a) => a.selected_option_id !== null && !a.is_correct
+  ).length;
+  const skippedCount = data.answers.filter(
+    (a) => a.selected_option_id === null
+  ).length;
 
   const getClampedTimeSpentMs = (): number => {
     const startedAt = questionStartTimeRef.current;
@@ -397,11 +474,138 @@ function PracticeSessionView({ sessionId }: { sessionId: number }) {
     submitMutation.isError || finishMutation.isError;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">
-          {sessionTitle}
-        </h1>
+    <div className="space-y-5">
+      {/* Exam Studio Top Header */}
+      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white px-5 py-4 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-3">
+          <LinkButton to="/practice" variant="outline" size="sm">
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            <span>Thoát</span>
+          </LinkButton>
+
+          <div className="flex items-center gap-2">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+              {data.session.mode === "adaptive" ? (
+                <Sparkles className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Target className="h-4 w-4" aria-hidden="true" />
+              )}
+            </span>
+            <div>
+              <h1 className="text-base font-extrabold tracking-tight text-slate-900 sm:text-lg">
+                {sessionTitle}
+              </h1>
+            </div>
+          </div>
+        </div>
+
+        {/* Live Session Scoreboard & Shortcuts */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2 rounded-xl border border-slate-200/80 bg-slate-50 px-3 py-1.5 text-xs font-bold tabular-nums">
+            <span
+              className="inline-flex items-center gap-1 text-emerald-700"
+              title="Số câu đúng"
+            >
+              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+              {answeredCorrectCount}
+            </span>
+            <span className="text-slate-300">|</span>
+            <span
+              className="inline-flex items-center gap-1 text-rose-700"
+              title="Số câu sai"
+            >
+              <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
+              {answeredWrongCount}
+            </span>
+            <span className="text-slate-300">|</span>
+            <span
+              className="inline-flex items-center gap-1 text-amber-700"
+              title="Số câu bỏ qua"
+            >
+              <MinusCircle className="h-3.5 w-3.5" aria-hidden="true" />
+              {skippedCount}
+            </span>
+          </div>
+
+          <span className="hidden items-center gap-1.5 rounded-xl border border-slate-200/70 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-500 xl:inline-flex">
+            <Keyboard className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+            <span>Phím A–D để chọn</span>
+          </span>
+        </div>
+      </div>
+
+      {/* Question Navigator Palette (1..N) */}
+      <div className="rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-2xs sm:px-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5">
+          <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
+            Bảng điều hướng câu hỏi ({data.answers.length}/{total} đã nộp)
+          </span>
+          {viewingSubmittedQuestionId !== null && firstUnansweredQuestion ? (
+            <button
+              type="button"
+              onClick={handleNextQuestion}
+              className="inline-flex items-center gap-1 text-xs font-bold text-indigo-600 hover:text-indigo-700 cursor-pointer"
+            >
+              <span>Quay lại câu đang làm</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
+
+        <div
+          role="navigation"
+          aria-label="Danh sách câu hỏi trong phiên"
+          className="flex flex-wrap gap-1.5"
+        >
+          {questions.map((q, idx) => {
+            const ans = answersByQuestionId.get(q.id);
+            const isCurrent = q.id === currentQuestion.id;
+            const isFirstUnanswered = firstUnansweredQuestion?.id === q.id;
+            const canClick = Boolean(ans) || isFirstUnanswered;
+
+            let pillStyle =
+              "border-slate-200 bg-slate-50 text-slate-400 cursor-default";
+            if (isCurrent) {
+              pillStyle =
+                "border-indigo-600 bg-indigo-600 text-white shadow-xs ring-2 ring-indigo-600/20 cursor-pointer";
+            } else if (ans) {
+              if (ans.selected_option_id === null) {
+                pillStyle =
+                  "border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 cursor-pointer";
+              } else if (ans.is_correct) {
+                pillStyle =
+                  "border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 cursor-pointer";
+              } else {
+                pillStyle =
+                  "border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100 cursor-pointer";
+              }
+            } else if (isFirstUnanswered) {
+              pillStyle =
+                "border-indigo-300 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 cursor-pointer";
+            }
+
+            return (
+              <button
+                key={q.id}
+                type="button"
+                disabled={!canClick || isActionLocked}
+                onClick={() => {
+                  if (isFirstUnanswered) {
+                    handleNextQuestion();
+                  } else if (ans) {
+                    setViewingSubmittedQuestionId(q.id);
+                    setConfirmFinishEarly(false);
+                  }
+                }}
+                aria-label={`Câu ${idx + 1}`}
+                aria-current={isCurrent ? "step" : undefined}
+                className={`flex h-8 w-8 items-center justify-center rounded-lg border font-mono text-xs font-extrabold transition-all tabular-nums ${pillStyle}`}
+              >
+                {idx + 1}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {sessionQuery.isError ? (
@@ -471,7 +675,7 @@ function PracticeSessionView({ sessionId }: { sessionId: number }) {
         footer={
           <>
             {submittedFeedback ? (
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
                 {hasMoreUnanswered ? (
                   <>
                     <Button
@@ -479,14 +683,16 @@ function PracticeSessionView({ sessionId }: { sessionId: number }) {
                       disabled={isActionLocked}
                       onClick={handleNextQuestion}
                     >
-                      Câu tiếp
+                      <span>Câu tiếp theo</span>
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </Button>
                     <Button
                       variant="outline"
                       disabled={isActionLocked || confirmFinishEarly}
                       onClick={handleRequestFinishEarly}
                     >
-                      Kết thúc sớm
+                      <Flag className="h-4 w-4 text-slate-500" aria-hidden="true" />
+                      <span>Kết thúc sớm</span>
                     </Button>
                   </>
                 ) : (
@@ -499,12 +705,13 @@ function PracticeSessionView({ sessionId }: { sessionId: number }) {
                     loadingText="Đang tổng kết..."
                     onClick={handleFinishSession}
                   >
-                    Xem kết quả
+                    <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                    <span>Hoàn thành & Xem kết quả</span>
                   </Button>
                 )}
               </div>
             ) : (
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <Button
                     variant="primary"
@@ -516,7 +723,8 @@ function PracticeSessionView({ sessionId }: { sessionId: number }) {
                     loadingText="Đang nộp..."
                     onClick={handleSubmitSelectedOption}
                   >
-                    Nộp
+                    <Send className="h-4 w-4" aria-hidden="true" />
+                    <span>Nộp đáp án</span>
                   </Button>
                   <Button
                     variant="secondary"
@@ -527,7 +735,8 @@ function PracticeSessionView({ sessionId }: { sessionId: number }) {
                     loadingText="Đang bỏ qua..."
                     onClick={handleSkipQuestion}
                   >
-                    Bỏ qua
+                    <SkipForward className="h-4 w-4" aria-hidden="true" />
+                    <span>Bỏ qua câu này</span>
                   </Button>
                 </div>
                 <Button
@@ -535,7 +744,8 @@ function PracticeSessionView({ sessionId }: { sessionId: number }) {
                   disabled={isActionLocked || confirmFinishEarly}
                   onClick={handleRequestFinishEarly}
                 >
-                  Kết thúc sớm
+                  <Flag className="h-4 w-4 text-slate-500" aria-hidden="true" />
+                  <span>Kết thúc sớm</span>
                 </Button>
               </div>
             )}
@@ -544,7 +754,10 @@ function PracticeSessionView({ sessionId }: { sessionId: number }) {
             (!submittedFeedback || hasMoreUnanswered) ? (
               <Alert variant="info" title="Xác nhận kết thúc sớm">
                 <div className="space-y-3">
-                  <p>Kết thúc phiên? Các câu chưa làm sẽ tính là sai</p>
+                  <p>
+                    Bạn có chắc muốn kết thúc phiên ngay bây giờ? Các câu chưa
+                    làm sẽ được tính là chưa trả lời (0 điểm).
+                  </p>
                   <div className="flex flex-wrap gap-2">
                     <Button
                       size="sm"
@@ -556,7 +769,7 @@ function PracticeSessionView({ sessionId }: { sessionId: number }) {
                       loadingText="Đang kết thúc..."
                       onClick={handleFinishSession}
                     >
-                      Xác nhận
+                      Xác nhận kết thúc
                     </Button>
                     <Button
                       size="sm"
