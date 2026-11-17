@@ -1,9 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { getSkills, getSubjects, getUnits } from "../api/content";
 import { extractApiErrorMessage } from "../api/errors";
-import { getToday } from "../api/goals";
+import {
+  getAnalyticsSummary,
+  getGoalState,
+  getPlan,
+  getToday,
+} from "../api/goals";
 import { getSubjectLessons } from "../api/lessons";
 import { getMastery } from "../api/mastery";
 import { listSessions, startSession } from "../api/practice";
@@ -13,59 +17,37 @@ import {
   getRecommendations,
 } from "../api/recommendations";
 import type {
+  AnalyticsSummaryOut,
+  PlanOut,
   PracticeSessionCreateIn,
   PracticeSessionStartOut,
   PracticeSessionSummaryOut,
-  RecommendationOut,
+  TodayOut,
   TodayTaskOut,
 } from "../api/types";
 import { useAuth } from "../auth/useAuth";
-import { GoalStrip } from "../components/goals/GoalStrip";
+import { GoalStrip, PlanBadge } from "../components/goals/GoalStrip";
 import { PathLegend, PathMap } from "../components/home/PathMap";
 import { Alert } from "../components/ui/Alert";
 import {
-  activityStats,
-  buildChapters,
-  DAILY_QUESTION_GOAL,
-  dayKey,
-  MODE_LABELS,
-  type ChapterView,
-  type DayStat,
-  type SkillView,
-} from "../lib/course";
-import { flattenSteps, learnPath, lessonDone, stepsOf } from "../lib/learn";
+  ArrowNE,
+  ArrowRight,
+  Check,
+  primaryBtn,
+} from "../components/ui/concept";
+import { buildChapters, type SkillView } from "../lib/course";
+import { behaviorNotes, fmt1 } from "../lib/goals";
+import { learnPath } from "../lib/learn";
 
 const SESSION_SIZE = 10;
-
-// ---------- biểu tượng ----------
-
-function Icon({ d, size = 16 }: { d: ReactNode; size?: number }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width={size}
-      height={size}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.7}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className="flex-none"
-    >
-      {d}
-    </svg>
-  );
-}
-const ArrowRight = () => <Icon size={15} d={<path d="M5 12h14M13 6l6 6-6 6" />} />;
-const ArrowNE = () => <Icon size={12} d={<path d="M7 17 17 7M8 7h9v9" />} />;
-const Check = () => <Icon size={11} d={<path d="M20 6 9 17l-5-5" />} />;
 
 // ---------- tiện ích ----------
 
 function givenName(fullName: string): string {
   const parts = fullName.trim().split(/\s+/);
-  return parts.length > 2 ? parts.slice(1).join(" ") : parts[parts.length - 1] ?? fullName;
+  return parts.length > 2
+    ? parts.slice(1).join(" ")
+    : (parts[parts.length - 1] ?? fullName);
 }
 
 function greeting(now: Date): string {
@@ -91,228 +73,343 @@ function todayLabel(now: Date): string {
   }).format(now);
 }
 
-function shortDate(iso: string): string {
-  const [, m, d] = dayKey(iso).split("-");
-  return `${d}/${m}`;
-}
-
-interface TaskView {
-  key: string;
-  title: string;
-  minutes: string;
-  tag: string | null;
-  urgent: boolean;
-  done: boolean;
-  onClick: () => void;
-}
-
-// Nhãn lý do của từng việc trong kế hoạch hôm nay; nhãn gấp tô màu vàng
-const TODAY_TAGS: Record<string, [string, boolean]> = {
-  RESUME: ["ĐANG DỞ", false],
-  REVIEW_DUE: ["ĐẾN HẠN", true],
-  REVIEW_FIRST: ["ÔN TRƯỚC", true],
-  STUCK: ["XEM LẠI", true],
-  RUSHING: ["CHẬM LẠI", true],
-  EXAM_SOON: ["SẮP THI", true],
-  UNIT_READY: ["ĐỦ ĐIỀU KIỆN", false],
-  WEEKLY_MOCK: ["HẰNG TUẦN", false],
-  NEW_LESSON: ["BÀI MỚI", false],
-  CONTINUE: ["ĐANG HỌC", false],
-  WEAKEST: ["YẾU NHẤT", false],
-  EARLY_REVIEW: ["ÔN SỚM", false],
-  GOAL_GAP: ["BÙ MỤC TIÊU", false],
+// Nhãn gấp cho việc cần làm trước
+const URGENT_TAGS: Record<string, string> = {
+  REVIEW_DUE: "ĐẾN HẠN",
+  REVIEW_FIRST: "ÔN TRƯỚC",
+  STUCK: "XEM LẠI",
+  RUSHING: "CHẬM LẠI",
+  EXAM_SOON: "SẮP THI",
 };
+
+/** Vì sao hệ thống đưa việc này vào hôm nay, một câu ngắn. */
+function taskReason(
+  t: TodayTaskOut,
+  today: TodayOut,
+  skill: SkillView | undefined
+): string {
+  const p = skill ? `${Math.round(skill.pMastery * 100)}%` : null;
+  switch (t.reason) {
+    case "RESUME":
+      return `Còn ${t.size ?? 0} câu chưa làm`;
+    case "RUSHING":
+      return "Bạn trả lời quá nhanh ở bài này, đọc lại trước khi luyện";
+    case "STUCK":
+      return "Luyện nhiều mà năng lực chưa lên";
+    case "REVIEW_DUE":
+      return "Đến hạn ôn để không quên";
+    case "REVIEW_FIRST":
+      return "Nhiều bài quá hạn ôn, ôn trước bài mới";
+    case "CONTINUE":
+      return p ? `Đang học, năng lực ${p}` : "Đang học dở";
+    case "NEW_LESSON":
+      return "Bài kế tiếp trên lộ trình, chưa học";
+    case "WEAKEST":
+      return p ? `Bài yếu nhất đã mở, năng lực ${p}` : "Bài yếu nhất đã mở";
+    case "EARLY_REVIEW":
+      return "Đã vững hết, ôn sớm bài thấp nhất";
+    case "UNIT_READY":
+      return "Các bài trong chương đã khá, kiểm tra để lên mức Vững";
+    case "EXAM_SOON":
+      return `Còn ${today.days_left ?? 0} ngày đến ngày thi`;
+    case "WEEKLY_MOCK":
+      return "Đo lại điểm dự đoán mỗi tuần";
+    case "GOAL_GAP":
+      return p
+        ? `Bù cho đủ ${today.budget_minutes} phút/ngày, năng lực ${p}`
+        : `Bù cho đủ ${today.budget_minutes} phút/ngày`;
+    default:
+      return "";
+  }
+}
 
 // ---------- các khối ----------
 
-function SectionHead({
-  no,
-  over,
-  title,
-  side,
+function TodayPanel({
+  today,
+  plan,
+  skillById,
+  busy,
+  onRun,
+  onExtra,
 }: {
-  no: string;
-  over: string;
-  title: string;
-  side?: ReactNode;
+  today: TodayOut | null;
+  plan: PlanOut | undefined;
+  skillById: Map<number, SkillView>;
+  busy: boolean;
+  onRun: (t: TodayTaskOut) => void;
+  onExtra: () => void;
 }) {
-  return (
-    <div className="mb-7 grid grid-cols-[auto_1fr_auto] items-end gap-5 border-b border-line pb-5">
-      <span className="font-serif text-5xl leading-[0.8] font-normal text-accent/20 italic">
-        {no}
-      </span>
-      <div>
-        <span className="kicker">{over}</span>
-        <h2 className="mt-2.5 font-serif text-[2rem] leading-tight font-medium tracking-tight">
-          {title}
-        </h2>
-      </div>
-      <div className="pb-1 text-right">{side}</div>
-    </div>
-  );
-}
+  const skillOf = (t: TodayTaskOut) =>
+    t.skill_id !== null ? skillById.get(t.skill_id) : undefined;
+  const title = (t: TodayTaskOut): string => {
+    const name = skillOf(t)?.short ?? t.skill_name ?? "";
+    switch (t.kind) {
+      case "resume":
+        return "Làm tiếp phiên đang dở";
+      case "lesson":
+        return `Lý thuyết · ${name}`;
+      case "review":
+        return `Ôn tập · ${name} · ${t.size ?? 5} câu`;
+      case "unit_test":
+        return `Kiểm tra chương · ${t.unit_title ?? ""}`;
+      case "mock":
+        return `Thi thử · ${t.size ?? 20} câu`;
+      default:
+        return `Luyện · ${name} · ${t.size ?? SESSION_SIZE} câu`;
+    }
+  };
 
-function Metric({
-  icon,
-  value,
-  unit,
-  label,
-  sub,
-}: {
-  icon: ReactNode;
-  value: string;
-  unit?: string;
-  label: string;
-  sub?: string;
-}) {
-  return (
-    <div className="border-line px-6 py-5 first:pl-0 sm:border-l sm:first:border-l-0">
-      <div className="mb-2.5 text-accent">{icon}</div>
-      <div className="flex items-baseline gap-1 font-serif text-[2.55rem] leading-none font-medium tracking-tight">
-        {value}
-        {unit ? (
-          <span className="text-lg text-ink-2">{unit}</span>
-        ) : null}
-      </div>
-      <div className="mono-label mt-2.5">{label}</div>
-      {sub ? (
-        <div className="mt-1 font-mono text-[11px] text-accent-deep">{sub}</div>
-      ) : null}
-    </div>
-  );
-}
-
-function ChapterRow({
-  chapter,
-  isCurrent,
-  onSkill,
-}: {
-  chapter: ChapterView;
-  isCurrent: boolean;
-  onSkill: (s: SkillView) => void;
-}) {
-  // Cùng cách tính với trang khóa: bài xong khi mọi mục (lý thuyết, bài tập) đã xong
-  const next = chapter.skills.find((s) => !lessonDone(s)) ?? null;
-  const nextStep = next ? stepsOf(next).find((st) => st.status !== 2) : undefined;
-  const nextLabel = next ? `${nextStep?.label ?? "Học"} · ${next.short}` : "Đã xong cả chương";
-  const doneCount = chapter.skills.filter(lessonDone).length;
-  const chapterPercent = chapter.skills.length
-    ? Math.round((100 * doneCount) / chapter.skills.length)
+  const tasks = today?.tasks ?? [];
+  const next = tasks.find((t) => !t.done) ?? null;
+  const doneCount = tasks.filter((t) => t.done).length;
+  const planned = today?.planned_minutes ?? 0;
+  const donePct = planned
+    ? Math.min(100, Math.round((100 * (today?.done_minutes ?? 0)) / planned))
     : 0;
+
   return (
-    <div className="grid grid-cols-[30px_minmax(0,1.3fr)_minmax(110px,150px)_minmax(0,1fr)] items-center gap-4 border-b border-line py-4 first:border-t sm:gap-5">
-      <span className="font-mono text-[10.5px] text-ink-3">
-        {String(chapter.no).padStart(2, "0")}
-      </span>
-      <div className="min-w-0">
-        <div className="font-serif text-[1.2rem] leading-tight font-medium">
-          {chapter.title}
-        </div>
-        <div className="mono-label mt-1 !text-[10px]">
-          {chapter.skills.length} bài · {doneCount} xong
-        </div>
-      </div>
-      <div className="flex items-center gap-2.5">
-        <div className="h-1 flex-1 overflow-hidden rounded-full bg-accent/15">
-          <div
-            className="h-full rounded-full bg-accent"
-            style={{ width: `${chapterPercent}%` }}
-          />
-        </div>
-        <span className="w-9 text-right font-mono text-[10.5px] text-ink-2">
-          {chapterPercent}%
+    <section className="panel flex flex-col p-6">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="mono-label !text-[10px]">Việc hôm nay</span>
+        <span className="font-mono text-[11px] text-ink-2">
+          {doneCount}/{tasks.length} việc · {today?.done_minutes ?? 0}/{planned}{" "}
+          phút
         </span>
       </div>
-      {next ? (
-        <button
-          type="button"
-          onClick={() => onSkill(next)}
-          className={`flex cursor-pointer items-baseline gap-2 text-left text-[13px] hover:text-accent-deep ${
-            isCurrent ? "font-semibold text-ink" : "text-ink-2"
-          }`}
-        >
-          <span className="text-[10px] text-accent">▸</span>
-          {nextLabel}
-        </button>
-      ) : (
-        <span className="text-[13px] text-emerald-700">✓ {nextLabel}</span>
-      )}
-    </div>
-  );
-}
-
-function WeekChart({ week }: { week: DayStat[] }) {
-  const max = Math.max(DAILY_QUESTION_GOAL * 1.25, ...week.map((d) => d.questions));
-  const h = 76;
-  const goalY = (DAILY_QUESTION_GOAL / max) * h;
-  return (
-    <div>
-      <div className="relative mt-2.5 flex h-[76px] items-end gap-2">
+      <div
+        className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-accent/15"
+        role="progressbar"
+        aria-valuenow={donePct}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-label="Tiến độ việc hôm nay"
+      >
         <div
-          className="absolute inset-x-0 border-t border-dashed border-gold"
-          style={{ bottom: goalY }}
-          title={`Mục tiêu ${DAILY_QUESTION_GOAL} câu/ngày`}
+          className="h-full rounded-full bg-accent transition-all"
+          style={{ width: `${donePct}%` }}
         />
-        {week.map((d) => (
-          <div
-            key={d.key}
-            title={`${d.questions} câu`}
-            className={`flex-1 rounded-sm ${
-              d.questions === 0
-                ? "bg-line-soft"
-                : d.isToday
-                  ? "bg-accent"
-                  : "bg-accent/40"
-            }`}
-            style={{ height: Math.max(2, (d.questions / max) * h) }}
-          />
-        ))}
       </div>
-      <div className="mt-1.5 flex gap-2 text-center font-mono text-[10px] text-ink-3">
-        {week.map((d) => (
-          <span
-            key={d.key}
-            className={`flex-1 ${d.isToday ? "font-semibold text-ink" : ""}`}
+
+      <div className="mt-5">
+        {next && today ? (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onRun(next)}
+            className={`${primaryBtn} w-full justify-between sm:w-auto`}
           >
-            {d.label}
-          </span>
-        ))}
+            {busy ? "Đang tạo phiên…" : `Bắt đầu · ${title(next)}`}
+            <ArrowRight />
+          </button>
+        ) : tasks.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-4">
+            <span className="font-serif text-[1.15rem]">
+              Đã xong việc hôm nay.
+            </span>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={onExtra}
+              className="font-mono text-[11.5px] text-accent-deep hover:underline"
+            >
+              Luyện thêm 10 câu →
+            </button>
+          </div>
+        ) : null}
       </div>
-    </div>
+
+      <ul className="mt-4">
+        {tasks.map((t) => {
+          const tag = URGENT_TAGS[t.reason];
+          return (
+            <li key={t.key}>
+              <button
+                type="button"
+                onClick={() => onRun(t)}
+                disabled={busy}
+                className="group flex w-full cursor-pointer items-center gap-3 border-b border-dashed border-line py-2.5 text-left"
+              >
+                {t.done ? (
+                  <span className="grid h-4 w-4 flex-none place-items-center rounded bg-accent text-white">
+                    <Check />
+                  </span>
+                ) : (
+                  <span className="h-4 w-4 flex-none rounded border-[1.4px] border-ink-3 group-hover:border-accent" />
+                )}
+                <span className="min-w-0 flex-1">
+                  <span
+                    className={`block text-sm ${
+                      t.done
+                        ? "text-ink-2 line-through decoration-ink-3"
+                        : "group-hover:text-accent-deep"
+                    }`}
+                  >
+                    {title(t)}
+                  </span>
+                  {!t.done && today ? (
+                    <span className="block truncate text-[12px] text-ink-3">
+                      {taskReason(t, today, skillOf(t))}
+                    </span>
+                  ) : null}
+                </span>
+                {tag && !t.done ? (
+                  <span className="rounded border border-gold/40 bg-gold-soft px-1.5 py-0.5 font-mono text-[9px] tracking-[0.1em] whitespace-nowrap text-gold">
+                    {tag}
+                  </span>
+                ) : null}
+                <span className="w-8 flex-none text-right font-mono text-[10.5px] text-ink-3">
+                  {t.minutes}&apos;
+                </span>
+              </button>
+            </li>
+          );
+        })}
+        {tasks.length === 0 ? (
+          <li className="py-2 text-sm text-ink-3">
+            {today ? "Không có việc nào." : "Đang tải…"}
+          </li>
+        ) : null}
+      </ul>
+
+      <p className="mt-auto pt-4 font-mono text-[10.5px] leading-relaxed text-ink-3">
+        {plan && plan.status !== "no_goal" ? (
+          <>
+            Dựng theo mục tiêu {plan.target_percent}% · {today?.budget_minutes}{" "}
+            phút hôm nay
+            {plan.days_left !== null
+              ? ` · còn ${Math.max(0, plan.days_left)} ngày thi`
+              : ""}
+            {" · "}
+            <Link to="/bat-dau" className="text-accent-deep hover:underline">
+              Sửa mục tiêu
+            </Link>
+          </>
+        ) : (
+          <>
+            Chưa có mục tiêu, tạm tính {today?.budget_minutes ?? 20} phút/ngày ·{" "}
+            <Link to="/bat-dau" className="text-accent-deep hover:underline">
+              Đặt mục tiêu
+            </Link>
+          </>
+        )}
+      </p>
+    </section>
   );
 }
 
-function RecentSessions({ sessions }: { sessions: PracticeSessionSummaryOut[] }) {
-  if (sessions.length === 0) {
-    return <p className="py-2 text-sm text-ink-3">Chưa có phiên luyện nào.</p>;
-  }
+function AboutYouPanel({
+  sid,
+  plan,
+  summary,
+  lastMock,
+}: {
+  sid: number;
+  plan: PlanOut | undefined;
+  summary: AnalyticsSummaryOut | undefined;
+  lastMock: PracticeSessionSummaryOut | undefined;
+}) {
+  const week = summary?.this_week;
+  const notes = summary ? behaviorNotes(summary) : [];
+  const pct =
+    plan && plan.target_percent
+      ? Math.min(
+          100,
+          Math.round((100 * plan.current_percent) / plan.target_percent)
+        )
+      : plan
+        ? Math.round(plan.current_percent)
+        : 0;
   return (
-    <div>
-      {sessions.map((s) => (
-        <Link
-          key={s.id}
-          to={`/practice/sessions/${s.id}`}
-          className="flex items-center gap-3 border-b border-line-soft py-2.5 text-sm last:border-b-0 hover:text-accent-deep"
-        >
-          <span className="w-11 font-mono text-[10.5px] text-ink-3">
-            {shortDate(s.started_at)}
+    <section className="panel p-6">
+      <span className="mono-label !text-[10px]">Hệ thống ghi nhận về bạn</span>
+
+      {/* Dự đoán năng lực */}
+      <div className="mt-4">
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-[13px] text-ink-2">Năng lực dự đoán</span>
+          {plan ? <PlanBadge plan={plan} /> : null}
+        </div>
+        <div className="mt-1.5 flex items-baseline gap-1.5 font-serif text-[1.9rem] leading-none font-medium">
+          {plan ? fmt1(plan.current_percent) : "–"}
+          <span className="text-base text-ink-2">
+            % đúng
+            {plan?.target_percent ? ` / mục tiêu ${plan.target_percent}%` : ""}
           </span>
-          <span className="min-w-0 flex-1 truncate">
-            {MODE_LABELS[s.mode]}
-          </span>
-          {s.finished_at ? (
-            <span className="font-serif text-lg leading-none">
-              {s.correct}
-              <span className="text-[0.8rem] text-ink-3">/{s.total}</span>
-            </span>
-          ) : (
-            <span className="font-mono text-[10px] tracking-[0.1em] text-gold uppercase">
-              đang làm {s.submitted}/{s.total}
-            </span>
-          )}
-        </Link>
-      ))}
-    </div>
+        </div>
+        <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-accent/15">
+          <div
+            className="h-full rounded-full bg-accent"
+            style={{ width: `${pct}%` }}
+          />
+        </div>
+        {plan ? (
+          <p className="mt-2.5 text-[12.5px] text-ink-2">
+            Thi thử {plan.mock_size} câu bây giờ: khoảng{" "}
+            <b className="font-semibold text-ink">
+              {fmt1(plan.mock_expected_correct)} ± {fmt1(plan.mock_expected_sd)}
+            </b>{" "}
+            câu đúng
+            {lastMock && lastMock.finished_at ? (
+              <>
+                {" · "}lần gần nhất {lastMock.correct}/{lastMock.total}
+                {lastMock.predicted_correct != null
+                  ? ` (dự đoán ${fmt1(lastMock.predicted_correct)})`
+                  : ""}
+              </>
+            ) : null}
+          </p>
+        ) : null}
+      </div>
+
+      {/* Hành vi */}
+      <div className="mt-5 border-t border-dashed border-line pt-4">
+        <span className="text-[13px] text-ink-2">Cách bạn học 7 ngày qua</span>
+        <div className="mt-2 grid grid-cols-3 gap-3">
+          {[
+            [week ? `${week.minutes}` : "–", "phút"],
+            [
+              week?.accuracy != null
+                ? `${Math.round(week.accuracy * 100)}%`
+                : "–",
+              "đúng",
+            ],
+            [
+              week?.median_time_ms != null
+                ? `${Math.round(week.median_time_ms / 1000)}s`
+                : "–",
+              "mỗi câu",
+            ],
+          ].map(([v, l]) => (
+            <div key={l}>
+              <div className="font-serif text-[1.25rem] leading-none">{v}</div>
+              <div className="mt-1 font-mono text-[10px] text-ink-3">{l}</div>
+            </div>
+          ))}
+        </div>
+        <ul className="mt-3 space-y-1.5">
+          {notes.slice(0, 3).map((n) => (
+            <li key={n} className="flex gap-2 text-[12.5px] leading-snug">
+              <span className="mt-1.5 h-1.5 w-1.5 flex-none rounded-full bg-gold" />
+              <span>{n}</span>
+            </li>
+          ))}
+          {summary && notes.length === 0 ? (
+            <li className="flex gap-2 text-[12.5px] text-ink-2">
+              <span className="mt-1.5 h-1.5 w-1.5 flex-none rounded-full bg-sage" />
+              Nhịp học ổn, chưa có gì cần lưu ý.
+            </li>
+          ) : null}
+        </ul>
+      </div>
+
+      <Link
+        to={`/courses/${sid}/tien-do`}
+        className="mt-4 inline-flex items-center gap-1.5 font-mono text-[11px] text-accent-deep hover:underline"
+      >
+        Xem tiến độ chi tiết <ArrowNE />
+      </Link>
+    </section>
   );
 }
 
@@ -352,6 +449,7 @@ export function Home() {
     queryFn: () => getUnits(sid),
     enabled,
   });
+  // Gợi ý vẫn được lấy để ghi nhật ký gợi ý (tỉ lệ làm theo gợi ý ở báo cáo tuần)
   const recsQuery = useQuery({
     queryKey: queryKeys.recommendations(sid),
     queryFn: () => getRecommendations(sid),
@@ -360,6 +458,21 @@ export function Home() {
   const todayQuery = useQuery({
     queryKey: queryKeys.today(sid),
     queryFn: () => getToday(sid),
+    enabled,
+  });
+  const goalQuery = useQuery({
+    queryKey: queryKeys.goal(sid),
+    queryFn: () => getGoalState(sid),
+    enabled,
+  });
+  const planQuery = useQuery({
+    queryKey: queryKeys.plan(sid),
+    queryFn: () => getPlan(sid),
+    enabled,
+  });
+  const summaryQuery = useQuery({
+    queryKey: queryKeys.analytics(sid),
+    queryFn: () => getAnalyticsSummary(sid),
     enabled,
   });
   const sessionsParams = { subject_id: sid, limit: 100 };
@@ -387,14 +500,7 @@ export function Home() {
     },
   });
 
-  const queries = [
-    subjectsQuery,
-    skillsQuery,
-    masteryQuery,
-    lessonsQuery,
-    recsQuery,
-    sessionsQuery,
-  ];
+  const queries = [subjectsQuery, skillsQuery, masteryQuery, lessonsQuery];
   const failed = queries.find((q) => q.isError && !q.data);
   if (failed) {
     return (
@@ -406,8 +512,7 @@ export function Home() {
     );
   }
   const loading =
-    subjectsQuery.isPending ||
-    (enabled && queries.some((q) => q.isPending));
+    subjectsQuery.isPending || (enabled && queries.some((q) => q.isPending));
   if (loading || !user) {
     return (
       <div className="py-24 text-center font-mono text-xs tracking-[0.16em] text-ink-3 uppercase">
@@ -430,97 +535,43 @@ export function Home() {
     unitsQuery.data ?? []
   );
   const allSkills = chapters.flatMap((c) => c.skills);
-  const sessions = sessionsQuery.data ?? [];
-  const completions = (lessonsQuery.data ?? [])
-    .flatMap((l) => l.lessons)
-    .map((l) => l.progress.completed_at)
-    .filter((d): d is string => d !== null);
-  const stats = activityStats(sessions, completions, now);
-  const recs = [...(recsQuery.data ?? [])].sort((a, b) => a.rank - b.rank);
-  const main = recs[0] ?? null;
   const skillById = new Map(allSkills.map((s) => [s.skill.id, s]));
-  // Một con số tiến độ duy nhất, giống trang khóa: mục đã học / tổng số mục
-  const courseSteps = flattenSteps(chapters);
-  const doneSteps = courseSteps.filter((r) => r.step.status === 2).length;
-  const percent = courseSteps.length
-    ? Math.round((100 * doneSteps) / courseSteps.length)
-    : 0;
-  const lessonsDoneCount = allSkills.filter(lessonDone).length;
+  const recs = recsQuery.data ?? [];
+  const today = todayQuery.data ?? null;
   const busy = startMutation.isPending;
+  const goalState = goalQuery.data;
+  const onboarded = !!goalState?.goal && !!goalState.placement?.finished_at;
+  const lastMock = (sessionsQuery.data ?? []).find(
+    (s) => s.mode === "mock" && s.finished_at !== null
+  );
 
   const startPractice = (payload: PracticeSessionCreateIn) => {
     if (busy) return;
     startMutation.mutate(payload);
   };
 
-  const recSkill = (rec: RecommendationOut) =>
-    rec.skill_id !== null ? skillById.get(rec.skill_id) : undefined;
-
-  const runRecommendation = (rec: RecommendationOut) => {
-    if (rec.action === "resume" && rec.session_id !== null) {
-      void acceptRecommendation(rec.id).catch(() => {});
-      navigate(`/practice/sessions/${rec.session_id}`);
-      return;
-    }
-    if (rec.action === "lesson" && rec.lesson_id !== null) {
-      void acceptRecommendation(rec.id).catch(() => {});
-      const view = recSkill(rec);
-      navigate(view ? learnPath(view.skill, "ly-thuyet") : `/lessons/${rec.lesson_id}`);
-      return;
-    }
-    void acceptRecommendation(rec.id).catch(() => {});
-    startPractice(
-      rec.rank === 0
-        ? { subject_id: sid, mode: "adaptive", size: SESSION_SIZE }
-        : {
-            subject_id: sid,
-            mode: "practice",
-            skill_ids: rec.skill_id !== null ? [rec.skill_id] : undefined,
-            size: SESSION_SIZE,
-          }
+  // Ghi nhận đã làm theo gợi ý khi việc trùng với một gợi ý của lộ trình
+  const acceptMatching = (t: TodayTaskOut) => {
+    const rec = recs.find(
+      (r) =>
+        (t.kind === "resume" && r.session_id === t.session_id) ||
+        (t.kind === "lesson" && r.lesson_id === t.lesson_id) ||
+        ((t.kind === "practice" || t.kind === "review") &&
+          r.action === "practice" &&
+          r.skill_id === t.skill_id)
     );
+    if (rec) void acceptRecommendation(rec.id).catch(() => {});
   };
 
-  const openSkill = (s: SkillView) => {
-    const ss = stepsOf(s);
-    navigate(learnPath(s.skill, (ss.find((st) => st.status !== 2) ?? ss[0]).key));
-  };
-
-  const recTitle = (rec: RecommendationOut): string => {
-    const name = recSkill(rec)?.short ?? rec.skill_name ?? "";
-    if (rec.action === "resume") return "Làm tiếp phiên đang dở";
-    if (rec.action === "lesson") return `Lý thuyết · ${name}`;
-    if (rec.reason_code === "REVIEW_DUE" || rec.reason_code === "EARLY_REVIEW")
-      return `Ôn tập · ${name}`;
-    return rec.rank === 0 ? "Luyện thông minh · 10 câu" : `Luyện · ${name}`;
-  };
-  const today = todayQuery.data ?? null;
-  const taskTitle = (t: TodayTaskOut): string => {
-    const name =
-      (t.skill_id !== null ? skillById.get(t.skill_id)?.short : undefined) ??
-      t.skill_name ??
-      "";
-    switch (t.kind) {
-      case "resume":
-        return "Làm tiếp phiên đang dở";
-      case "lesson":
-        return `Lý thuyết · ${name}`;
-      case "review":
-        return `Ôn tập · ${name} · ${t.size ?? 5} câu`;
-      case "unit_test":
-        return `Kiểm tra chương · ${t.unit_title ?? ""}`;
-      case "mock":
-        return `Thi thử · ${t.size ?? 20} câu`;
-      default:
-        return `Luyện · ${name} · ${t.size ?? SESSION_SIZE} câu`;
-    }
-  };
   const runTask = (t: TodayTaskOut) => {
+    acceptMatching(t);
     if (t.kind === "resume" && t.session_id !== null) {
       navigate(`/practice/sessions/${t.session_id}`);
     } else if (t.kind === "lesson" && t.lesson_id !== null) {
       const view = t.skill_id !== null ? skillById.get(t.skill_id) : undefined;
-      navigate(view ? learnPath(view.skill, "ly-thuyet") : `/lessons/${t.lesson_id}`);
+      navigate(
+        view ? learnPath(view.skill, "ly-thuyet") : `/lessons/${t.lesson_id}`
+      );
     } else if (t.kind === "unit_test" && t.unit_id !== null) {
       startPractice({
         subject_id: sid,
@@ -539,304 +590,83 @@ export function Home() {
       });
     }
   };
-  const tasks: TaskView[] = (today?.tasks ?? []).map((t) => {
-    const [tag, urgent] = TODAY_TAGS[t.reason] ?? [null, false];
-    return {
-      key: t.key,
-      title: taskTitle(t),
-      minutes: `${t.minutes}'`,
-      tag,
-      urgent,
-      done: t.done,
-      onClick: () => runTask(t),
-    };
-  });
-  const tasksDone = tasks.filter((t) => t.done).length;
-  const planned = today?.planned_minutes ?? 0;
-  const donePct = planned
-    ? Math.min(100, Math.round((100 * (today?.done_minutes ?? 0)) / planned))
-    : 0;
 
-  const mainSkill = main ? recSkill(main) : undefined;
-  const headlineFocus =
-    main?.action === "resume"
-      ? "phiên luyện đang dở"
-      : mainSkill
-        ? mainSkill.short.toLowerCase()
-        : "chương 1";
-  const currentSkillId = main?.skill_id ?? null;
-  const currentChapterNo =
-    chapters.find((c) => c.skills.some((s) => s.skill.id === currentSkillId))
-      ?.no ?? null;
+  const currentSkillId =
+    recs.find((r) => r.skill_id !== null)?.skill_id ??
+    today?.tasks.find((t) => !t.done && t.skill_id !== null)?.skill_id ??
+    null;
 
   return (
-    <div>
-      {/* ---------- Mở đầu ---------- */}
-      <header className="pt-12">
-        <div className="grid items-end gap-12 lg:grid-cols-[1.5fr_0.85fr]">
-          <div>
-            <span className="kicker">Trang chủ · {todayLabel(now)}</span>
-            <h1 className="mt-5 mb-7 font-serif text-[2.6rem] leading-[1.08] font-medium tracking-tight sm:text-5xl">
-              {greeting(now)},{" "}
-              <em className="font-normal italic">{givenName(user.full_name)}</em>.
-              <br />
-              Hôm nay:{" "}
-              <em className="font-normal text-accent italic">{headlineFocus}</em>.
-            </h1>
-            <div className="flex flex-wrap items-center gap-5">
-              {main ? (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => runRecommendation(main)}
-                  className="inline-flex cursor-pointer items-center gap-2.5 rounded-xl bg-accent px-5 py-3 text-[14px] font-semibold text-white transition hover:-translate-y-px hover:bg-accent-deep disabled:opacity-60"
-                >
-                  {busy ? "Đang tạo phiên…" : `Gợi ý hôm nay · ${recTitle(main)}`}
-                  <ArrowRight />
-                </button>
-              ) : null}
-              <Link
-                to={`/courses/${sid}`}
-                className="inline-flex items-center gap-1.5 font-mono text-[11.5px] tracking-wide text-accent-deep hover:underline"
-              >
-                Xem khóa học <ArrowNE />
-              </Link>
-            </div>
-            {startMutation.isError ? (
-              <p className="mt-3 text-sm text-rose-700">
-                {extractApiErrorMessage(
-                  startMutation.error,
-                  "Không tạo được phiên luyện."
-                )}
-              </p>
-            ) : null}
-          </div>
-
-          <div className="lg:border-l lg:border-line lg:pl-7">
-            <span className="kicker">Việc hôm nay</span>
-            <h3 className="mt-3 mb-1 flex items-baseline justify-between font-serif text-[1.35rem] font-medium">
-              {tasks.length} việc · {planned} phút
-              <small className="font-mono text-[11px] font-normal tracking-wide text-ink-2">
-                {tasksDone}/{tasks.length} xong
-              </small>
-            </h3>
-            <div
-              className="mb-1 h-1 overflow-hidden rounded-full bg-line"
-              role="progressbar"
-              aria-valuenow={donePct}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-label="Tiến độ việc hôm nay"
-            >
-              <div
-                className="h-full rounded-full bg-accent transition-all"
-                style={{ width: `${donePct}%` }}
-              />
-            </div>
-            {today?.plan_status === "behind" ? (
-              <p className="mb-1 font-mono text-[10.5px] text-gold">
-                Đang thiếu so với mục tiêu · hôm nay {today.budget_minutes} phút
-              </p>
-            ) : null}
-            {tasks.map((t) => (
-              <button
-                key={t.key}
-                type="button"
-                onClick={t.onClick}
-                disabled={busy}
-                className="group flex w-full cursor-pointer items-center gap-3 border-b border-dashed border-line py-2.5 text-left text-sm"
-              >
-                {t.done ? (
-                  <span className="grid h-4 w-4 flex-none place-items-center rounded bg-accent text-white">
-                    <Check />
-                  </span>
-                ) : (
-                  <span className="h-4 w-4 flex-none rounded border-[1.4px] border-ink-3 group-hover:border-accent" />
-                )}
-                <span
-                  className={
-                    t.done
-                      ? "text-ink-2 line-through decoration-ink-3"
-                      : "group-hover:text-accent-deep"
-                  }
-                >
-                  {t.title}
-                </span>
-                {t.tag && !t.done ? (
-                  <span
-                    className={
-                      t.urgent
-                        ? "rounded border border-gold/40 bg-gold-soft px-1.5 py-0.5 font-mono text-[9px] tracking-[0.1em] whitespace-nowrap text-gold"
-                        : "rounded border border-line px-1.5 py-0.5 font-mono text-[9px] tracking-[0.1em] whitespace-nowrap text-ink-3"
-                    }
-                  >
-                    {t.tag}
-                  </span>
-                ) : null}
-                <span className="ml-auto font-mono text-[10.5px] text-ink-3">
-                  {t.minutes}
-                </span>
-              </button>
-            ))}
-            {tasks.length === 0 ? (
-              <p className="py-2 text-sm text-ink-3">
-                {todayQuery.isPending ? "Đang tải…" : "Không có việc nào."}
-              </p>
-            ) : null}
-          </div>
+    <div className="pb-10">
+      <header className="flex flex-wrap items-end justify-between gap-4 pt-10">
+        <div>
+          <span className="kicker">Trang chủ · {todayLabel(now)}</span>
+          <h1 className="mt-3 font-serif text-[2rem] leading-tight font-medium tracking-tight sm:text-[2.3rem]">
+            {greeting(now)}, {givenName(user.full_name)}.
+          </h1>
         </div>
-
-        {/* ---------- Bốn con số ---------- */}
-        <div className="mt-12 grid grid-cols-2 border-y border-line sm:grid-cols-4">
-          <Metric
-            icon={
-              <Icon
-                size={15}
-                d={
-                  <path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5.3 1.6 1.2 2.6 2.2 2.8C11 9 11 6 12 3z" />
-                }
-              />
-            }
-            value={String(stats.streak)}
-            unit="ngày"
-            label="Chuỗi học liên tục"
-          />
-          <Metric
-            icon={
-              <Icon
-                size={15}
-                d={
-                  <>
-                    <circle cx="12" cy="12" r="9" />
-                    <path d="M12 7v5l3 2" />
-                  </>
-                }
-              />
-            }
-            value={String(stats.todayQuestions)}
-            unit={`/${DAILY_QUESTION_GOAL} câu`}
-            label="Hôm nay"
-          />
-          <Metric
-            icon={
-              <Icon
-                size={15}
-                d={
-                  <>
-                    <circle cx="12" cy="12" r="9" />
-                    <circle cx="12" cy="12" r="5" />
-                    <circle cx="12" cy="12" r="1" />
-                  </>
-                }
-              />
-            }
-            value={String(percent)}
-            unit="%"
-            label="Hoàn thành khóa"
-            sub={`${lessonsDoneCount}/${allSkills.length} bài xong`}
-          />
-          <Metric
-            icon={
-              <Icon size={15} d={<path d="M4 19V9M10 19V5M16 19v-7M22 19H2" />} />
-            }
-            value={
-              stats.accuracy === null
-                ? "—"
-                : String(Math.round(stats.accuracy * 100))
-            }
-            unit={stats.accuracy === null ? undefined : "%"}
-            label="Tỉ lệ trả lời đúng"
-            sub={`${stats.totalQuestions} câu đã làm`}
-          />
-        </div>
+        <Link
+          to={`/courses/${sid}`}
+          className="inline-flex items-center gap-1.5 font-mono text-[11.5px] tracking-wide text-accent-deep hover:underline"
+        >
+          Vào khóa học <ArrowNE />
+        </Link>
       </header>
 
-      <GoalStrip subjectId={sid} />
+      {goalState && !onboarded ? <GoalStrip subjectId={sid} /> : null}
 
-      {/* ---------- 01 Lộ trình ---------- */}
-      <section className="pt-14">
-        <SectionHead
-          no="01"
-          over="Lộ trình"
-          title={subject.name}
-          side={
-            <span className="font-mono text-[10.5px] leading-relaxed tracking-[0.06em] text-ink-3 uppercase">
+      <div className="mt-6 grid gap-6 lg:grid-cols-[1.35fr_1fr]">
+        <TodayPanel
+          today={today}
+          plan={planQuery.data}
+          skillById={skillById}
+          busy={busy}
+          onRun={runTask}
+          onExtra={() =>
+            startPractice({
+              subject_id: sid,
+              mode: "adaptive",
+              size: SESSION_SIZE,
+            })
+          }
+        />
+        <AboutYouPanel
+          sid={sid}
+          plan={planQuery.data}
+          summary={summaryQuery.data}
+          lastMock={lastMock}
+        />
+      </div>
+      {startMutation.isError ? (
+        <p className="mt-3 text-sm text-rose-700">
+          {extractApiErrorMessage(
+            startMutation.error,
+            "Không tạo được phiên luyện."
+          )}
+        </p>
+      ) : null}
+
+      <section className="panel mt-6 px-6 py-5">
+        <div className="mb-1 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-[0.98rem] font-semibold">
+            Lộ trình · {subject.name}
+            <span className="ml-2 font-mono text-[10.5px] font-normal text-ink-3">
               {allSkills.length} bài · {chapters.length} chương
             </span>
+          </h2>
+          <PathLegend />
+        </div>
+        <PathMap
+          chapters={chapters}
+          currentSkillId={currentSkillId}
+          onFinalClick={() =>
+            startPractice({
+              subject_id: sid,
+              mode: "practice",
+              size: SESSION_SIZE,
+            })
           }
         />
-        <div className="panel px-6 py-5">
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
-            <h3 className="text-[0.98rem] font-semibold">
-              {allSkills.length} bài → tổng hợp
-            </h3>
-            <PathLegend />
-          </div>
-          <PathMap
-            chapters={chapters}
-            currentSkillId={currentSkillId}
-            onFinalClick={() =>
-              startPractice({
-                subject_id: sid,
-                mode: "practice",
-                size: SESSION_SIZE,
-              })
-            }
-          />
-        </div>
-      </section>
-
-      {/* ---------- 02 Chương ---------- */}
-      <section className="pt-14">
-        <SectionHead
-          no="02"
-          over="Học tập"
-          title="Chương học"
-          side={
-            <Link
-              to={`/courses/${sid}`}
-              className="inline-flex items-center gap-1.5 font-mono text-[11.5px] tracking-wide text-accent-deep hover:underline"
-            >
-              Mở khóa học <ArrowNE />
-            </Link>
-          }
-        />
-        <div className="grid items-start gap-7 lg:grid-cols-[1fr_360px]">
-          <div>
-            {chapters.map((c) => (
-              <ChapterRow
-                key={c.no}
-                chapter={c}
-                isCurrent={c.no === currentChapterNo}
-                onSkill={openSkill}
-              />
-            ))}
-          </div>
-          <div className="flex flex-col gap-5">
-            <div className="panel px-6 py-5">
-              <div className="mb-1 flex items-center justify-between">
-                <h3 className="text-[0.98rem] font-semibold">Tuần này</h3>
-                <span className="font-mono text-[10.5px] text-ink-3">
-                  {stats.week.reduce((a, d) => a + d.questions, 0)} câu · 7
-                  ngày
-                </span>
-              </div>
-              <WeekChart week={stats.week} />
-            </div>
-            <div className="panel px-6 py-5">
-              <div className="mb-1 flex items-center justify-between">
-                <h3 className="text-[0.98rem] font-semibold">Phiên gần đây</h3>
-                <Link
-                  to="/practice"
-                  className="font-mono text-[10.5px] text-accent-deep hover:underline"
-                >
-                  Luyện tập ↗
-                </Link>
-              </div>
-              <RecentSessions sessions={sessions.slice(0, 5)} />
-            </div>
-          </div>
-        </div>
       </section>
     </div>
   );

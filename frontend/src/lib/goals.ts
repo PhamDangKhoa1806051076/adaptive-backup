@@ -1,4 +1,4 @@
-import type { PlanOut } from "../api/types";
+import type { AnalyticsSummaryOut, PlanOut } from "../api/types";
 
 export const TARGET_PRESETS = [60, 70, 80, 85];
 export const MINUTE_PRESETS = [15, 20, 30, 45, 60];
@@ -31,4 +31,32 @@ export function planLabel(plan: PlanOut): { text: string; tone: "ok" | "warn" | 
 
 export function fmt1(n: number): string {
   return n.toLocaleString("vi-VN", { maximumFractionDigits: 1 });
+}
+
+/** Điều hệ thống nhận thấy từ cách học, kèm việc nó đã điều chỉnh. */
+export function behaviorNotes(s: AnalyticsSummaryOut): string[] {
+  const f = s.flags;
+  const out: string[] = [];
+  const rush = f.rushing_skills;
+  if (rush.length > 0) {
+    const names = rush
+      .slice(0, 2)
+      .map((r) => r.skill_name)
+      .join(", ");
+    const more = rush.length > 2 ? ` và ${rush.length - 2} bài khác` : "";
+    out.push(
+      `Trả lời quá nhanh ở ${names}${more}. Những lượt đó không tính vào năng lực; đã thêm việc đọc lại lý thuyết.`
+    );
+  }
+  if (f.review_first)
+    out.push(
+      `${f.overdue_reviews} bài quá hạn ôn. Tạm dừng bài mới, đưa ôn tập lên trước.`
+    );
+  else if (f.overdue_reviews > 0)
+    out.push(`${f.overdue_reviews} bài quá hạn ôn. Đã thêm vào việc hôm nay.`);
+  if (f.cramming)
+    out.push("Học dồn vào ít ngày. Nên chia đều mỗi ngày một ít.");
+  if (f.short_sessions)
+    out.push("Hay bỏ dở phiên. Phiên luyện thông minh được rút ngắn.");
+  return out;
 }

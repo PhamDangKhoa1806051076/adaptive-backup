@@ -6,7 +6,7 @@ import { queryKeys } from "../api/queryKeys";
 import type { AnalyticsSummaryOut, PeriodMetricsOut, PlanOut } from "../api/types";
 import { PlanBadge } from "../components/goals/GoalStrip";
 import { Alert } from "../components/ui/Alert";
-import { fmt1 } from "../lib/goals";
+import { behaviorNotes, fmt1 } from "../lib/goals";
 import { useCourseId } from "../lib/useCourse";
 
 const WEEKDAY = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
@@ -127,22 +127,6 @@ function Delta({ now, prev }: { now: number | null; prev: number | null }) {
   return <span className={up ? "text-accent-deep" : "text-gold"}>{up ? "▲" : "▼"}</span>;
 }
 
-function flagLines(s: AnalyticsSummaryOut): string[] {
-  const f = s.flags;
-  const out: string[] = [];
-  const rush = f.rushing_skills;
-  if (rush.length > 0) {
-    const names = rush.slice(0, 2).map((r) => r.skill_name).join(", ");
-    const more = rush.length > 2 ? ` và ${rush.length - 2} bài khác` : "";
-    out.push(`Trả lời quá nhanh ở ${names}${more}: nên đọc lại lý thuyết trước khi luyện.`);
-  }
-  if (f.review_first) out.push(`${f.overdue_reviews} bài quá hạn ôn: ôn trước, tạm dừng bài mới.`);
-  else if (f.overdue_reviews > 0) out.push(`${f.overdue_reviews} bài quá hạn ôn.`);
-  if (f.cramming) out.push("Học dồn vào ít ngày: chia đều mỗi ngày một ít.");
-  if (f.short_sessions) out.push("Hay bỏ dở phiên: phiên luyện thông minh được rút ngắn.");
-  return out;
-}
-
 function GoalPanel({ plan }: { plan: PlanOut }) {
   if (plan.status === "no_goal") {
     return (
@@ -224,7 +208,7 @@ export function Progress() {
       </div>
     );
   }
-  const notes = flagLines(s);
+  const notes = behaviorNotes(s);
   return (
     <div>
       <div className="grid grid-cols-2 border-y border-line sm:grid-cols-4">
