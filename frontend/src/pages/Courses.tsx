@@ -1,12 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { getSubjects } from "../api/content";
+import { getPlan } from "../api/goals";
 import { extractApiErrorMessage } from "../api/errors";
 import { queryKeys } from "../api/queryKeys";
 import type { SubjectOut } from "../api/types";
 import { Alert } from "../components/ui/Alert";
 import { ArrowRight, PageHead, ghostBtn, primaryBtn } from "../components/ui/concept";
-import { coursePath, learnPath, nextStepRef } from "../lib/learn";
+import { fmt1 } from "../lib/goals";
+import { coursePath, learnPath, lessonDone, nextStepRef } from "../lib/learn";
 import { useCourse } from "../lib/useCourse";
 
 /** Ảnh bìa dạng chữ: mã khóa và các vạch chương, không dùng ảnh minh họa. */
@@ -42,6 +44,12 @@ function CourseCard({ subject }: { subject: SubjectOut }) {
   const percent = steps.length ? Math.round((100 * done) / steps.length) : 0;
   const current = nextStepRef(steps);
   const empty = !pending && lessons === 0;
+  const planQuery = useQuery({
+    queryKey: queryKeys.plan(subject.id),
+    queryFn: () => getPlan(subject.id),
+  });
+  const plan = planQuery.data;
+  const mastered = chapters.flatMap((c) => c.skills).filter((s) => s.level >= 3).length;
 
   return (
     <article className="panel grid overflow-hidden sm:grid-cols-[260px_1fr]">
@@ -91,6 +99,62 @@ function CourseCard({ subject }: { subject: SubjectOut }) {
           ) : null}
         </div>
       </div>
+      {!empty && chapters.length > 0 ? (
+        <div className="border-t border-line sm:col-span-2">
+          <div className="grid grid-cols-2 gap-px bg-line sm:grid-cols-4">
+            {[
+              [
+                plan ? `${fmt1(plan.current_percent)}%` : "–",
+                plan?.target_percent ? `Dự đoán · mục tiêu ${plan.target_percent}%` : "Năng lực dự đoán",
+              ],
+              [`${mastered}/${lessons}`, "Bài thành thạo"],
+              [
+                plan ? `${fmt1(plan.mock_expected_correct)}/${plan.mock_size}` : "–",
+                "Thi thử dự kiến",
+              ],
+              [
+                plan?.days_left != null ? `${Math.max(0, plan.days_left)} ngày` : "–",
+                plan?.exam_date
+                  ? `Đến ngày thi ${plan.exam_date.split("-").reverse().join("/")}`
+                  : "Chưa đặt ngày thi",
+              ],
+            ].map(([v, l]) => (
+              <div key={l} className="bg-paper-2 px-6 py-4">
+                <div className="font-serif text-[1.45rem] leading-none font-medium">{v}</div>
+                <div className="mt-1.5 font-mono text-[10px] tracking-[0.06em] text-ink-3 uppercase">
+                  {l}
+                </div>
+              </div>
+            ))}
+          </div>
+          <ol className="grid gap-px border-t border-line bg-line sm:grid-cols-5">
+            {chapters.map((c) => {
+              const done = c.skills.filter(lessonDone).length;
+              // Thanh = năng lực trung bình (BKT) của các bài trong chương
+              const pct = c.skills.length
+                ? Math.round((100 * c.skills.reduce((a, s) => a + s.pMastery, 0)) / c.skills.length)
+                : 0;
+              return (
+                <li key={c.no} className="bg-paper-2 px-5 py-4">
+                  <div className="font-mono text-[10px] text-ink-3">CHƯƠNG {c.no}</div>
+                  <div className="mt-1 line-clamp-2 min-h-[2.5em] text-[13.5px] leading-tight font-medium">
+                    {c.title}
+                  </div>
+                  <div className="mt-2 h-1 overflow-hidden rounded-full bg-accent/15">
+                    <div className="h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
+                  </div>
+                  <div className="mt-1.5 font-mono text-[10px] text-ink-3">
+                    năng lực {pct}% · {done}/{c.skills.length} bài
+                    {c.test
+                      ? ` · KT ${Math.round(c.test.best_score)}%${c.test.passed ? " ✓" : ""}`
+                      : ""}
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      ) : null}
     </article>
   );
 }

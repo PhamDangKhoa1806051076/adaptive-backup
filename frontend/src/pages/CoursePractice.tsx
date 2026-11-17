@@ -180,9 +180,56 @@ export function CoursePractice() {
           {extractApiErrorMessage(startMutation.error, "Không tạo được phiên luyện.")}
         </p>
       ) : null}
-      <p className="mt-4 font-mono text-[11px] text-ink-3">
-        Luyện riêng từng bài: vào tab Bài học, mở bài và chọn mục Bài tập.
-      </p>
+      <section className="panel mt-8 overflow-hidden">
+        <div className="flex items-baseline justify-between gap-3 px-6 pt-5 pb-3">
+          <h2 className="font-serif text-[1.4rem] leading-tight font-medium">Luyện theo bài</h2>
+          <span className="font-mono text-[10.5px] text-ink-3">
+            năng lực dự đoán · số câu đã làm
+          </span>
+        </div>
+        {chapters.map((c) => (
+          <div key={c.no} className="border-t border-line px-6 py-4">
+            <div className="mb-2.5 font-mono text-[10.5px] tracking-[0.08em] text-ink-3 uppercase">
+              Chương {c.no} · {c.title}
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {c.skills.map((v) => {
+                const pct = Math.round(v.pMastery * 100);
+                return (
+                  <div
+                    key={v.skill.id}
+                    className="flex items-center gap-3 rounded-xl border border-line bg-paper px-4 py-3"
+                  >
+                    <LevelIcon level={v.level} size={18} />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[14px] font-medium">{v.short}</div>
+                      <div className="mt-1 flex items-center gap-2">
+                        <div className="h-1 w-20 overflow-hidden rounded-full bg-accent/15">
+                          <div
+                            className="h-full rounded-full bg-accent"
+                            style={{ width: `${v.attempts > 0 ? pct : 0}%` }}
+                          />
+                        </div>
+                        <span className="font-mono text-[10px] text-ink-3">
+                          {v.attempts > 0 ? `${pct}% · ${v.attempts} câu` : LEVEL_LABELS[v.level]}
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => start({ mode: "practice", skill_ids: [v.skill.id], size: 10 })}
+                      className="cursor-pointer rounded-full border border-line bg-paper-2 px-3 py-1 font-mono text-[11px] text-accent-deep hover:border-accent disabled:opacity-60"
+                    >
+                      Luyện 10
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </section>
 
       <section className="panel mt-8 overflow-hidden">
         <div className="px-6 pt-5 pb-3">

@@ -16,6 +16,7 @@ import {
   acceptRecommendation,
   getRecommendations,
 } from "../api/recommendations";
+import type { ReactNode } from "react";
 import type {
   AnalyticsSummaryOut,
   PlanOut,
@@ -35,9 +36,18 @@ import {
   Check,
   primaryBtn,
 } from "../components/ui/concept";
-import { buildChapters, type SkillView } from "../lib/course";
+import {
+  activityStats,
+  buildChapters,
+  DAILY_QUESTION_GOAL,
+  dayKey,
+  MODE_LABELS,
+  type ChapterView,
+  type DayStat,
+  type SkillView,
+} from "../lib/course";
 import { behaviorNotes, fmt1 } from "../lib/goals";
-import { learnPath } from "../lib/learn";
+import { flattenSteps, learnPath, lessonDone } from "../lib/learn";
 
 const SESSION_SIZE = 10;
 
@@ -413,6 +423,236 @@ function AboutYouPanel({
   );
 }
 
+function shortDate(iso: string): string {
+  const [, m, d] = dayKey(iso).split("-");
+  return `${d}/${m}`;
+}
+
+function Stat({
+  value,
+  unit,
+  label,
+  sub,
+}: {
+  value: string;
+  unit?: string;
+  label: string;
+  sub?: ReactNode;
+}) {
+  return (
+    <div className="border-line py-4 pr-4 sm:border-l sm:px-5 sm:first:border-l-0 sm:first:pl-0">
+      <div className="flex items-baseline gap-1 font-serif text-[1.9rem] leading-none font-medium tracking-tight">
+        {value}
+        {unit ? <span className="text-sm text-ink-2">{unit}</span> : null}
+      </div>
+      <div className="mono-label mt-2 !text-[10px]">{label}</div>
+      {sub ? (
+        <div className="mt-1 font-mono text-[10.5px] text-ink-3">{sub}</div>
+      ) : null}
+    </div>
+  );
+}
+
+function CardHead({ title, side }: { title: string; side?: ReactNode }) {
+  return (
+    <div className="mb-3 flex items-baseline justify-between gap-3">
+      <h3 className="text-[0.98rem] font-semibold">{title}</h3>
+      {side}
+    </div>
+  );
+}
+
+function ChaptersCard({ sid, chapters }: { sid: number; chapters: ChapterView[] }) {
+  return (
+    <section className="panel p-6">
+      <CardHead
+        title="Chương học"
+        side={
+          <Link
+            to={`/courses/${sid}`}
+            className="font-mono text-[11px] text-accent-deep hover:underline"
+          >
+            Mục lục →
+          </Link>
+        }
+      />
+      <ul>
+        {chapters.map((c) => {
+          const done = c.skills.filter(lessonDone).length;
+          const pct = c.skills.length ? Math.round((100 * done) / c.skills.length) : 0;
+          const avg = c.skills.length
+            ? Math.round(
+                (100 * c.skills.reduce((a, s) => a + s.pMastery, 0)) / c.skills.length
+              )
+            : 0;
+          const test = c.test;
+          return (
+            <li
+              key={c.no}
+              className="grid grid-cols-[22px_minmax(0,1fr)_auto] items-center gap-3 border-b border-dashed border-line py-2.5 last:border-b-0"
+            >
+              <span className="font-mono text-[10.5px] text-ink-3">
+                {String(c.no).padStart(2, "0")}
+              </span>
+              <div className="min-w-0">
+                <div className="truncate text-[13.5px]">{c.title}</div>
+                <div className="mt-1 flex items-center gap-2">
+                  <div className="h-1 flex-1 overflow-hidden rounded-full bg-accent/15">
+                    <div
+                      className="h-full rounded-full bg-accent"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                  <span className="font-mono text-[10px] text-ink-3">
+                    {done}/{c.skills.length} bài · năng lực {avg}%
+                  </span>
+                </div>
+              </div>
+              <span
+                className={`text-right font-mono text-[10px] ${
+                  test?.passed ? "text-sage" : test ? "text-gold" : "text-ink-3"
+                }`}
+              >
+                {test ? `KT ${Math.round(test.best_score)}%` : "Chưa KT"}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+function WeekCard({
+  week,
+  plan,
+  summary,
+}: {
+  week: DayStat[];
+  plan: PlanOut | undefined;
+  summary: AnalyticsSummaryOut | undefined;
+}) {
+  // Phút học 7 ngày gần nhất từ báo cáo hành vi; vạch là số phút mục tiêu mỗi ngày
+  const days = (summary?.daily ?? []).slice(-7);
+  const goal = plan?.daily_minutes ?? null;
+  const max = Math.max(goal ? goal * 1.2 : 10, ...days.map((d) => d.minutes));
+  const h = 92;
+  const total = days.reduce((a, d) => a + d.minutes, 0);
+  const active = days.filter((d) => d.minutes > 0).length;
+  const questions = week.reduce((a, d) => a + d.questions, 0);
+  return (
+    <section className="panel p-6">
+      <CardHead
+        title="7 ngày qua"
+        side={
+          <span className="font-mono text-[10.5px] text-ink-3">
+            {total} phút · {questions} câu · {active}/7 ngày
+          </span>
+        }
+      />
+      <div className="relative mt-4 flex items-end gap-2" style={{ height: h }}>
+        {goal ? (
+          <div
+            className="absolute inset-x-0 border-t border-dashed border-gold"
+            style={{ bottom: (goal / max) * h }}
+          >
+            <span className="absolute -top-4 right-0 font-mono text-[9.5px] text-gold">
+              mục tiêu {goal}&apos;
+            </span>
+          </div>
+        ) : null}
+        {days.map((d, i) => (
+          <div
+            key={d.day}
+            title={`${d.minutes} phút`}
+            className={`flex-1 rounded-sm ${
+              d.minutes === 0
+                ? "bg-line-soft"
+                : i === days.length - 1
+                  ? "bg-accent"
+                  : "bg-accent/45"
+            }`}
+            style={{ height: Math.max(3, (d.minutes / max) * h) }}
+          />
+        ))}
+      </div>
+      <div className="mt-1.5 flex gap-2 text-center font-mono text-[10px] text-ink-3">
+        {week.map((d) => (
+          <span key={d.key} className={`flex-1 ${d.isToday ? "font-semibold text-ink" : ""}`}>
+            {d.isToday ? "Nay" : d.label}
+          </span>
+        ))}
+      </div>
+      <p className="mt-3 text-[12.5px] text-ink-2">
+        {goal
+          ? `Mục tiêu ${goal} phút/ngày · tuần này ${active} ngày có học`
+          : `Mục tiêu ${DAILY_QUESTION_GOAL} câu/ngày`}
+      </p>
+    </section>
+  );
+}
+
+function RecentCard({
+  sid,
+  sessions,
+}: {
+  sid: number;
+  sessions: PracticeSessionSummaryOut[];
+}) {
+  const list = sessions.slice(0, 5);
+  return (
+    <section className="panel p-6">
+      <CardHead
+        title="Phiên gần đây"
+        side={
+          <Link
+            to={`/courses/${sid}/luyen-tap`}
+            className="font-mono text-[11px] text-accent-deep hover:underline"
+          >
+            Lịch sử →
+          </Link>
+        }
+      />
+      {list.length === 0 ? (
+        <p className="py-2 text-sm text-ink-3">Chưa có phiên nào.</p>
+      ) : (
+        <ul>
+          {list.map((s) => (
+            <li key={s.id}>
+              <Link
+                to={`/practice/sessions/${s.id}`}
+                className="flex items-center gap-3 border-b border-dashed border-line py-2.5 text-[13.5px] hover:text-accent-deep"
+              >
+                <span className="w-10 font-mono text-[10.5px] text-ink-3">
+                  {shortDate(s.started_at)}
+                </span>
+                <span className="min-w-0 flex-1 truncate">
+                  {MODE_LABELS[s.mode]}
+                  {s.mode === "mock" && s.predicted_correct != null ? (
+                    <span className="ml-1.5 font-mono text-[10px] text-ink-3">
+                      dự đoán {fmt1(s.predicted_correct)}
+                    </span>
+                  ) : null}
+                </span>
+                {s.finished_at ? (
+                  <span className="font-serif text-[1.05rem] leading-none">
+                    {s.correct}
+                    <span className="text-[0.75rem] text-ink-3">/{s.total}</span>
+                  </span>
+                ) : (
+                  <span className="font-mono text-[10px] text-gold">
+                    đang làm {s.submitted}/{s.total}
+                  </span>
+                )}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 // ---------- trang ----------
 
 export function Home() {
@@ -591,6 +831,22 @@ export function Home() {
     }
   };
 
+  const completions = (lessonsQuery.data ?? [])
+    .flatMap((l) => l.lessons)
+    .map((l) => l.progress.completed_at)
+    .filter((d): d is string => d !== null);
+  const sessions = sessionsQuery.data ?? [];
+  const stats = activityStats(sessions, completions, now);
+  const courseSteps = flattenSteps(chapters);
+  const coursePct = courseSteps.length
+    ? Math.round(
+        (100 * courseSteps.filter((r) => r.step.status === 2).length) /
+          courseSteps.length
+      )
+    : 0;
+  const plan = planQuery.data;
+  const masteredCount = allSkills.filter((s) => s.level >= 3).length;
+
   const currentSkillId =
     recs.find((r) => r.skill_id !== null)?.skill_id ??
     today?.tasks.find((t) => !t.done && t.skill_id !== null)?.skill_id ??
@@ -614,6 +870,34 @@ export function Home() {
       </header>
 
       {goalState && !onboarded ? <GoalStrip subjectId={sid} /> : null}
+
+      <div className="mt-6 grid grid-cols-2 border-y border-line sm:grid-cols-5">
+        <Stat value={String(stats.streak)} unit="ngày" label="Chuỗi học liên tục" />
+        <Stat
+          value={String(plan?.minutes_today ?? 0)}
+          unit={plan?.daily_minutes ? `/${plan.daily_minutes} phút` : "phút"}
+          label="Hôm nay"
+          sub={`${stats.todayQuestions} câu`}
+        />
+        <Stat
+          value={String(coursePct)}
+          unit="%"
+          label="Hoàn thành khóa"
+          sub={`${allSkills.filter(lessonDone).length}/${allSkills.length} bài xong`}
+        />
+        <Stat
+          value={String(masteredCount)}
+          unit={`/${allSkills.length}`}
+          label="Bài thành thạo"
+          sub="mức Thành thạo hoặc Vững"
+        />
+        <Stat
+          value={stats.accuracy === null ? "–" : String(Math.round(stats.accuracy * 100))}
+          unit={stats.accuracy === null ? undefined : "%"}
+          label="Tỉ lệ đúng"
+          sub={`${stats.totalQuestions} câu đã làm`}
+        />
+      </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1.35fr_1fr]">
         <TodayPanel
@@ -668,6 +952,12 @@ export function Home() {
           }
         />
       </section>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-3">
+        <ChaptersCard sid={sid} chapters={chapters} />
+        <WeekCard week={stats.week} plan={plan} summary={summaryQuery.data} />
+        <RecentCard sid={sid} sessions={sessions} />
+      </div>
     </div>
   );
 }
