@@ -96,23 +96,25 @@ def test_attempt_is_unique_per_session_and_question(db):
 
 
 def test_seed_creates_passages_and_links_part6_questions(db):
+    file_passages = json.loads((DEFAULT_DATA_DIR / "passages.json").read_text(encoding="utf-8"))
+    file_questions = json.loads((DEFAULT_DATA_DIR / "questions.json").read_text(encoding="utf-8"))
     stats = seed(db)
     db.commit()
-    assert stats["passages_created"] == 2
+    assert stats["passages_created"] == len(file_passages) >= 2
 
     passages = {p.code: p for p in db.scalars(select(Passage))}
-    assert set(passages) == {"p6_parking", "p6_library"}
+    assert set(passages) == {item["code"] for item in file_passages}
     assert all(p.content for p in passages.values())
 
     questions = list(db.scalars(select(Question)))
     p6_questions = [q for q in questions if q.code.startswith("p6_")]
     p5_questions = [q for q in questions if not q.code.startswith("p6_")]
-    assert len(p6_questions) == 6
+    assert len(p6_questions) == sum(1 for item in file_questions if item.get("passage_code"))
     assert len(p5_questions) > 0
 
+    # Mã câu Part 6 là <mã đoạn>_<số>: mỗi câu gắn đúng đoạn văn của nó
     for q in p6_questions:
-        expected_code = "p6_parking" if q.code.startswith("p6_parking_") else "p6_library"
-        assert q.passage_id == passages[expected_code].id
+        assert q.passage_id == passages[q.code.rsplit("_", 1)[0]].id
 
     assert all(q.passage_id is None for q in p5_questions)
 
