@@ -95,7 +95,7 @@ export function GoalStrip({ subjectId }: { subjectId: number }) {
         <div className="mt-2 font-serif text-[1.5rem] leading-none">
           {plan.minutes_needed_per_day !== null
             ? `${plan.minutes_needed_per_day}`
-            : `~${plan.questions_needed}`}
+            : `${plan.questions_needed}`}
           <span className="text-sm text-ink-2">
             {plan.minutes_needed_per_day !== null ? " phút/ngày" : " câu"}
           </span>

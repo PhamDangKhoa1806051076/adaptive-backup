@@ -7,70 +7,76 @@
  */
 @theme {
   --font-sans: "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
-  --font-serif: "Fraunces", Georgia, serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  /* font-serif giữ tên cũ nhưng dùng chữ tiêu đề Space Grotesk */
+  --font-serif: "Space Grotesk", "Be Vietnam Pro", ui-sans-serif, sans-serif;
+  --font-mono: "Space Mono", ui-monospace, monospace;
 
-  --color-paper: #f4f7f5;
+  --color-paper: #f6f8fc;
   --color-paper-2: #ffffff;
-  --color-paper-3: #e8efea;
-  --color-ink: #142623;
-  --color-ink-2: #485e5a;
-  --color-ink-3: #687c78;
-  --color-line: rgb(20 38 35 / 0.1);
-  --color-line-soft: rgb(20 38 35 / 0.06);
-  --color-accent: #0d766b;
-  --color-accent-deep: #09574f;
-  --color-accent-soft: #e6f4f1;
-  --color-gold: #b86208;
-  --color-gold-bright: #d97706;
-  --color-gold-soft: #fef4e2;
+  --color-paper-3: #edf2f8;
+  --color-ink: #162338;
+  --color-ink-2: #495870;
+  --color-ink-3: #5e6d85;
+  --color-line: rgb(22 42 75 / 0.11);
+  --color-line-soft: rgb(22 42 75 / 0.06);
+  --color-accent: #2b62e0;
+  --color-accent-deep: #1d47b0;
+  --color-accent-soft: #e9effc;
+  --color-gold: #a85c08;
+  --color-gold-bright: #d98218;
+  --color-gold-soft: #fbf1e2;
+  --color-sage: #12805e;
+  --color-sage-soft: #e3f2ec;
 
-  --color-slate-50: #f4f7f5;
-  --color-slate-100: #e8efea;
-  --color-slate-200: #dbe4e0;
-  --color-slate-300: #c3cfca;
-  --color-slate-400: #8fa19c;
-  --color-slate-500: #687c78;
-  --color-slate-600: #485e5a;
-  --color-slate-700: #33484a;
-  --color-slate-800: #1f3431;
-  --color-slate-900: #142623;
-  --color-slate-950: #0b1816;
+  --color-slate-50: #f6f8fc;
+  --color-slate-100: #edf2f8;
+  --color-slate-200: #dde4ef;
+  --color-slate-300: #c3cddc;
+  --color-slate-400: #8e9ab0;
+  --color-slate-500: #5e6d85;
+  --color-slate-600: #495870;
+  --color-slate-700: #34425a;
+  --color-slate-800: #222f45;
+  --color-slate-900: #162338;
+  --color-slate-950: #0c1526;
 
-  --color-indigo-50: #e6f4f1;
-  --color-indigo-100: #cdebe5;
-  --color-indigo-200: #9fd6cc;
-  --color-indigo-300: #6bbdb0;
-  --color-indigo-400: #3a9e90;
-  --color-indigo-500: #13897c;
-  --color-indigo-600: #0d766b;
-  --color-indigo-700: #09574f;
-  --color-indigo-800: #08463f;
-  --color-indigo-900: #063530;
-  --color-indigo-950: #04231f;
+  --color-indigo-50: #e9effc;
+  --color-indigo-100: #d3dff9;
+  --color-indigo-200: #a9c0f2;
+  --color-indigo-300: #7c9eea;
+  --color-indigo-400: #517fe4;
+  --color-indigo-500: #3a6fe2;
+  --color-indigo-600: #2b62e0;
+  --color-indigo-700: #1d47b0;
+  --color-indigo-800: #183a8c;
+  --color-indigo-900: #132d6b;
+  --color-indigo-950: #0c1d47;
 
-  --color-emerald-50: #e9f7ee;
-  --color-emerald-100: #d3efdd;
-  --color-emerald-200: #a7dfbb;
-  --color-emerald-500: #16a34a;
-  --color-emerald-600: #15803d;
-  --color-emerald-700: #166534;
-  --color-emerald-800: #14532d;
+  --color-emerald-50: #e3f2ec;
+  --color-emerald-100: #c8e6da;
+  --color-emerald-200: #95cfb7;
+  --color-emerald-500: #179a72;
+  --color-emerald-600: #12805e;
+  --color-emerald-700: #0e664b;
+  --color-emerald-800: #0b4f3a;
 
-  --color-amber-50: #fef4e2;
-  --color-amber-100: #fde8c4;
-  --color-amber-200: #f9d08a;
-  --color-amber-500: #d97706;
-  --color-amber-600: #b86208;
-  --color-amber-700: #92400e;
-  --color-amber-800: #78350f;
+  --color-amber-50: #fbf1e2;
+  --color-amber-100: #f7e2c3;
+  --color-amber-200: #efc488;
+  --color-amber-500: #d98218;
+  --color-amber-600: #a85c08;
+  --color-amber-700: #864907;
+  --color-amber-800: #6a3a06;
 }
 
 @layer base {
   body {
-    background: var(--color-paper);
+    background-color: var(--color-paper);
+    background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="26" height="26"><circle cx="1.5" cy="1.5" r="1" fill="rgba(22,42,75,.06)"/></svg>');
     color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
   }
+
   ::selection {
     background: var(--color-accent);
     color: #fff;
@@ -79,6 +85,18 @@
     outline: 2px solid var(--color-accent);
     outline-offset: 3px;
   }
+}
+
+/* Chữ tiêu đề (Space Grotesk) không nghiêng: phần nhấn chỉ đổi màu.
+   Đặt ngoài @layer để thắng tiện ích "italic" của Tailwind. */
+.font-serif em,
+.font-serif.italic,
+em.font-serif {
+  font-style: normal;
+}
+h1.font-serif,
+h2.font-serif {
+  letter-spacing: -0.02em;
 }
 
 /* Nhãn nhỏ chữ mono, có gạch màu phía trước. */
@@ -113,6 +131,8 @@
 @utility panel {
   background: var(--color-paper-2);
   border: 1px solid var(--color-line);
-  border-radius: 18px;
-  box-shadow: 0 2px 12px rgb(20 38 35 / 0.035);
+  border-radius: 14px;
+  box-shadow:
+    0 1px 3px rgb(22 42 75 / 0.035),
+    0 8px 24px rgb(22 42 75 / 0.025);
 }

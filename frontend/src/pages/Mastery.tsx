@@ -42,15 +42,15 @@ function Radar({ skills }: { skills: SkillView[] }) {
           key={g}
           points={poly(Array(n).fill(g))}
           fill="none"
-          stroke={g === 1 ? "rgb(20 38 35 / 0.24)" : "rgb(20 38 35 / 0.09)"}
+          stroke={g === 1 ? "rgb(22 42 75 / 0.24)" : "rgb(22 42 75 / 0.09)"}
         />
       ))}
       <polygon points={poly(Array(n).fill(MASTERY))} fill="none" stroke="var(--color-gold)" strokeDasharray="4 4" strokeWidth={1.2} />
       {skills.map((_, i) => {
         const [x, y] = pt(i, R);
-        return <line key={i} x1={c} y1={c} x2={x} y2={y} stroke="rgb(20 38 35 / 0.09)" />;
+        return <line key={i} x1={c} y1={c} x2={x} y2={y} stroke="rgb(22 42 75 / 0.09)" />;
       })}
-      <polygon points={poly(skills.map((s) => (s.attempts ? s.pMastery : 0)))} fill="rgb(13 118 107 / 0.13)" stroke="var(--color-accent)" strokeWidth={1.7} />
+      <polygon points={poly(skills.map((s) => (s.attempts ? s.pMastery : 0)))} fill="rgb(43 98 224 / 0.13)" stroke="var(--color-accent)" strokeWidth={1.7} />
       {skills.map((s, i) => {
         const [x, y] = pt(i, R * (s.attempts ? s.pMastery : 0));
         return <circle key={s.skill.id} cx={x} cy={y} r={3} fill="var(--color-accent)" />;

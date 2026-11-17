@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import type { UserRole } from "../api/types";
 import { useAuth } from "../auth/useAuth";
@@ -40,7 +40,7 @@ function initialsOf(fullName: string): string {
   return (last[0] ?? "?").toUpperCase();
 }
 
-function AccountMenu() {
+function AccountMenu({ up = false }: { up?: boolean }) {
   const { user, logout } = useAuth();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -73,15 +73,17 @@ function AccountMenu() {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="Tài khoản"
-        className="relative grid h-8 w-8 cursor-pointer place-items-center rounded-full bg-accent text-[13px] font-semibold text-white"
+        className="relative grid h-[34px] w-[34px] cursor-pointer place-items-center rounded-full border-[1.5px] border-accent/30 bg-accent-soft text-[13px] font-semibold text-accent"
       >
         {initialsOf(user.full_name)}
-        <span className="absolute -right-px -bottom-px h-2 w-2 rounded-full border-2 border-paper bg-emerald-600" />
+        <span className="absolute -right-px -bottom-px h-2 w-2 rounded-full border-2 border-paper-2 bg-sage" />
       </button>
       {open ? (
         <div
           role="menu"
-          className="panel absolute right-0 z-50 mt-2 w-60 p-2 shadow-lg"
+          className={`panel absolute z-50 w-60 p-2 shadow-lg ${
+            up ? "bottom-0 left-[calc(100%+10px)]" : "right-0 mt-2"
+          }`}
         >
           <div className="border-b border-line-soft px-3 pt-2 pb-3">
             <p className="text-sm font-semibold text-ink">{user.full_name}</p>
@@ -107,6 +109,43 @@ function AccountMenu() {
   );
 }
 
+const RAIL_ICONS: Record<string, ReactNode> = {
+  "/": (
+    <>
+      <path d="M3 10.5 12 3l9 7.5" />
+      <path d="M5 9.5V20h14V9.5" />
+      <path d="M10 20v-6h4v6" />
+    </>
+  ),
+  "/courses": (
+    <>
+      <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z" />
+      <path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z" />
+    </>
+  ),
+  "/bat-dau": (
+    <>
+      <circle cx="12" cy="12" r="8" />
+      <circle cx="12" cy="12" r="4" />
+      <circle cx="12" cy="12" r="0.8" fill="currentColor" />
+    </>
+  ),
+};
+
+const RAIL_ITEMS: ReadonlyArray<NavMenuItem> = [
+  ...NAV_MENU_ITEMS,
+  { to: "/bat-dau", label: "Mục tiêu" },
+];
+
+function railClass(item: NavMenuItem, pathname: string) {
+  return ({ isActive }: { isActive: boolean }) => {
+    const on = isActive || (item.also?.some((p) => pathname.startsWith(p)) ?? false);
+    return `group relative grid h-[42px] w-[42px] place-items-center rounded-[10px] transition-colors ${
+      on ? "bg-accent-soft text-accent" : "text-ink-3 hover:bg-paper-3 hover:text-ink"
+    }`;
+  };
+}
+
 export function AppLayout() {
   const { pathname } = useLocation();
   const isWide =
@@ -114,55 +153,73 @@ export function AppLayout() {
     pathname.startsWith("/learn/") ||
     pathname.startsWith("/courses/");
   return (
-    <div className="min-h-screen bg-paper text-ink">
+    <div className="min-h-screen text-ink">
+      {/* Thanh dọc bên trái (màn rộng) */}
       <nav
         aria-label="Điều hướng chính"
-        className="sticky top-0 z-40 border-b border-line bg-paper/90 backdrop-blur"
+        className="fixed inset-y-0 left-0 z-40 hidden w-[62px] flex-col items-center border-r border-line bg-paper-2 py-4 md:flex"
       >
-        <div className="mx-auto flex h-[60px] max-w-[1180px] items-center gap-8 px-5 sm:px-8">
-          <NavLink
-            to="/"
-            className="font-serif text-2xl leading-none font-semibold tracking-tight text-ink"
-          >
-            adaptive<span className="text-accent">.</span>
-          </NavLink>
-          <div className="hidden gap-6 md:flex">
-            {NAV_MENU_ITEMS.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                className={navClass(item, pathname)}
-              >
-                {item.label}
-              </NavLink>
-            ))}
-          </div>
-          <div className="ml-auto flex items-center gap-4">
-            <AccountMenu />
-          </div>
-        </div>
-        <div className="flex gap-5 overflow-x-auto border-t border-line-soft px-5 py-2.5 md:hidden">
-          {NAV_MENU_ITEMS.map((item) => (
+        <NavLink to="/" className="pb-5 font-serif text-[17px] font-bold text-ink">
+          a<span className="text-accent">.</span>
+        </NavLink>
+        <div className="flex flex-col gap-1.5">
+          {RAIL_ITEMS.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
               end={item.end}
-              className={navClass(item, pathname)}
+              aria-label={item.label}
+              className={railClass(item, pathname)}
             >
-              {item.label}
+              <svg
+                viewBox="0 0 24 24"
+                width={18}
+                height={18}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.7}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                {RAIL_ICONS[item.to]}
+              </svg>
+              <span className="pointer-events-none absolute top-1/2 left-[calc(100%+12px)] z-10 -translate-y-1/2 rounded-md bg-ink px-2.5 py-1 font-mono text-[10.5px] whitespace-nowrap text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100">
+                {item.label}
+              </span>
             </NavLink>
           ))}
         </div>
+        <div className="flex-1" />
+        <AccountMenu up />
       </nav>
-      <main
-        className={
-          isWide
-            ? "mx-auto max-w-[1180px] px-5 pb-16 sm:px-8"
-            : "mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:py-10"
-        }
+      {/* Thanh trên (điện thoại) */}
+      <nav
+        aria-label="Điều hướng"
+        className="sticky top-0 z-40 flex h-[54px] items-center gap-5 border-b border-line bg-paper/90 px-4 backdrop-blur md:hidden"
       >
-        <Outlet />
+        <NavLink to="/" className="font-serif text-lg font-bold text-ink">
+          adaptive<span className="text-accent">.</span>
+        </NavLink>
+        {NAV_MENU_ITEMS.map((item) => (
+          <NavLink key={item.to} to={item.to} end={item.end} className={navClass(item, pathname)}>
+            {item.label}
+          </NavLink>
+        ))}
+        <div className="ml-auto">
+          <AccountMenu />
+        </div>
+      </nav>
+      <main className="md:ml-[62px]">
+        <div
+          className={
+            isWide
+              ? "mx-auto max-w-[1180px] px-5 pb-16 sm:px-8"
+              : "mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:py-10"
+          }
+        >
+          <Outlet />
+        </div>
       </main>
     </div>
   );

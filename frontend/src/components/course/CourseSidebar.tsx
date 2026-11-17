@@ -162,7 +162,7 @@ export function LessonSidebar({
   const arrow =
     "grid h-8 w-8 flex-none place-items-center rounded-lg text-ink-2 hover:bg-paper-3";
   return (
-    <aside className="panel overflow-hidden lg:sticky lg:top-24">
+    <aside className="panel overflow-hidden lg:sticky lg:top-6">
       <div className="flex items-center gap-1.5 border-b border-line px-3.5 py-4">
         {prev ? (
           <Link to={learnPath(prev.skill, firstOpenStep(prev))} className={arrow} aria-label="Bài trước">

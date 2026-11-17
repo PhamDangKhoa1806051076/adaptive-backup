@@ -130,7 +130,12 @@ function Delta({ now, prev }: { now: number | null; prev: number | null }) {
 function flagLines(s: AnalyticsSummaryOut): string[] {
   const f = s.flags;
   const out: string[] = [];
-  for (const r of f.rushing_skills) out.push(`Làm quá nhanh ở bài ${r.skill_name}: nên xem lại lý thuyết.`);
+  const rush = f.rushing_skills;
+  if (rush.length > 0) {
+    const names = rush.slice(0, 2).map((r) => r.skill_name).join(", ");
+    const more = rush.length > 2 ? ` và ${rush.length - 2} bài khác` : "";
+    out.push(`Trả lời quá nhanh ở ${names}${more}: nên đọc lại lý thuyết trước khi luyện.`);
+  }
   if (f.review_first) out.push(`${f.overdue_reviews} bài quá hạn ôn: ôn trước, tạm dừng bài mới.`);
   else if (f.overdue_reviews > 0) out.push(`${f.overdue_reviews} bài quá hạn ôn.`);
   if (f.cramming) out.push("Học dồn vào ít ngày: chia đều mỗi ngày một ít.");
@@ -162,7 +167,7 @@ function GoalPanel({ plan }: { plan: PlanOut }) {
           ["Dự đoán hiện tại", `${fmt1(plan.current_percent)}% đúng`],
           ["Ngày thi", plan.exam_date ? plan.exam_date.split("-").reverse().join("/") : "–"],
           ["Còn lại", plan.days_left !== null ? `${Math.max(0, plan.days_left)} ngày` : "–"],
-          ["Cần luyện thêm", `~${plan.questions_needed} câu (${plan.minutes_needed} phút)`],
+          ["Cần luyện thêm", `khoảng ${plan.questions_needed} câu (${plan.minutes_needed} phút)`],
           [
             "Cần mỗi ngày",
             plan.minutes_needed_per_day !== null ? `${plan.minutes_needed_per_day} phút` : "–",

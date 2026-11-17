@@ -3,6 +3,7 @@ import { Link, Navigate } from "react-router-dom";
 import { extractApiErrorMessage } from "../api/errors";
 import { Chevron, StepDot, StepIcon } from "../components/course/CourseSidebar";
 import { UnitTestRow } from "../components/course/UnitTest";
+import { CourseAside } from "../components/goals/CourseAside";
 import { Alert } from "../components/ui/Alert";
 import { LevelIcon } from "../components/ui/concept";
 import type { SkillView } from "../lib/course";
@@ -88,14 +89,16 @@ export function CourseLessons() {
         ))}
       </div>
 
-      <div className="mt-8 mb-3 flex items-end justify-between gap-4">
+      <div className="mt-8 grid items-start gap-8 lg:grid-cols-[1fr_300px]">
+      <div className="min-w-0">
+      <div className="mb-3 flex items-end justify-between gap-4">
         <h2 className="font-serif text-[1.5rem] leading-tight font-medium">Nội dung khóa học</h2>
         <button
           type="button"
           onClick={() => setOpen(allOpen ? new Set() : new Set(allKeys))}
-          className="cursor-pointer font-mono text-[11px] tracking-wide text-accent-deep hover:underline"
+          className="cursor-pointer rounded-lg border border-accent/40 bg-paper-2 px-3.5 py-1.5 text-[13px] font-medium text-accent hover:bg-accent-soft"
         >
-          {allOpen ? "Thu gọn tất cả" : "Mở tất cả"}
+          {allOpen ? "Thu gọn tất cả" : "Mở rộng tất cả"}
         </button>
       </div>
 
@@ -191,6 +194,9 @@ export function CourseLessons() {
             </section>
           );
         })}
+      </div>
+      </div>
+      <CourseAside subjectId={sid} chapters={chapters} />
       </div>
     </div>
   );
