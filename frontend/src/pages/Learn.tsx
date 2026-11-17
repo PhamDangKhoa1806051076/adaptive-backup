@@ -359,7 +359,7 @@ export function Learn() {
       }`}
     >
       {sidebarOpen ? (
-        <div className="lg:sticky lg:top-6">
+        <div className="lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto lg:overscroll-contain lg:pb-1 [scrollbar-width:thin]">
           <LessonSidebar
             chapters={course.chapters}
             steps={course.steps}
