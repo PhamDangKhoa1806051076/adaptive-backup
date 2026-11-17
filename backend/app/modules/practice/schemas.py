@@ -17,13 +17,16 @@ class PracticeSessionCreateIn(BaseModel):
     subject_id: int
     skill_ids: list[int] | None = Field(default=None, max_length=MAX_SKILL_FILTER)
     size: int = Field(default=10, ge=1, le=MAX_SESSION_SIZE)
-    # practice: người học chọn kỹ năng; adaptive: hệ thống tự chọn câu theo lộ trình
+    # practice: người học chọn kỹ năng; adaptive: hệ thống tự chọn câu theo lộ trình;
+    # mock: thi thử, trộn câu từ mọi kỹ năng và giới hạn thời gian
     mode: PracticeMode = PracticeMode.PRACTICE
 
     @model_validator(mode="after")
     def _adaptive_has_no_skill_filter(self) -> "PracticeSessionCreateIn":
         if self.mode == PracticeMode.ADAPTIVE and self.skill_ids:
             raise ValueError("Phiên luyện thông minh tự chọn kỹ năng, không nhận skill_ids")
+        if self.mode == PracticeMode.MOCK and self.skill_ids:
+            raise ValueError("Bài thi thử lấy câu từ mọi kỹ năng, không nhận skill_ids")
         return self
 
 
@@ -40,6 +43,8 @@ class PracticeSessionOut(BaseModel):
     # total = số câu đã phát trong phiên, correct = số câu trả lời đúng
     total: int
     correct: int
+    # Chỉ có ở bài thi thử: hạn nộp = started_at + total * 45 giây
+    deadline_at: datetime | None = None
 
 
 class PracticeOptionOut(BaseModel):
