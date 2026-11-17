@@ -7,6 +7,7 @@ import type { AnalyticsSummaryOut, PeriodMetricsOut, PlanOut } from "../api/type
 import { PlanBadge } from "../components/goals/GoalStrip";
 import { Alert } from "../components/ui/Alert";
 import { behaviorNotes, fmt1 } from "../lib/goals";
+import { learnPath } from "../lib/learn";
 import { useCourseId } from "../lib/useCourse";
 
 const WEEKDAY = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
@@ -98,33 +99,63 @@ function pct(v: number | null): string {
   return v === null ? "–" : `${Math.round(v * 100)}%`;
 }
 
-const ROWS: { label: string; value: (m: PeriodMetricsOut) => string; num: (m: PeriodMetricsOut) => number | null }[] = [
+const ROWS: {
+  label: string;
+  value: (m: PeriodMetricsOut) => string;
+  num: (m: PeriodMetricsOut) => number | null;
+  lowerIsBetter?: boolean;
+}[] = [
   { label: "Phút học", value: (m) => `${m.minutes}`, num: (m) => m.minutes },
   { label: "Ngày có học", value: (m) => `${m.active_days}/7`, num: (m) => m.active_days },
   { label: "Số câu", value: (m) => `${m.questions}`, num: (m) => m.questions },
   { label: "Tỉ lệ đúng", value: (m) => pct(m.accuracy), num: (m) => m.accuracy },
   {
     label: "Thời gian mỗi câu",
-    value: (m) => (m.median_time_ms === null ? "–" : `${Math.round(m.median_time_ms / 1000)} giây`),
-    num: () => null,
+    value: (m) =>
+      m.median_time_ms === null ? "–" : `${Math.round(m.median_time_ms / 1000)} giây`,
+    num: (m) => (m.median_time_ms === null ? null : Math.round(m.median_time_ms / 1000)),
   },
-  { label: "Trả lời quá nhanh", value: (m) => pct(m.rapid_guess_rate), num: () => null },
+  {
+    label: "Trả lời quá nhanh",
+    value: (m) => pct(m.rapid_guess_rate),
+    num: (m) => m.rapid_guess_rate,
+    lowerIsBetter: true,
+  },
   {
     label: "Phiên bỏ dở",
     value: (m) => `${m.abandoned_sessions}/${m.sessions}`,
-    num: () => null,
+    num: (m) => (m.sessions > 0 ? m.abandoned_sessions / m.sessions : null),
+    lowerIsBetter: true,
   },
   {
     label: "Làm theo gợi ý",
     value: (m) => `${m.recommendations_accepted}/${m.recommendations_shown}`,
-    num: () => null,
+    num: (m) =>
+      m.recommendations_shown > 0
+        ? m.recommendations_accepted / m.recommendations_shown
+        : null,
   },
 ];
 
-function Delta({ now, prev }: { now: number | null; prev: number | null }) {
-  if (now === null || prev === null || now === prev) return <span className="text-ink-3">·</span>;
+function Delta({
+  now,
+  prev,
+  lowerIsBetter = false,
+}: {
+  now: number | null;
+  prev: number | null;
+  lowerIsBetter?: boolean;
+}) {
+  if (now === null || prev === null || Math.abs(now - prev) < 1e-6) {
+    return <span className="text-ink-3">·</span>;
+  }
   const up = now > prev;
-  return <span className={up ? "text-accent-deep" : "text-gold"}>{up ? "▲" : "▼"}</span>;
+  const good = lowerIsBetter ? !up : up;
+  return (
+    <span className={good ? "text-sage font-semibold" : "text-gold font-semibold"}>
+      {up ? "▲" : "▼"}
+    </span>
+  );
 }
 
 function GoalPanel({ plan }: { plan: PlanOut }) {
@@ -264,7 +295,11 @@ export function Progress() {
                       {r.value(s.last_week)}
                     </td>
                     <td className="px-6 py-2.5 text-right font-mono text-[11px]">
-                      <Delta now={r.num(s.this_week)} prev={r.num(s.last_week)} />
+                      <Delta
+                        now={r.num(s.this_week)}
+                        prev={r.num(s.last_week)}
+                        lowerIsBetter={r.lowerIsBetter}
+                      />
                     </td>
                   </tr>
                 ))}
@@ -276,18 +311,36 @@ export function Progress() {
         <aside className="flex flex-col gap-5">
           <GoalPanel plan={plan} />
           <div className="panel p-6">
-            <div className="mono-label mb-3 !text-[10px]">Lưu ý</div>
+            <div className="mono-label mb-3 !text-[10px]">Lưu ý hành vi</div>
             {notes.length === 0 ? (
-              <p className="text-sm text-ink-3">Không có lưu ý.</p>
+              <p className="text-sm text-ink-3">Nhịp học ổn định, không có lưu ý.</p>
             ) : (
               <ul className="space-y-2.5 text-sm">
                 {notes.map((n) => (
-                  <li key={n} className="border-l-2 border-gold pl-3 text-ink-2">
+                  <li key={n} className="border-l border-gold pl-3 text-ink-2">
                     {n}
                   </li>
                 ))}
               </ul>
             )}
+            {s.flags.rushing_skills.length > 0 ? (
+              <div className="mt-3.5 border-t border-dashed border-line pt-3">
+                <div className="font-mono text-[10px] text-gold uppercase">
+                  Xem lại lý thuyết bài trả lời vội:
+                </div>
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {s.flags.rushing_skills.map((r) => (
+                    <Link
+                      key={r.skill_id}
+                      to={learnPath({ id: r.skill_id, subject_id: sid }, "ly-thuyet")}
+                      className="rounded-full border border-gold/40 bg-gold-soft px-2.5 py-0.5 text-[11.5px] font-medium text-ink hover:border-accent hover:text-accent-deep"
+                    >
+                      {r.skill_name} →
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            ) : null}
           </div>
           <div className="panel p-6">
             <div className="mono-label mb-2 !text-[10px]">Thi thử dự kiến</div>

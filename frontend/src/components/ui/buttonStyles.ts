@@ -3,23 +3,23 @@ export type ButtonSize = "sm" | "md" | "lg";
 
 export const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    "bg-indigo-600 text-white hover:bg-indigo-700 focus-visible:ring-indigo-500 shadow-xs",
+    "bg-accent text-white hover:bg-accent-deep focus-visible:ring-accent shadow-xs",
   secondary:
-    "bg-slate-100 text-slate-800 hover:bg-slate-200 focus-visible:ring-slate-400",
+    "bg-paper-3 text-ink hover:bg-slate-200 focus-visible:ring-slate-400",
   outline:
-    "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 focus-visible:ring-indigo-500 shadow-xs",
+    "border border-line bg-paper-2 text-ink hover:border-accent hover:text-accent-deep focus-visible:ring-accent",
   danger:
     "bg-rose-600 text-white hover:bg-rose-700 focus-visible:ring-rose-500 shadow-xs",
 };
 
 export const SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: "px-3 py-1.5 text-sm",
-  md: "px-4 py-2.5 text-sm",
-  lg: "px-5 py-3 text-base",
+  sm: "px-3.5 py-1.5 text-[13px]",
+  md: "px-4.5 py-2.5 text-[14px]",
+  lg: "px-5.5 py-3 text-[15px]",
 };
 
 const BASE_BUTTON_CLASSES =
-  "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer";
+  "inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer";
 
 export interface GetButtonClassNameOptions {
   variant?: ButtonVariant;

@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { getSkills, getSubjects, getUnits } from "../api/content";
 import { extractApiErrorMessage } from "../api/errors";
 import { getSubjectLessons } from "../api/lessons";
@@ -76,6 +77,7 @@ function Radar({ skills }: { skills: SkillView[] }) {
 export function Mastery() {
   const courseId = useCourseId();
   const navigate = useNavigate();
+  const [skillFilter, setSkillFilter] = useState<"all" | "unmastered" | "weak">("all");
   const subjectsQuery = useQuery({
     queryKey: queryKeys.subjects,
     queryFn: getSubjects,
@@ -230,55 +232,113 @@ export function Mastery() {
       </div>
 
       <section className="pt-12">
-        <div className="mb-4 flex items-end justify-between border-b border-line pb-4">
-          <h2 className="font-serif text-[1.7rem] font-medium">Chi tiết theo chương</h2>
-          <span className="mono-label !text-[10px]">dự đoán = xác suất làm đúng câu tiếp theo</span>
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-4 border-b border-line pb-4">
+          <div>
+            <h2 className="font-serif text-[1.7rem] font-medium">Chi tiết theo chương</h2>
+            <span className="mono-label !text-[10px]">
+              dự đoán = xác suất làm đúng câu tiếp theo (1 − slip hoặc guess theo BKT)
+            </span>
+          </div>
+          <div className="flex rounded-full border border-line bg-paper-2 p-1 font-mono text-[11px]">
+            {(
+              [
+                ["all", `Tất cả · ${all.length}`],
+                ["unmastered", `Chưa thành thạo · ${all.filter((s) => s.level < 3).length}`],
+                ["weak", `Dưới 70% · ${all.filter((s) => s.pMastery < QUEN_THRESHOLD).length}`],
+              ] as const
+            ).map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => setSkillFilter(k)}
+                className={`cursor-pointer rounded-full px-3 py-1 tracking-wide ${
+                  skillFilter === k ? "bg-accent text-white" : "text-ink-2 hover:text-accent-deep"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
         <div className="panel overflow-x-auto">
-          <table className="w-full min-w-[640px] border-collapse text-sm">
+          <table className="w-full min-w-[700px] border-collapse text-sm">
             <thead>
               <tr className="mono-label text-left !text-[10px]">
                 <th className="px-5 py-3 font-medium">Bài</th>
-                <th className="px-5 py-3 font-medium">Năng lực</th>
-                <th className="px-5 py-3 text-right font-medium">Dự đoán</th>
+                <th className="px-5 py-3 font-medium">Mức</th>
+                <th className="px-5 py-3 font-medium">Năng lực BKT</th>
+                <th className="px-5 py-3 text-right font-medium">Dự đoán câu kế</th>
                 <th className="px-5 py-3 text-right font-medium">Số câu</th>
+                <th className="px-5 py-3 text-right font-medium">Thao tác</th>
               </tr>
             </thead>
             <tbody>
-              {chapters.map((c) => [
-                <tr key={`c-${c.no}`} className="border-t border-line bg-paper/60">
-                  <td colSpan={4} className="px-5 py-2 font-mono text-[10.5px] tracking-[0.1em] text-ink-2 uppercase">
-                    Chương {c.no} · {c.title}
-                  </td>
-                </tr>,
-                ...c.skills.map((s) => {
-                  const m = masteryById.get(s.skill.id);
-                  return (
-                    <tr key={s.skill.id} className="border-t border-line-soft">
-                      <td className="px-5 py-3">
-                        <span className="flex items-center gap-3">
-                          <LevelIcon level={s.level} />
-                          <span className="font-medium">{s.skill.name}</span>
-                        </span>
-                      </td>
-                      <td className="px-5 py-3">
-                        <div className="flex items-center gap-3">
-                          <div className="h-1 w-32 overflow-hidden rounded-full bg-accent/15">
-                            <div className="h-full rounded-full bg-accent" style={{ width: `${s.attempts ? Math.round(s.pMastery * 100) : 0}%` }} />
-                          </div>
-                          <span className="font-mono text-[11px] text-ink-2">
-                            {s.attempts ? `${Math.round(s.pMastery * 100)}%` : "—"}
+              {chapters.map((c) => {
+                const visibleSkills = c.skills.filter((s) =>
+                  skillFilter === "all"
+                    ? true
+                    : skillFilter === "unmastered"
+                      ? s.level < 3
+                      : s.pMastery < QUEN_THRESHOLD
+                );
+                if (visibleSkills.length === 0) return null;
+                return [
+                  <tr key={`c-${c.no}`} className="border-t border-line bg-paper/60">
+                    <td colSpan={6} className="px-5 py-2 font-mono text-[10.5px] tracking-[0.1em] text-ink-2 uppercase">
+                      Chương {c.no} · {c.title}
+                    </td>
+                  </tr>,
+                  ...visibleSkills.map((s) => {
+                    const m = masteryById.get(s.skill.id);
+                    return (
+                      <tr key={s.skill.id} className="border-t border-line-soft hover:bg-paper/40">
+                        <td className="px-5 py-3">
+                          <span className="flex items-center gap-3">
+                            <LevelIcon level={s.level} />
+                            <span className="font-medium">{s.skill.name}</span>
                           </span>
-                        </div>
-                      </td>
-                      <td className="px-5 py-3 text-right font-mono text-[11px] text-ink-2">
-                        {m && m.attempts_count ? `${Math.round(m.predicted_correct * 100)}%` : "—"}
-                      </td>
-                      <td className="px-5 py-3 text-right font-serif text-base">{s.attempts}</td>
-                    </tr>
-                  );
-                }),
-              ])}
+                        </td>
+                        <td className="px-5 py-3 font-mono text-[10.5px] text-ink-2 uppercase">
+                          {LEVEL_LABELS[s.level]}
+                        </td>
+                        <td className="px-5 py-3">
+                          <div className="flex items-center gap-3">
+                            <div className="h-1.5 w-28 overflow-hidden rounded-full bg-accent/15">
+                              <div
+                                className="h-full rounded-full bg-accent"
+                                style={{ width: `${s.attempts ? Math.round(s.pMastery * 100) : 0}%` }}
+                              />
+                            </div>
+                            <span className="font-mono text-[11px] text-ink-2">
+                              {s.attempts ? `${Math.round(s.pMastery * 100)}%` : "—"}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-5 py-3 text-right font-mono text-[11px] text-ink-2">
+                          {m && m.attempts_count ? `${Math.round(m.predicted_correct * 100)}%` : "—"}
+                        </td>
+                        <td className="px-5 py-3 text-right font-serif text-base">{s.attempts}</td>
+                        <td className="px-5 py-3 text-right">
+                          <div className="inline-flex items-center gap-1.5">
+                            <Link
+                              to={learnPath(s.skill, "ly-thuyet")}
+                              className="rounded-full border border-line bg-paper px-2.5 py-1 font-mono text-[10px] text-ink-2 hover:border-accent hover:text-accent-deep"
+                            >
+                              Lý thuyết
+                            </Link>
+                            <Link
+                              to={learnPath(s.skill, "bai-tap")}
+                              className="rounded-full border border-accent/40 bg-paper-2 px-2.5 py-1 font-mono text-[10px] text-accent-deep hover:border-accent hover:bg-accent-soft"
+                            >
+                              Bài tập
+                            </Link>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  }),
+                ];
+              })}
             </tbody>
           </table>
         </div>

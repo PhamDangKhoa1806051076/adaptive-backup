@@ -8,7 +8,7 @@ import type {
   SubmitAnswerOut,
 } from "../../api/types";
 import { MODE_LABELS, UNIT_TEST_PASS_PERCENT, isTestMode } from "../../lib/course";
-import { courseTabPath } from "../../lib/learn";
+import { courseTabPath, learnPath } from "../../lib/learn";
 import { formatDateTimeHCM, formatDurationMMSS, toPercentage } from "../../lib/format";
 import { Alert } from "../ui/Alert";
 import { Button } from "../ui/Button";
@@ -189,24 +189,47 @@ function SessionResultView({
           ) : (
             result.by_skill.map((s) => {
               const pct = s.total ? Math.round((100 * s.correct) / s.total) : 0;
+              const avgSec = s.avg_time_spent_ms > 0 ? Math.round(s.avg_time_spent_ms / 1000) : null;
+              const skillRef = { id: s.skill_id, subject_id: data.session.subject_id };
               return (
                 <div
                   key={s.skill_id}
-                  className="flex flex-wrap items-center gap-x-5 gap-y-1.5 border-t border-line-soft px-6 py-3"
+                  className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line-soft px-6 py-3.5"
                 >
-                  <span className="min-w-[200px] flex-1 font-medium">
-                    {s.skill_name}
-                  </span>
-                  <div className="flex w-48 items-center gap-2.5">
-                    <div className="h-1 flex-1 overflow-hidden rounded-full bg-accent/15">
+                  <div className="min-w-[180px] flex-1">
+                    <div className="font-medium text-ink">{s.skill_name}</div>
+                    <div className="mt-0.5 font-mono text-[10.5px] text-ink-3">
+                      {pct}% đúng
+                      {avgSec !== null ? ` · trung bình ${avgSec}s/câu` : ""}
+                      {s.skipped > 0 ? ` · bỏ qua ${s.skipped}` : ""}
+                    </div>
+                  </div>
+                  <div className="flex w-40 items-center gap-2.5">
+                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-accent/15">
                       <div
-                        className="h-full rounded-full bg-accent"
+                        className={`h-full rounded-full ${
+                          pct >= 80 ? "bg-sage" : pct >= 50 ? "bg-accent" : "bg-gold"
+                        }`}
                         style={{ width: `${pct}%` }}
                       />
                     </div>
-                    <span className="w-14 text-right font-mono text-[11px] text-ink-2">
+                    <span className="w-12 text-right font-mono text-[11px] text-ink-2">
                       {s.correct}/{s.total}
                     </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Link
+                      to={learnPath(skillRef, "ly-thuyet")}
+                      className="rounded-full border border-line bg-paper px-2.5 py-1 font-mono text-[10px] text-ink-2 hover:border-accent hover:text-accent-deep"
+                    >
+                      Lý thuyết
+                    </Link>
+                    <Link
+                      to={learnPath(skillRef, "bai-tap")}
+                      className="rounded-full border border-accent/40 bg-paper-2 px-2.5 py-1 font-mono text-[10px] text-accent-deep hover:border-accent hover:bg-accent-soft"
+                    >
+                      Luyện lại
+                    </Link>
                   </div>
                 </div>
               );

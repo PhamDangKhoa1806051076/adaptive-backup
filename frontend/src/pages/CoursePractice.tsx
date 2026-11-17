@@ -2,15 +2,17 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { extractApiErrorMessage } from "../api/errors";
+import { getAnalyticsSummary } from "../api/goals";
 import { listSessions, startSession } from "../api/practice";
 import { queryKeys } from "../api/queryKeys";
 import type { PracticeSessionCreateIn, PracticeSessionStartOut } from "../api/types";
 import { Alert } from "../components/ui/Alert";
-import { ArrowRight, Icon, LevelIcon, monoLink, primaryBtn } from "../components/ui/concept";
+import { ArrowRight, Check, Icon, LevelIcon, monoLink, primaryBtn } from "../components/ui/concept";
 import { LEVEL_LABELS, MODE_LABELS, dayKey, isTestMode } from "../lib/course";
 import { useCourse, useCourseId } from "../lib/useCourse";
 
 const SIZES = [10, 20] as const;
+const CUSTOM_SIZES = [5, 10, 15, 20, 30] as const;
 
 function shortDateTime(iso: string): string {
   const [, m, d] = dayKey(new Date(iso)).split("-");
@@ -52,11 +54,18 @@ export function CoursePractice() {
   const queryClient = useQueryClient();
   const { subject, sid, chapters, failedError, pending } = useCourse(useCourseId());
   const [mixSize, setMixSize] = useState<(typeof SIZES)[number]>(10);
+  const [selectedSkills, setSelectedSkills] = useState<number[]>([]);
+  const [customSize, setCustomSize] = useState<(typeof CUSTOM_SIZES)[number]>(10);
   const sessionsParams = { subject_id: sid, limit: 100 };
   const sessionsQuery = useQuery({
     queryKey: queryKeys.practiceSessions(sessionsParams),
     queryFn: () => listSessions(sessionsParams),
     enabled: subject !== null,
+  });
+  const summaryQuery = useQuery({
+    queryKey: queryKeys.analytics(sid),
+    queryFn: () => getAnalyticsSummary(sid),
+    enabled: subject !== null && sid > 0,
   });
   const startMutation = useMutation<PracticeSessionStartOut, unknown, PracticeSessionCreateIn>({
     mutationFn: startSession,
@@ -91,8 +100,15 @@ export function CoursePractice() {
   const open = sessions.find((s) => s.finished_at === null) ?? null;
   const history = sessions.filter((s) => s.finished_at !== null).slice(0, 15);
   const busy = startMutation.isPending;
+  const shortAdaptive = Boolean(summaryQuery.data?.flags.short_sessions);
+  const adaptiveSize = shortAdaptive ? 5 : 10;
   const start = (payload: Omit<PracticeSessionCreateIn, "subject_id">) => {
     if (!busy) startMutation.mutate({ subject_id: sid, ...payload });
+  };
+  const toggleSkill = (skillId: number) => {
+    setSelectedSkills((prev) =>
+      prev.includes(skillId) ? prev.filter((id) => id !== skillId) : [...prev, skillId]
+    );
   };
 
   return (
@@ -117,11 +133,17 @@ export function CoursePractice() {
           title="Luyện thông minh"
           desc="Hệ thống chọn câu theo bài bạn đang học, bài đến hạn ôn và độ khó vừa sức."
           action={
-            <button type="button" disabled={busy} className={primaryBtn} onClick={() => start({ mode: "adaptive", size: 10 })}>
-              Bắt đầu · 10 câu <ArrowRight />
+            <button type="button" disabled={busy} className={primaryBtn} onClick={() => start({ mode: "adaptive", size: adaptiveSize })}>
+              Bắt đầu · {adaptiveSize} câu <ArrowRight />
             </button>
           }
-        />
+        >
+          {shortAdaptive ? (
+            <p className="rounded-lg border border-gold/35 bg-gold-soft px-3 py-1.5 font-mono text-[10.5px] text-gold">
+              Tự động rút ngắn còn 5 câu/phiên vì gần đây có phiên bỏ dở.
+            </p>
+          ) : null}
+        </ModeCard>
         <ModeCard
           icon={<Icon size={20} d={<path d="M4 19V9M10 19V5M16 19v-7M22 19H2" />} />}
           title="Ôn bài yếu"
@@ -181,12 +203,75 @@ export function CoursePractice() {
         </p>
       ) : null}
       <section className="panel mt-8 overflow-hidden">
-        <div className="flex items-baseline justify-between gap-3 px-6 pt-5 pb-3">
-          <h2 className="font-serif text-[1.4rem] leading-tight font-medium">Luyện theo bài</h2>
-          <span className="font-mono text-[10.5px] text-ink-3">
-            năng lực dự đoán · số câu đã làm
-          </span>
+        <div className="flex flex-wrap items-baseline justify-between gap-3 px-6 pt-5 pb-3">
+          <div>
+            <h2 className="font-serif text-[1.4rem] leading-tight font-medium">Luyện theo bài</h2>
+            <p className="mt-0.5 text-xs text-ink-3">
+              Bấm &ldquo;Luyện 10&rdquo; ở từng bài, hoặc đánh dấu nhiều bài để luyện gộp theo ý muốn.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {weak.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => setSelectedSkills(weak.map((w) => w.skill.id))}
+                className="cursor-pointer rounded-full border border-line bg-paper px-3 py-1 font-mono text-[10.5px] text-ink-2 hover:border-accent hover:text-accent-deep"
+              >
+                Chọn {weak.length} bài yếu
+              </button>
+            ) : null}
+            {selectedSkills.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => setSelectedSkills([])}
+                className="cursor-pointer rounded-full border border-line bg-paper px-3 py-1 font-mono text-[10.5px] text-ink-3 hover:text-ink"
+              >
+                Bỏ chọn ({selectedSkills.length})
+              </button>
+            ) : null}
+          </div>
         </div>
+
+        {selectedSkills.length > 0 ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-accent/25 bg-accent-soft/75 px-6 py-3.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-[11px] font-semibold text-accent-deep uppercase">
+                Đã chọn {selectedSkills.length} bài
+              </span>
+              <span className="text-ink-3">·</span>
+              <span className="font-mono text-[11px] text-ink-2">Số câu:</span>
+              {CUSTOM_SIZES.map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => setCustomSize(n)}
+                  className={`cursor-pointer rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] ${
+                    customSize === n
+                      ? "border-accent bg-accent text-white"
+                      : "border-line bg-paper-2 text-ink-2 hover:border-accent"
+                  }`}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                start({
+                  mode: "practice",
+                  skill_ids: selectedSkills,
+                  size: customSize,
+                })
+              }
+              className={primaryBtn}
+            >
+              Luyện {selectedSkills.length} bài · {customSize} câu <ArrowRight />
+            </button>
+          </div>
+        ) : null}
+
         {chapters.map((c) => (
           <div key={c.no} className="border-t border-line px-6 py-4">
             <div className="mb-2.5 font-mono text-[10.5px] tracking-[0.08em] text-ink-3 uppercase">
@@ -195,11 +280,29 @@ export function CoursePractice() {
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {c.skills.map((v) => {
                 const pct = Math.round(v.pMastery * 100);
+                const checked = selectedSkills.includes(v.skill.id);
                 return (
                   <div
                     key={v.skill.id}
-                    className="flex items-center gap-3 rounded-xl border border-line bg-paper px-4 py-3"
+                    className={`flex items-center gap-3 rounded-xl border px-4 py-3 transition-colors ${
+                      checked
+                        ? "border-accent bg-accent-soft/60"
+                        : "border-line bg-paper"
+                    }`}
                   >
+                    <button
+                      type="button"
+                      onClick={() => toggleSkill(v.skill.id)}
+                      aria-pressed={checked}
+                      aria-label={`Chọn ${v.short} để luyện gộp`}
+                      className={`grid h-5 w-5 flex-none cursor-pointer place-items-center rounded border transition ${
+                        checked
+                          ? "border-accent bg-accent text-white"
+                          : "border-ink-3/60 bg-paper-2 hover:border-accent"
+                      }`}
+                    >
+                      {checked ? <Check size={11} /> : null}
+                    </button>
                     <LevelIcon level={v.level} size={18} />
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-[14px] font-medium">{v.short}</div>

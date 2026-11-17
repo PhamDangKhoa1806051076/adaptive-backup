@@ -96,7 +96,7 @@ export function PracticeSessionView({ sessionId }: { sessionId: number }) {
   const queryClient = useQueryClient();
 
   const [selectedOptionId, setSelectedOptionId] = useState<number | null>(null);
-  const [viewingSubmittedQuestionId, setViewingSubmittedQuestionId] = useState<
+  const [activeQuestionId, setActiveQuestionId] = useState<
     number | null
   >(null);
   const [pendingSubmitAction, setPendingSubmitAction] = useState<
@@ -142,12 +142,13 @@ export function PracticeSessionView({ sessionId }: { sessionId: number }) {
         if (updated && isTestMode(updated.session.mode)) {
           // Thi thử: không hiện đáp án, sang câu kế; làm hết thì nộp bài luôn
           setSelectedOptionId(null);
+          setActiveQuestionId(null);
           if (updated.answers.length >= updated.questions.length) {
             finishMutation.mutate();
           }
           return;
         }
-        setViewingSubmittedQuestionId(answerOut.question_id);
+        setActiveQuestionId(answerOut.question_id);
       },
       onError: (err) => {
         if (axios.isAxiosError(err) && err.response?.status === 409) {
@@ -166,7 +167,7 @@ export function PracticeSessionView({ sessionId }: { sessionId: number }) {
   const finishMutation = useMutation<PracticeSessionFinishOut, unknown, void>({
     mutationFn: () => finishSession(sessionId),
     onSuccess: (finishOut) => {
-      setViewingSubmittedQuestionId(null);
+      setActiveQuestionId(null);
       setSelectedOptionId(null);
       setConfirmFinishEarly(false);
       void queryClient.invalidateQueries({
@@ -209,8 +210,8 @@ export function PracticeSessionView({ sessionId }: { sessionId: number }) {
   const questions = data?.questions ?? [];
 
   const viewingQuestion =
-    viewingSubmittedQuestionId !== null
-      ? questions.find((q) => q.id === viewingSubmittedQuestionId)
+    activeQuestionId !== null
+      ? questions.find((q) => q.id === activeQuestionId)
       : undefined;
   const firstUnansweredQuestion = questions.find(
     (q) => !answersByQuestionId.has(q.id)
@@ -261,6 +262,53 @@ export function PracticeSessionView({ sessionId }: { sessionId: number }) {
     actionInFlightRef.current = true;
     mutateFinish();
   }, [timeUp, isSessionFinished, submitPending, finishPending, finishSucceeded, mutateFinish]);
+
+  // Phím tắt: 1-4 hoặc A-D để chọn đáp án
+  useEffect(() => {
+    if (isSessionFinished || !currentQuestion) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
+        if ((target as HTMLInputElement).type !== "radio") return;
+      }
+      const submitted = isMock ? false : isCurrentQuestionSubmitted;
+      const locked =
+        submitted ||
+        submitMutation.isPending ||
+        finishMutation.isPending ||
+        timeUp;
+      if (locked) return;
+
+      const key = e.key.toUpperCase();
+      const idx =
+        key === "1" || key === "A"
+          ? 0
+          : key === "2" || key === "B"
+            ? 1
+            : key === "3" || key === "C"
+              ? 2
+              : key === "4" || key === "D"
+                ? 3
+                : -1;
+      if (idx >= 0 && idx < currentQuestion.options.length) {
+        e.preventDefault();
+        setSelectedOptionId(currentQuestion.options[idx].id);
+        setConfirmFinishEarly(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    isSessionFinished,
+    currentQuestion,
+    isMock,
+    isCurrentQuestionSubmitted,
+    submitMutation.isPending,
+    finishMutation.isPending,
+    timeUp,
+  ]);
 
   if (sessionQuery.isPending) {
     return (
@@ -469,7 +517,7 @@ export function PracticeSessionView({ sessionId }: { sessionId: number }) {
   };
 
   const handleNextQuestion = () => {
-    setViewingSubmittedQuestionId(null);
+    setActiveQuestionId(null);
     setSelectedOptionId(null);
     setConfirmFinishEarly(false);
     submitMutation.reset();
@@ -480,7 +528,7 @@ export function PracticeSessionView({ sessionId }: { sessionId: number }) {
     submitMutation.isError || finishMutation.isError;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <header className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-5">
         <div>
           <span className="kicker">{sessionTitle}</span>
@@ -489,8 +537,74 @@ export function PracticeSessionView({ sessionId }: { sessionId: number }) {
             <span className="text-ink-3">/{total}</span>
           </h1>
         </div>
-        {secondsLeft !== null ? <MockTimer seconds={secondsLeft} /> : null}
+        <div className="flex flex-wrap items-center gap-3">
+          {data.session.predicted_correct != null ? (
+            <span className="rounded-lg border border-line bg-paper-2 px-3 py-1.5 font-mono text-[11px] text-ink-2">
+              Dự đoán BKT:{" "}
+              <b className="text-ink">
+                {data.session.predicted_correct.toLocaleString("vi-VN", {
+                  maximumFractionDigits: 1,
+                })}
+              </b>
+              /{total} câu
+            </span>
+          ) : null}
+          {secondsLeft !== null ? <MockTimer seconds={secondsLeft} /> : null}
+        </div>
       </header>
+
+      {/* Thanh phiếu câu hỏi trực tiếp */}
+      <nav
+        aria-label="Danh sách câu hỏi trong phiên"
+        className="panel flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+      >
+        <div className="flex flex-wrap items-center gap-1.5">
+          {questions.map((q, idx) => {
+            const ans = answersByQuestionId.get(q.id);
+            const isCurrent = q.id === currentQuestion.id;
+            const lockedInMock = isMock && ans !== undefined && !isCurrent;
+            let pillStyle =
+              "border-line bg-paper text-ink-2 hover:border-accent hover:text-accent-deep";
+            if (ans) {
+              if (isMock) {
+                pillStyle = "border-accent/40 bg-accent-soft text-accent-deep";
+              } else if (ans.selected_option_id === null) {
+                pillStyle = "border-gold/40 bg-gold-soft text-gold";
+              } else if (ans.is_correct) {
+                pillStyle = "border-sage/40 bg-sage-soft text-sage";
+              } else {
+                pillStyle = "border-rose-300 bg-rose-50 text-rose-700";
+              }
+            }
+            if (isCurrent) {
+              pillStyle += " ring-2 ring-accent ring-offset-1 font-semibold";
+            }
+            return (
+              <button
+                key={q.id}
+                type="button"
+                disabled={lockedInMock || isActionLocked}
+                onClick={() => {
+                  setActiveQuestionId(q.id);
+                  setSelectedOptionId(null);
+                  setConfirmFinishEarly(false);
+                }}
+                aria-label={`Câu ${idx + 1}${ans ? " (đã nộp)" : ""}`}
+                aria-current={isCurrent ? "step" : undefined}
+                className={`grid h-8 w-8 place-items-center rounded-lg border font-mono text-[11.5px] transition ${pillStyle} ${
+                  lockedInMock ? "cursor-not-allowed opacity-75" : "cursor-pointer"
+                }`}
+              >
+                {idx + 1}
+              </button>
+            );
+          })}
+        </div>
+        <span className="hidden font-mono text-[10.5px] text-ink-3 md:inline">
+          Phím tắt: <kbd className="kbd-hint">1</kbd>–<kbd className="kbd-hint">4</kbd> chọn ·{" "}
+          <kbd className="kbd-hint">Enter</kbd> nộp / tiếp
+        </span>
+      </nav>
 
       {timeUp ? (
         <Alert variant="info" title="Hết giờ">

@@ -30,7 +30,7 @@ export function Input({
     <div className="w-full">
       <label
         htmlFor={inputId}
-        className="mb-1.5 block text-sm font-medium text-slate-700"
+        className="mono-label mb-1.5 block !text-[10.5px] !text-ink-2"
       >
         {label}
         {required ? (
@@ -44,19 +44,19 @@ export function Input({
         required={required}
         aria-invalid={Boolean(error)}
         aria-describedby={describedBy}
-        className={`block w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500 ${
+        className={`block w-full rounded-xl border bg-paper-2 px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-3/70 transition-colors focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-paper-3 disabled:text-ink-3 ${
           error
             ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20"
-            : "border-slate-300 focus:border-indigo-500 focus:ring-indigo-500/20"
+            : "border-line focus:border-accent focus:ring-accent/20"
         } ${className}`.trim()}
         {...props}
       />
       {error ? (
-        <p id={errorId} role="alert" className="mt-1.5 text-sm text-rose-600">
+        <p id={errorId} role="alert" className="mt-1.5 text-xs font-medium text-rose-600">
           {error}
         </p>
       ) : helperText ? (
-        <p id={helperId} className="mt-1.5 text-xs text-slate-500">
+        <p id={helperId} className="mt-1.5 font-mono text-[11px] text-ink-3">
           {helperText}
         </p>
       ) : null}

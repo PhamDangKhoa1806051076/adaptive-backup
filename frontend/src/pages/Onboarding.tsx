@@ -2,13 +2,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { extractApiErrorMessage } from "../api/errors";
-import { getGoalState, putGoal } from "../api/goals";
+import { getGoalState, getPlan, putGoal } from "../api/goals";
 import { startSession } from "../api/practice";
 import { queryKeys } from "../api/queryKeys";
 import type { GoalIn, GoalStateOut } from "../api/types";
+import { PlanBadge } from "../components/goals/GoalStrip";
 import { Alert } from "../components/ui/Alert";
 import { ArrowRight, Check, primaryBtn } from "../components/ui/concept";
-import { MINUTE_PRESETS, TARGET_PRESETS } from "../lib/goals";
+import { fmt1, MINUTE_PRESETS, TARGET_PRESETS } from "../lib/goals";
 import { useCourse } from "../lib/useCourse";
 
 function Chip({
@@ -147,6 +148,11 @@ export function Onboarding() {
     queryFn: () => getGoalState(sid),
     enabled: subject !== null,
   });
+  const planQuery = useQuery({
+    queryKey: queryKeys.plan(sid),
+    queryFn: () => getPlan(sid),
+    enabled: subject !== null && sid > 0,
+  });
   const [editing, setEditing] = useState(false);
   const placementStart = useMutation({
     mutationFn: () => startSession({ subject_id: sid, mode: "placement" }),
@@ -190,32 +196,48 @@ export function Onboarding() {
       <section className="panel mb-6 p-6">
         <StepHead no={1} title="Mục tiêu" done={hasGoal} />
         {hasGoal && state.goal ? (
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <dl className="flex flex-wrap gap-8 text-sm">
-              <div>
-                <dt className="mono-label !text-[10px]">Mục tiêu</dt>
-                <dd className="font-serif text-[1.6rem]">{state.goal.target_percent}%</dd>
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <dl className="flex flex-wrap gap-8 text-sm">
+                <div>
+                  <dt className="mono-label !text-[10px]">Mục tiêu</dt>
+                  <dd className="font-serif text-[1.6rem]">{state.goal.target_percent}%</dd>
+                </div>
+                <div>
+                  <dt className="mono-label !text-[10px]">Mỗi ngày</dt>
+                  <dd className="font-serif text-[1.6rem]">{state.goal.daily_minutes} phút</dd>
+                </div>
+                <div>
+                  <dt className="mono-label !text-[10px]">Ngày thi</dt>
+                  <dd className="font-serif text-[1.6rem]">
+                    {state.goal.exam_date
+                      ? state.goal.exam_date.split("-").reverse().join("/")
+                      : "–"}
+                  </dd>
+                </div>
+              </dl>
+              <button
+                type="button"
+                onClick={() => setEditing(true)}
+                className="cursor-pointer font-mono text-[11.5px] text-accent-deep hover:underline"
+              >
+                Sửa
+              </button>
+            </div>
+            {planQuery.data && planQuery.data.status !== "no_goal" ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-paper px-4 py-3 text-xs text-ink-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <PlanBadge plan={planQuery.data} />
+                  <span>
+                    Dự đoán hiện tại: <b className="text-ink">{fmt1(planQuery.data.current_percent)}%</b> · Cần luyện khoảng{" "}
+                    <b className="text-ink">{planQuery.data.questions_needed} câu</b> ({planQuery.data.minutes_needed} phút)
+                    {planQuery.data.minutes_needed_per_day !== null
+                      ? ` · trung bình ${planQuery.data.minutes_needed_per_day} phút/ngày đến ngày thi`
+                      : ""}
+                  </span>
+                </div>
               </div>
-              <div>
-                <dt className="mono-label !text-[10px]">Mỗi ngày</dt>
-                <dd className="font-serif text-[1.6rem]">{state.goal.daily_minutes} phút</dd>
-              </div>
-              <div>
-                <dt className="mono-label !text-[10px]">Ngày thi</dt>
-                <dd className="font-serif text-[1.6rem]">
-                  {state.goal.exam_date
-                    ? state.goal.exam_date.split("-").reverse().join("/")
-                    : "–"}
-                </dd>
-              </div>
-            </dl>
-            <button
-              type="button"
-              onClick={() => setEditing(true)}
-              className="cursor-pointer font-mono text-[11.5px] text-accent-deep hover:underline"
-            >
-              Sửa
-            </button>
+            ) : null}
           </div>
         ) : (
           <GoalForm sid={sid} state={state} onSaved={() => setEditing(false)} />

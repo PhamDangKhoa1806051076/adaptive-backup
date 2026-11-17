@@ -18,7 +18,9 @@ interface NavMenuItem {
 
 const NAV_MENU_ITEMS: ReadonlyArray<NavMenuItem> = [
   { to: "/", label: "Trang chủ", end: true },
-  { to: "/courses", label: "Khóa học", also: ["/learn/", "/lessons/", "/practice/"] },
+  { to: "/courses", label: "Khóa học", also: ["/learn/", "/lessons/"] },
+  { to: "/practice", label: "Luyện tập", also: ["/practice/"] },
+  { to: "/bat-dau", label: "Mục tiêu" },
 ];
 
 function navClass(item: NavMenuItem, pathname: string) {
@@ -123,6 +125,23 @@ const RAIL_ICONS: Record<string, ReactNode> = {
       <path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z" />
     </>
   ),
+  "/practice": (
+    <>
+      <path d="M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M6 18l2-2M16 8l2-2" />
+      <circle cx="12" cy="12" r="3" />
+    </>
+  ),
+  "/tests": (
+    <>
+      <circle cx="12" cy="13" r="7" />
+      <path d="M12 10v3.5l2.5 1.5M9.5 3h5" />
+    </>
+  ),
+  "/mastery": (
+    <>
+      <path d="M4 19V11M9.5 19V7M15 19v-5M20 19V4" />
+    </>
+  ),
   "/bat-dau": (
     <>
       <circle cx="12" cy="12" r="8" />
@@ -133,15 +152,21 @@ const RAIL_ICONS: Record<string, ReactNode> = {
 };
 
 const RAIL_ITEMS: ReadonlyArray<NavMenuItem> = [
-  ...NAV_MENU_ITEMS,
-  { to: "/bat-dau", label: "Mục tiêu" },
+  { to: "/", label: "Trang chủ", end: true },
+  { to: "/courses", label: "Khóa học", also: ["/learn/", "/lessons/", "/courses/"] },
+  { to: "/practice", label: "Luyện tập", also: ["/practice/"] },
+  { to: "/tests", label: "Kiểm tra" },
+  { to: "/mastery", label: "Năng lực" },
+  { to: "/bat-dau", label: "Mục tiêu & Đầu vào" },
 ];
 
 function railClass(item: NavMenuItem, pathname: string) {
   return ({ isActive }: { isActive: boolean }) => {
     const on = isActive || (item.also?.some((p) => pathname.startsWith(p)) ?? false);
     return `group relative grid h-[42px] w-[42px] place-items-center rounded-[10px] transition-colors ${
-      on ? "bg-accent-soft text-accent" : "text-ink-3 hover:bg-paper-3 hover:text-ink"
+      on
+        ? "bg-accent-soft text-accent before:absolute before:-left-2.5 before:h-5 before:w-[3px] before:rounded-r before:bg-accent"
+        : "text-ink-3 hover:bg-paper-3 hover:text-ink"
     }`;
   };
 }

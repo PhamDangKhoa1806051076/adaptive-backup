@@ -23,6 +23,7 @@ import type {
   PracticeSessionCreateIn,
   PracticeSessionStartOut,
   PracticeSessionSummaryOut,
+  RecommendationOut,
   TodayOut,
   TodayTaskOut,
 } from "../api/types";
@@ -92,6 +93,18 @@ const URGENT_TAGS: Record<string, string> = {
   EXAM_SOON: "SẮP THI",
 };
 
+const REC_REASON_LABELS: Record<string, { label: string; tone: "urgent" | "normal" }> = {
+  RESUME: { label: "ĐANG DỞ", tone: "urgent" },
+  STUCK: { label: "CẦN XEM LẠI", tone: "urgent" },
+  RUSHING: { label: "LÀM QUÁ NHANH", tone: "urgent" },
+  REVIEW_FIRST: { label: "ƯU TIÊN ÔN", tone: "urgent" },
+  REVIEW_DUE: { label: "ĐẾN HẠN ÔN", tone: "urgent" },
+  CONTINUE: { label: "ĐANG HỌC", tone: "normal" },
+  NEW_LESSON: { label: "BÀI MỚI", tone: "normal" },
+  WEAKEST: { label: "BÀI YẾU NHẤT", tone: "normal" },
+  EARLY_REVIEW: { label: "ÔN SỚM", tone: "normal" },
+};
+
 /** Vì sao hệ thống đưa việc này vào hôm nay, một câu ngắn. */
 function taskReason(
   t: TodayTaskOut,
@@ -138,16 +151,20 @@ function taskReason(
 function TodayPanel({
   today,
   plan,
+  recs,
   skillById,
   busy,
   onRun,
+  onRunRec,
   onExtra,
 }: {
   today: TodayOut | null;
   plan: PlanOut | undefined;
+  recs: RecommendationOut[];
   skillById: Map<number, SkillView>;
   busy: boolean;
   onRun: (t: TodayTaskOut) => void;
+  onRunRec: (r: RecommendationOut) => void;
   onExtra: () => void;
 }) {
   const skillOf = (t: TodayTaskOut) =>
@@ -177,6 +194,7 @@ function TodayPanel({
   const donePct = planned
     ? Math.min(100, Math.round((100 * (today?.done_minutes ?? 0)) / planned))
     : 0;
+  const sortedRecs = [...recs].sort((a, b) => a.rank - b.rank);
 
   return (
     <section className="panel flex flex-col p-6">
@@ -282,6 +300,74 @@ function TodayPanel({
         ) : null}
       </ul>
 
+      {sortedRecs.length > 0 ? (
+        <div className="mt-4 rounded-xl border border-line bg-paper px-4 py-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="mono-label !text-[9.5px]">
+              Gợi ý lộ trình thích ứng (BKT)
+            </span>
+            <span className="font-mono text-[10px] text-ink-3">
+              {sortedRecs.length} lựa chọn
+            </span>
+          </div>
+          <ul className="mt-2 divide-y divide-line-soft">
+            {sortedRecs.map((rec) => {
+              const badge = REC_REASON_LABELS[rec.reason_code] ?? {
+                label: rec.reason_code,
+                tone: "normal" as const,
+              };
+              const actionText =
+                rec.action === "resume"
+                  ? "Làm tiếp"
+                  : rec.action === "lesson"
+                    ? "Xem lý thuyết"
+                    : rec.rank === 0
+                      ? "Luyện thông minh"
+                      : "Luyện bài này";
+              return (
+                <li
+                  key={rec.id}
+                  className="flex flex-wrap items-center justify-between gap-2.5 py-2 first:pt-1 last:pb-0"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={`rounded border px-1.5 py-0.5 font-mono text-[9px] tracking-[0.08em] uppercase ${
+                          badge.tone === "urgent"
+                            ? "border-gold/40 bg-gold-soft text-gold"
+                            : "border-accent/30 bg-accent-soft text-accent-deep"
+                        }`}
+                      >
+                        {badge.label}
+                      </span>
+                      {rec.skill_name ? (
+                        <span className="text-[13px] font-semibold text-ink">
+                          {rec.skill_name}
+                        </span>
+                      ) : null}
+                      {rec.p_mastery !== null ? (
+                        <span className="font-mono text-[10.5px] text-ink-3">
+                          · BKT {Math.round(rec.p_mastery * 100)}%
+                        </span>
+                      ) : null}
+                    </div>
+                    <p className="mt-0.5 text-[12px] text-ink-2">{rec.message}</p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => onRunRec(rec)}
+                    className="cursor-pointer rounded-full border border-accent/40 bg-paper-2 px-3 py-1 font-mono text-[10.5px] font-medium text-accent-deep transition hover:border-accent hover:bg-accent-soft disabled:opacity-50"
+                  >
+                    {actionText} →
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : null}
+
       <p className="mt-auto pt-4 font-mono text-[10.5px] leading-relaxed text-ink-3">
         {plan && plan.status !== "no_goal" ? (
           <>
@@ -320,6 +406,7 @@ function AboutYouPanel({
   lastMock: PracticeSessionSummaryOut | undefined;
 }) {
   const week = summary?.this_week;
+  const flags = summary?.flags;
   const notes = summary ? behaviorNotes(summary) : [];
   const pct =
     plan && plan.target_percent
@@ -331,7 +418,7 @@ function AboutYouPanel({
         ? Math.round(plan.current_percent)
         : 0;
   return (
-    <section className="panel p-6">
+    <section className="panel flex flex-col p-6">
       <span className="mono-label !text-[10px]">Hệ thống ghi nhận về bạn</span>
 
       {/* Dự đoán năng lực */}
@@ -374,8 +461,15 @@ function AboutYouPanel({
 
       {/* Hành vi */}
       <div className="mt-5 border-t border-dashed border-line pt-4">
-        <span className="text-[13px] text-ink-2">Cách bạn học 7 ngày qua</span>
-        <div className="mt-2 grid grid-cols-3 gap-3">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[13px] text-ink-2">Cách bạn học 7 ngày qua</span>
+          {week && week.recommendations_shown > 0 ? (
+            <span className="font-mono text-[10px] text-ink-3">
+              Theo gợi ý {week.recommendations_accepted}/{week.recommendations_shown}
+            </span>
+          ) : null}
+        </div>
+        <div className="mt-2 grid grid-cols-4 gap-3">
           {[
             [week ? `${week.minutes}` : "–", "phút"],
             [
@@ -390,6 +484,12 @@ function AboutYouPanel({
                 : "–",
               "mỗi câu",
             ],
+            [
+              week?.rapid_guess_rate != null
+                ? `${Math.round(week.rapid_guess_rate * 100)}%`
+                : "0%",
+              "đoán nhanh",
+            ],
           ].map(([v, l]) => (
             <div key={l}>
               <div className="font-serif text-[1.25rem] leading-none">{v}</div>
@@ -397,6 +497,54 @@ function AboutYouPanel({
             </div>
           ))}
         </div>
+
+        {flags &&
+        (flags.short_sessions ||
+          flags.review_first ||
+          flags.cramming ||
+          flags.overdue_reviews > 0) ? (
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {flags.short_sessions ? (
+              <span className="rounded border border-gold/40 bg-gold-soft px-2 py-0.5 font-mono text-[10px] text-gold">
+                Phiên ngắn · 5 câu/lượt
+              </span>
+            ) : null}
+            {flags.review_first ? (
+              <span className="rounded border border-gold/40 bg-gold-soft px-2 py-0.5 font-mono text-[10px] text-gold">
+                Ưu tiên ôn ({flags.overdue_reviews} bài quá hạn)
+              </span>
+            ) : flags.overdue_reviews > 0 ? (
+              <span className="rounded border border-line bg-paper px-2 py-0.5 font-mono text-[10px] text-ink-2">
+                {flags.overdue_reviews} bài quá hạn ôn
+              </span>
+            ) : null}
+            {flags.cramming ? (
+              <span className="rounded border border-gold/40 bg-gold-soft px-2 py-0.5 font-mono text-[10px] text-gold">
+                Đang học dồn
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+
+        {flags && flags.rushing_skills.length > 0 ? (
+          <div className="mt-3 rounded-lg border border-gold/30 bg-gold-soft/60 px-3 py-2">
+            <div className="font-mono text-[10px] text-gold uppercase">
+              Cần đọc lại lý thuyết (trả lời quá nhanh):
+            </div>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {flags.rushing_skills.map((r) => (
+                <Link
+                  key={r.skill_id}
+                  to={learnPath({ id: r.skill_id, subject_id: sid }, "ly-thuyet")}
+                  className="rounded-full border border-gold/40 bg-paper-2 px-2.5 py-0.5 text-[11.5px] font-medium text-ink hover:border-accent hover:text-accent-deep"
+                >
+                  {r.skill_name} →
+                </Link>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
         <ul className="mt-3 space-y-1.5">
           {notes.slice(0, 3).map((n) => (
             <li key={n} className="flex gap-2 text-[12.5px] leading-snug">
@@ -415,7 +563,7 @@ function AboutYouPanel({
 
       <Link
         to={`/courses/${sid}/tien-do`}
-        className="mt-4 inline-flex items-center gap-1.5 font-mono text-[11px] text-accent-deep hover:underline"
+        className="mt-auto pt-4 inline-flex items-center gap-1.5 font-mono text-[11px] text-accent-deep hover:underline"
       >
         Xem tiến độ chi tiết <ArrowNE />
       </Link>
@@ -803,6 +951,31 @@ export function Home() {
     if (rec) void acceptRecommendation(rec.id).catch(() => {});
   };
 
+  const runRec = (rec: RecommendationOut) => {
+    void acceptRecommendation(rec.id).catch(() => {});
+    if (rec.action === "resume" && rec.session_id !== null) {
+      navigate(`/practice/sessions/${rec.session_id}`);
+    } else if (rec.action === "lesson" && rec.lesson_id !== null) {
+      const view = rec.skill_id !== null ? skillById.get(rec.skill_id) : undefined;
+      navigate(
+        view ? learnPath(view.skill, "ly-thuyet") : `/lessons/${rec.lesson_id}`
+      );
+    } else if (rec.rank === 0 && rec.action === "practice") {
+      startPractice({
+        subject_id: sid,
+        mode: "adaptive",
+        size: SESSION_SIZE,
+      });
+    } else if (rec.skill_id !== null) {
+      startPractice({
+        subject_id: sid,
+        mode: "practice",
+        skill_ids: [rec.skill_id],
+        size: SESSION_SIZE,
+      });
+    }
+  };
+
   const runTask = (t: TodayTaskOut) => {
     acceptMatching(t);
     if (t.kind === "resume" && t.session_id !== null) {
@@ -903,9 +1076,11 @@ export function Home() {
         <TodayPanel
           today={today}
           plan={planQuery.data}
+          recs={recs}
           skillById={skillById}
           busy={busy}
           onRun={runTask}
+          onRunRec={runRec}
           onExtra={() =>
             startPractice({
               subject_id: sid,

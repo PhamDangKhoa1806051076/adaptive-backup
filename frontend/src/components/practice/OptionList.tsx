@@ -38,19 +38,19 @@ function getOptionContainerClasses({
 }): string {
   if (hasFeedback) {
     if (isCorrect) {
-      return "border-emerald-500 bg-emerald-50 text-emerald-950";
+      return "border-sage bg-sage-soft/80 text-ink";
     }
     if (isSelected) {
-      return "border-rose-500 bg-rose-50 text-rose-950";
+      return "border-rose-400 bg-rose-50/90 text-rose-950";
     }
-    return "border-slate-200 bg-slate-50/70 text-slate-700";
+    return "border-line bg-paper/70 text-ink-2";
   }
 
   if (isSelected) {
-    return "border-indigo-500 bg-indigo-50/70 text-slate-900";
+    return "border-accent bg-accent-soft/80 text-ink shadow-xs";
   }
 
-  return "border-slate-200 bg-white text-slate-800 hover:bg-slate-50";
+  return "border-line bg-paper-2 text-ink hover:border-accent/50 hover:bg-paper";
 }
 
 function OptionStatusBadges({
@@ -68,17 +68,17 @@ function OptionStatusBadges({
     <div className="flex flex-wrap gap-1.5">
       {isSelected ? (
         <span
-          className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+          className={`rounded border px-2 py-0.5 font-mono text-[10px] tracking-[0.06em] uppercase ${
             isCorrect
-              ? "bg-emerald-100 text-emerald-800"
-              : "bg-rose-100 text-rose-800"
+              ? "border-sage/40 bg-sage-soft text-sage"
+              : "border-rose-300 bg-rose-100/80 text-rose-800"
           }`}
         >
           Bạn chọn
         </span>
       ) : null}
       {isCorrect ? (
-        <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">
+        <span className="rounded border border-sage/40 bg-sage-soft px-2 py-0.5 font-mono text-[10px] tracking-[0.06em] text-sage uppercase">
           Đáp án đúng
         </span>
       ) : null}
@@ -88,23 +88,33 @@ function OptionStatusBadges({
 
 function OptionHeader({
   option,
+  index,
   hasFeedback,
   isSelected,
   isCorrect,
+  showShortcut,
 }: {
   option: PracticeOptionOut;
+  index: number;
   hasFeedback: boolean;
   isSelected: boolean;
   isCorrect: boolean;
+  showShortcut?: boolean;
 }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-2">
-      <span className="min-w-0 flex-1 break-words text-sm">
-        <span className="mr-1.5 font-semibold">{`${option.label}.`}</span>
+      <span className="min-w-0 flex-1 break-words text-[14.5px] leading-snug">
+        <span className="mr-2 font-mono text-[12px] font-semibold text-accent-deep">
+          ({option.label})
+        </span>
         <span>{option.content}</span>
       </span>
       {hasFeedback ? (
         <OptionStatusBadges isSelected={isSelected} isCorrect={isCorrect} />
+      ) : showShortcut ? (
+        <kbd className="kbd-hint hidden sm:inline-flex" aria-hidden="true">
+          {index + 1}
+        </kbd>
       ) : null}
     </div>
   );
@@ -124,7 +134,7 @@ export function OptionList(props: OptionListProps) {
     return (
       <fieldset disabled={isRadioLocked} className="space-y-2.5">
         <legend className="sr-only">Chọn đáp án</legend>
-        {options.map((option) => {
+        {options.map((option, index) => {
           const optFeedback = optionFeedbackMap.get(option.id) ?? null;
           const isCorrect = optFeedback?.is_correct ?? false;
           const isSelected = selectedOptionId === option.id;
@@ -132,7 +142,7 @@ export function OptionList(props: OptionListProps) {
           return (
             <label
               key={option.id}
-              className={`block rounded-xl border p-3.5 transition-colors ${
+              className={`block rounded-xl border p-3.5 transition-all duration-150 ${
                 isRadioLocked ? "cursor-default" : "cursor-pointer"
               } ${getOptionContainerClasses({
                 hasFeedback,
@@ -148,17 +158,19 @@ export function OptionList(props: OptionListProps) {
                   checked={isSelected}
                   disabled={isRadioLocked}
                   onChange={() => props.onSelectOption(option.id)}
-                  className="mt-0.5 h-4 w-4 shrink-0 border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                  className="mt-1 h-4 w-4 shrink-0 border-slate-300 text-accent focus:ring-accent"
                 />
-                <div className="min-w-0 flex-1 space-y-1">
+                <div className="min-w-0 flex-1 space-y-1.5">
                   <OptionHeader
                     option={option}
+                    index={index}
                     hasFeedback={hasFeedback}
                     isSelected={isSelected}
                     isCorrect={isCorrect}
+                    showShortcut={!isRadioLocked}
                   />
                   {optFeedback?.rationale ? (
-                    <p className="whitespace-pre-line text-xs leading-relaxed text-slate-700">
+                    <p className="whitespace-pre-line text-xs leading-relaxed text-ink-2">
                       {optFeedback.rationale}
                     </p>
                   ) : null}
@@ -173,7 +185,7 @@ export function OptionList(props: OptionListProps) {
 
   return (
     <div className="space-y-2.5">
-      {options.map((option) => {
+      {options.map((option, index) => {
         const optFeedback = optionFeedbackMap.get(option.id) ?? null;
         const isCorrect = optFeedback?.is_correct ?? false;
         const isSelected = selectedOptionId === option.id;
@@ -189,12 +201,13 @@ export function OptionList(props: OptionListProps) {
           >
             <OptionHeader
               option={option}
+              index={index}
               hasFeedback={hasFeedback}
               isSelected={isSelected}
               isCorrect={isCorrect}
             />
             {optFeedback?.rationale ? (
-              <p className="mt-2 whitespace-pre-line text-xs leading-relaxed text-slate-700">
+              <p className="mt-2 whitespace-pre-line text-xs leading-relaxed text-ink-2">
                 {optFeedback.rationale}
               </p>
             ) : null}

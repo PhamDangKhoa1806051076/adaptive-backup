@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-type AlertVariant = "error" | "success" | "info";
+type AlertVariant = "error" | "success" | "info" | "warning";
 
 interface AlertProps {
   variant?: AlertVariant;
@@ -11,15 +11,17 @@ interface AlertProps {
 }
 
 const VARIANT_CLASSES: Record<AlertVariant, string> = {
-  error: "border-rose-200 bg-rose-50 text-rose-800",
-  success: "border-emerald-200 bg-emerald-50 text-emerald-800",
-  info: "border-sky-200 bg-sky-50 text-sky-800",
+  error: "border-rose-200 bg-rose-50/90 text-rose-900",
+  success: "border-emerald-200 bg-sage-soft text-emerald-900",
+  info: "border-accent/25 bg-accent-soft/75 text-ink",
+  warning: "border-gold/35 bg-gold-soft text-amber-900",
 };
 
 const ICON_COLOR_CLASSES: Record<AlertVariant, string> = {
-  error: "text-rose-500",
-  success: "text-emerald-500",
-  info: "text-sky-500",
+  error: "text-rose-600",
+  success: "text-sage",
+  info: "text-accent",
+  warning: "text-gold",
 };
 
 function AlertIcon({ variant }: { variant: AlertVariant }) {
