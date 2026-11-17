@@ -47,6 +47,7 @@ const Loading = () => (
 function invalidateLearning(queryClient: ReturnType<typeof useQueryClient>) {
   void queryClient.invalidateQueries({ queryKey: queryKeys.lessonsRoot });
   void queryClient.invalidateQueries({ queryKey: queryKeys.recommendationsRoot });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.todayRoot });
 }
 
 /** Video hoặc lý thuyết của một bài: tải nội dung, ghi nhận mở bài, đánh dấu đã học. */

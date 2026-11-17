@@ -181,7 +181,7 @@ export function PracticeSessionView({ sessionId }: { sessionId: number }) {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.recommendationsRoot,
       });
-      for (const root of ["plan", "goal", "units", "analytics"]) {
+      for (const root of ["plan", "goal", "units", "analytics", "today"]) {
         void queryClient.invalidateQueries({ queryKey: [root] });
       }
     },

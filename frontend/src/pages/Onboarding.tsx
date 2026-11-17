@@ -69,6 +69,7 @@ function GoalForm({
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.goal(sid) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.planRoot });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.todayRoot });
       onSaved();
     },
   });

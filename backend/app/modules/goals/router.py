@@ -6,8 +6,8 @@ from sqlalchemy.orm import Session
 from app.core.db import get_db
 from app.core.deps import get_current_user
 from app.models.user import User
-from app.modules.goals import service
-from app.modules.goals.schemas import GoalIn, GoalOut, GoalStateOut, PlanOut
+from app.modules.goals import service, today
+from app.modules.goals.schemas import GoalIn, GoalOut, GoalStateOut, PlanOut, TodayOut
 
 router = APIRouter(prefix="/subjects/{subject_id}", tags=["goals"])
 DB = Annotated[Session, Depends(get_db)]
@@ -41,5 +41,14 @@ def get_plan(subject_id: int, db: DB, user: CurrentUser):
     """Plan toward the goal: predicted score, questions and minutes per day needed."""
     try:
         return service.get_plan(db, user.id, subject_id)
+    except service.NotFoundError as exc:
+        raise _not_found(exc) from None
+
+
+@router.get("/today", response_model=TodayOut)
+def get_today(subject_id: int, db: DB, user: CurrentUser):
+    """Today's task list built from the goal, the path policy and due reviews."""
+    try:
+        return today.get_today(db, user.id, subject_id)
     except service.NotFoundError as exc:
         raise _not_found(exc) from None

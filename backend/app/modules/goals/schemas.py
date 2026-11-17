@@ -59,3 +59,43 @@ class PlanOut(BaseModel):
     mock_expected_correct: float
     mock_expected_sd: float
     mock_size: int
+
+
+TaskKind = Literal["resume", "lesson", "practice", "review", "unit_test", "mock"]
+
+
+class TodayTaskOut(BaseModel):
+    """Một việc trong kế hoạch hôm nay.
+
+    reason: vì sao có việc này (mã lý do của luật lộ trình, hoặc UNIT_READY, EXAM_SOON,
+    WEEKLY_MOCK, GOAL_GAP). done: đã xong trong ngày, tính từ hoạt động thật của người học.
+    """
+
+    key: str
+    kind: TaskKind
+    reason: str
+    skill_id: int | None = None
+    skill_name: str | None = None
+    lesson_id: int | None = None
+    unit_id: int | None = None
+    unit_title: str | None = None
+    session_id: int | None = None
+    size: int | None = None
+    minutes: int
+    done: bool = False
+
+
+class TodayOut(BaseModel):
+    """Kế hoạch hôm nay: dựng một lần mỗi ngày theo mục tiêu, đủ số phút mỗi ngày.
+
+    budget_minutes: số phút mục tiêu hôm nay (phút/ngày đã đặt, cộng thêm khi đang thiếu).
+    """
+
+    subject_id: int
+    day: date
+    budget_minutes: int
+    planned_minutes: int
+    done_minutes: int
+    plan_status: PlanStatus
+    days_left: int | None
+    tasks: list[TodayTaskOut]

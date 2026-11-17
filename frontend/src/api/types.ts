@@ -376,6 +376,40 @@ export interface PlanOut {
   mock_size: number;
 }
 
+export type TodayTaskKind =
+  | "resume"
+  | "lesson"
+  | "practice"
+  | "review"
+  | "unit_test"
+  | "mock";
+
+export interface TodayTaskOut {
+  key: string;
+  kind: TodayTaskKind;
+  reason: string;
+  skill_id: number | null;
+  skill_name: string | null;
+  lesson_id: number | null;
+  unit_id: number | null;
+  unit_title: string | null;
+  session_id: number | null;
+  size: number | null;
+  minutes: number;
+  done: boolean;
+}
+
+export interface TodayOut {
+  subject_id: number;
+  day: string;
+  budget_minutes: number;
+  planned_minutes: number;
+  done_minutes: number;
+  plan_status: PlanStatus;
+  days_left: number | null;
+  tasks: TodayTaskOut[];
+}
+
 // ---------- Phân tích học tập ----------
 
 export interface PeriodMetricsOut {

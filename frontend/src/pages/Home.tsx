@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { getSkills, getSubjects, getUnits } from "../api/content";
 import { extractApiErrorMessage } from "../api/errors";
+import { getToday } from "../api/goals";
 import { getSubjectLessons } from "../api/lessons";
 import { getMastery } from "../api/mastery";
 import { listSessions, startSession } from "../api/practice";
@@ -16,6 +17,7 @@ import type {
   PracticeSessionStartOut,
   PracticeSessionSummaryOut,
   RecommendationOut,
+  TodayTaskOut,
 } from "../api/types";
 import { useAuth } from "../auth/useAuth";
 import { GoalStrip } from "../components/goals/GoalStrip";
@@ -99,8 +101,27 @@ interface TaskView {
   title: string;
   minutes: string;
   tag: string | null;
+  urgent: boolean;
+  done: boolean;
   onClick: () => void;
 }
+
+// Nhãn lý do của từng việc trong kế hoạch hôm nay; nhãn gấp tô màu vàng
+const TODAY_TAGS: Record<string, [string, boolean]> = {
+  RESUME: ["ĐANG DỞ", false],
+  REVIEW_DUE: ["ĐẾN HẠN", true],
+  REVIEW_FIRST: ["ÔN TRƯỚC", true],
+  STUCK: ["XEM LẠI", true],
+  RUSHING: ["CHẬM LẠI", true],
+  EXAM_SOON: ["SẮP THI", true],
+  UNIT_READY: ["ĐỦ ĐIỀU KIỆN", false],
+  WEEKLY_MOCK: ["HẰNG TUẦN", false],
+  NEW_LESSON: ["BÀI MỚI", false],
+  CONTINUE: ["ĐANG HỌC", false],
+  WEAKEST: ["YẾU NHẤT", false],
+  EARLY_REVIEW: ["ÔN SỚM", false],
+  GOAL_GAP: ["BÙ MỤC TIÊU", false],
+};
 
 // ---------- các khối ----------
 
@@ -336,6 +357,11 @@ export function Home() {
     queryFn: () => getRecommendations(sid),
     enabled,
   });
+  const todayQuery = useQuery({
+    queryKey: queryKeys.today(sid),
+    queryFn: () => getToday(sid),
+    enabled,
+  });
   const sessionsParams = { subject_id: sid, limit: 100 };
   const sessionsQuery = useQuery({
     queryKey: queryKeys.practiceSessions(sessionsParams),
@@ -356,6 +382,7 @@ export function Home() {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.recommendationsRoot,
       });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.todayRoot });
       navigate(`/practice/sessions/${res.session.id}`);
     },
   });
@@ -467,36 +494,68 @@ export function Home() {
       return `Ôn tập · ${name}`;
     return rec.rank === 0 ? "Luyện thông minh · 10 câu" : `Luyện · ${name}`;
   };
-  const recMinutes = (rec: RecommendationOut): number => {
-    if (rec.action === "lesson") {
-      const sec = recSkill(rec)?.lesson?.duration_sec;
-      return sec ? Math.max(1, Math.round(sec / 60)) : 8;
+  const today = todayQuery.data ?? null;
+  const taskTitle = (t: TodayTaskOut): string => {
+    const name =
+      (t.skill_id !== null ? skillById.get(t.skill_id)?.short : undefined) ??
+      t.skill_name ??
+      "";
+    switch (t.kind) {
+      case "resume":
+        return "Làm tiếp phiên đang dở";
+      case "lesson":
+        return `Lý thuyết · ${name}`;
+      case "review":
+        return `Ôn tập · ${name} · ${t.size ?? 5} câu`;
+      case "unit_test":
+        return `Kiểm tra chương · ${t.unit_title ?? ""}`;
+      case "mock":
+        return `Thi thử · ${t.size ?? 20} câu`;
+      default:
+        return `Luyện · ${name} · ${t.size ?? SESSION_SIZE} câu`;
     }
-    return rec.action === "resume" ? 5 : 8;
   };
-  const recTag = (rec: RecommendationOut): string | null => {
-    if (rec.reason_code === "REVIEW_DUE") return "ĐẾN HẠN";
-    if (rec.reason_code === "STUCK") return "XEM LẠI";
-    if (rec.reason_code === "RUSHING") return "CHẬM LẠI";
-    if (rec.reason_code === "REVIEW_FIRST") return "ÔN TRƯỚC";
-    return null;
+  const runTask = (t: TodayTaskOut) => {
+    if (t.kind === "resume" && t.session_id !== null) {
+      navigate(`/practice/sessions/${t.session_id}`);
+    } else if (t.kind === "lesson" && t.lesson_id !== null) {
+      const view = t.skill_id !== null ? skillById.get(t.skill_id) : undefined;
+      navigate(view ? learnPath(view.skill, "ly-thuyet") : `/lessons/${t.lesson_id}`);
+    } else if (t.kind === "unit_test" && t.unit_id !== null) {
+      startPractice({
+        subject_id: sid,
+        mode: "unit_test",
+        unit_id: t.unit_id,
+        size: t.size ?? 10,
+      });
+    } else if (t.kind === "mock") {
+      startPractice({ subject_id: sid, mode: "mock", size: t.size ?? 20 });
+    } else if (t.skill_id !== null) {
+      startPractice({
+        subject_id: sid,
+        mode: "practice",
+        skill_ids: [t.skill_id],
+        size: t.size ?? SESSION_SIZE,
+      });
+    }
   };
-
-  const tasks: TaskView[] = recs.slice(0, 3).map((r) => ({
-    key: `rec-${r.id}`,
-    title: recTitle(r),
-    minutes: `${recMinutes(r)}'`,
-    tag: recTag(r),
-    onClick: () => runRecommendation(r),
-  }));
-  const doneToday = sessions.filter(
-    (s) =>
-      s.finished_at !== null &&
-      dayKey(s.finished_at) === dayKey(now)
-  );
-  const totalMinutes = recs
-    .slice(0, 3)
-    .reduce((acc, r) => acc + recMinutes(r), 0);
+  const tasks: TaskView[] = (today?.tasks ?? []).map((t) => {
+    const [tag, urgent] = TODAY_TAGS[t.reason] ?? [null, false];
+    return {
+      key: t.key,
+      title: taskTitle(t),
+      minutes: `${t.minutes}'`,
+      tag,
+      urgent,
+      done: t.done,
+      onClick: () => runTask(t),
+    };
+  });
+  const tasksDone = tasks.filter((t) => t.done).length;
+  const planned = today?.planned_minutes ?? 0;
+  const donePct = planned
+    ? Math.min(100, Math.round((100 * (today?.done_minutes ?? 0)) / planned))
+    : 0;
 
   const mainSkill = main ? recSkill(main) : undefined;
   const headlineFocus =
@@ -555,26 +614,30 @@ export function Home() {
 
           <div className="lg:border-l lg:border-line lg:pl-7">
             <span className="kicker">Việc hôm nay</span>
-            <h3 className="mt-3 mb-2 flex items-baseline justify-between font-serif text-[1.35rem] font-medium italic">
-              {tasks.length} việc · {totalMinutes} phút
-              <small className="font-mono text-[11px] font-normal tracking-wide text-ink-2 not-italic">
-                {doneToday.length > 0 ? `đã xong ${doneToday.length} phiên` : ""}
+            <h3 className="mt-3 mb-1 flex items-baseline justify-between font-serif text-[1.35rem] font-medium">
+              {tasks.length} việc · {planned} phút
+              <small className="font-mono text-[11px] font-normal tracking-wide text-ink-2">
+                {tasksDone}/{tasks.length} xong
               </small>
             </h3>
-            {doneToday.slice(0, 2).map((s) => (
+            <div
+              className="mb-1 h-1 overflow-hidden rounded-full bg-line"
+              role="progressbar"
+              aria-valuenow={donePct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label="Tiến độ việc hôm nay"
+            >
               <div
-                key={`done-${s.id}`}
-                className="flex items-center gap-3 border-b border-dashed border-line py-2.5 text-sm"
-              >
-                <span className="grid h-4 w-4 flex-none place-items-center rounded bg-accent text-white">
-                  <Check />
-                </span>
-                <span className="text-ink-2 line-through decoration-ink-3">
-                  {MODE_LABELS[s.mode]} ·{" "}
-                  {s.correct}/{s.total} câu đúng
-                </span>
-              </div>
-            ))}
+                className="h-full rounded-full bg-accent transition-all"
+                style={{ width: `${donePct}%` }}
+              />
+            </div>
+            {today?.plan_status === "behind" ? (
+              <p className="mb-1 font-mono text-[10.5px] text-gold">
+                Đang thiếu so với mục tiêu · hôm nay {today.budget_minutes} phút
+              </p>
+            ) : null}
             {tasks.map((t) => (
               <button
                 key={t.key}
@@ -583,10 +646,30 @@ export function Home() {
                 disabled={busy}
                 className="group flex w-full cursor-pointer items-center gap-3 border-b border-dashed border-line py-2.5 text-left text-sm"
               >
-                <span className="h-4 w-4 flex-none rounded border-[1.4px] border-ink-3 group-hover:border-accent" />
-                <span className="group-hover:text-accent-deep">{t.title}</span>
-                {t.tag ? (
-                  <span className="rounded border border-gold/40 bg-gold-soft px-1.5 py-0.5 font-mono text-[9px] tracking-[0.1em] text-gold">
+                {t.done ? (
+                  <span className="grid h-4 w-4 flex-none place-items-center rounded bg-accent text-white">
+                    <Check />
+                  </span>
+                ) : (
+                  <span className="h-4 w-4 flex-none rounded border-[1.4px] border-ink-3 group-hover:border-accent" />
+                )}
+                <span
+                  className={
+                    t.done
+                      ? "text-ink-2 line-through decoration-ink-3"
+                      : "group-hover:text-accent-deep"
+                  }
+                >
+                  {t.title}
+                </span>
+                {t.tag && !t.done ? (
+                  <span
+                    className={
+                      t.urgent
+                        ? "rounded border border-gold/40 bg-gold-soft px-1.5 py-0.5 font-mono text-[9px] tracking-[0.1em] whitespace-nowrap text-gold"
+                        : "rounded border border-line px-1.5 py-0.5 font-mono text-[9px] tracking-[0.1em] whitespace-nowrap text-ink-3"
+                    }
+                  >
                     {t.tag}
                   </span>
                 ) : null}
@@ -596,7 +679,9 @@ export function Home() {
               </button>
             ))}
             {tasks.length === 0 ? (
-              <p className="py-2 text-sm text-ink-3">Không có việc nào.</p>
+              <p className="py-2 text-sm text-ink-3">
+                {todayQuery.isPending ? "Đang tải…" : "Không có việc nào."}
+              </p>
             ) : null}
           </div>
         </div>

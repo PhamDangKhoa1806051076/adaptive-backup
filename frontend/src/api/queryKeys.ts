@@ -8,6 +8,8 @@ export const queryKeys = {
   planRoot: ["plan"] as const,
   plan: (subjectId: number) => ["plan", subjectId] as const,
   analytics: (subjectId: number) => ["analytics", subjectId] as const,
+  todayRoot: ["today"] as const,
+  today: (subjectId: number) => ["today", subjectId] as const,
   practiceSession: (id: number) => ["practice", "session", id] as const,
   practiceSessionsRoot: ["practice", "sessions"] as const,
   practiceSessions: (params?: PracticeSessionListParams) =>
