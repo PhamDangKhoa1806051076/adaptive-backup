@@ -64,6 +64,19 @@ def apply_attempt(
     return MasteryUpdate(before=before, after=row.p_mastery, predicted=predicted)
 
 
+def peek_attempt(db: Session, user_id: int, skill: Skill) -> MasteryUpdate:
+    """Năng lực hiện tại, không cập nhật: dùng cho lượt đoán mò (before = after)."""
+    p = db.scalar(
+        select(SkillMastery.p_mastery).where(
+            SkillMastery.user_id == user_id, SkillMastery.skill_id == skill.id
+        )
+    )
+    p = skill.p_init if p is None else p
+    return MasteryUpdate(
+        before=p, after=p, predicted=engine.predict_correct(p, skill.p_guess, skill.p_slip)
+    )
+
+
 def list_subject_mastery(
     db: Session,
     user_id: int,

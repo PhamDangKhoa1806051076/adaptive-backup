@@ -130,6 +130,11 @@ class Attempt(Base):
     )
     is_correct: Mapped[bool] = mapped_column(Boolean)
     time_spent_ms: Mapped[int] = mapped_column(Integer)
+    # Trả lời nhanh hơn ngưỡng đoán mò (xem app/modules/analytics/flags.py). Lượt này được lưu
+    # nhưng không cập nhật BKT và lịch ôn.
+    is_rapid_guess: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=text("false")
+    )
     p_mastery_before: Mapped[float | None] = mapped_column(Float)
     p_mastery_after: Mapped[float | None] = mapped_column(Float)
     predicted_correct: Mapped[float | None] = mapped_column(Float)

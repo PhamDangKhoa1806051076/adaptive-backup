@@ -131,6 +131,8 @@ class SubmitAnswerOut(QuestionFeedbackOut):
     selected_option_rationale: str | None = None
     mastery_before: float | None = None
     mastery_after: float | None = None
+    # Trả lời quá nhanh: lượt được lưu nhưng không tính vào năng lực
+    is_rapid_guess: bool = False
 
 
 class ResultCounts(BaseModel):

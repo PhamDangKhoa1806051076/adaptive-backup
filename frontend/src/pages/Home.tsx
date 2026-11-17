@@ -470,6 +470,8 @@ export function Home() {
   const recTag = (rec: RecommendationOut): string | null => {
     if (rec.reason_code === "REVIEW_DUE") return "ĐẾN HẠN";
     if (rec.reason_code === "STUCK") return "XEM LẠI";
+    if (rec.reason_code === "RUSHING") return "CHẬM LẠI";
+    if (rec.reason_code === "REVIEW_FIRST") return "ÔN TRƯỚC";
     return null;
   };
 

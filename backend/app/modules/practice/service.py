@@ -11,6 +11,8 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.models.activity import Attempt, PracticeMode, PracticeSession, PracticeSessionQuestion
 from app.models.content import Question, QuestionOption, Skill, Subject
+from app.modules.analytics import flags as analytics_flags
+from app.modules.analytics import service as analytics_service
 from app.modules.bkt import service as bkt_service
 from app.modules.path import service as path_service
 from app.modules.practice.schemas import (
@@ -149,6 +151,7 @@ def _to_answer_out(attempt: Attempt, feedback: QuestionFeedbackOut) -> SubmitAns
         options=feedback.options,
         mastery_before=attempt.p_mastery_before,
         mastery_after=attempt.p_mastery_after,
+        is_rapid_guess=attempt.is_rapid_guess,
     )
 
 
@@ -269,7 +272,13 @@ def create_session(
         raise NotFoundError("Không tìm thấy môn học")
 
     if data.mode == PracticeMode.ADAPTIVE:
-        ids = path_service.plan_adaptive_session(db, user_id, data.subject_id, data.size, now)
+        size = data.size
+        if analytics_service.should_shorten_adaptive(
+            db, user_id, data.subject_id, now, closing_open=True
+        ):
+            # Hay bỏ dở phiên: phiên luyện thông minh kế tiếp ngắn lại
+            size = min(size, analytics_service.behavior_config().abandon_short_size)
+        ids = path_service.plan_adaptive_session(db, user_id, data.subject_id, size, now)
         if not ids:
             raise BadRequestError("Chưa có câu hỏi khả dụng cho lựa chọn này")
     else:
@@ -382,10 +391,21 @@ def submit_answer(
     is_correct = bool(selected_option and selected_option.is_correct)
     if is_correct:
         session.correct += 1
+    rapid = analytics_flags.is_rapid_guess(
+        data.time_spent_ms,
+        selected_option is not None,
+        analytics_service.rapid_threshold_for(db, question),
+    )
     try:
-        mastery = bkt_service.apply_attempt(db, user_id, question.skill, is_correct)
-        # Cùng transaction với lượt trả lời và BKT: lỗi thì cả ba cùng rollback.
-        path_service.update_review(db, user_id, question.skill_id, mastery.after, is_correct, now)
+        if rapid:
+            # Đoán mò: lưu lượt nhưng không cập nhật năng lực và lịch ôn
+            mastery = bkt_service.peek_attempt(db, user_id, question.skill)
+        else:
+            mastery = bkt_service.apply_attempt(db, user_id, question.skill, is_correct)
+            # Cùng transaction với lượt trả lời và BKT: lỗi thì cả ba cùng rollback.
+            path_service.update_review(
+                db, user_id, question.skill_id, mastery.after, is_correct, now
+            )
         attempt = Attempt(
             session_id=session.id,
             user_id=user_id,
@@ -394,6 +414,7 @@ def submit_answer(
             selected_option_id=selected_option.id if selected_option else None,
             is_correct=is_correct,
             time_spent_ms=data.time_spent_ms,
+            is_rapid_guess=rapid,
             p_mastery_before=mastery.before,
             p_mastery_after=mastery.after,
             predicted_correct=mastery.predicted,

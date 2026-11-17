@@ -51,3 +51,25 @@ def db():
         with engine.begin() as c:
             for t in reversed(Base.metadata.sorted_tables):
                 c.execute(t.delete())
+
+
+# Test cũ gửi time_spent_ms nhỏ (500–2400 ms) cho gọn. Tắt phát hiện đoán mò mặc định để BKT
+# vẫn cập nhật như trước; test về đoán mò dùng fixture rapid_guess_on.
+_RAPID_SETTINGS = {
+    "RAPID_MIN_MS": 3000,
+    "RAPID_FRACTION": 0.10,
+    "RAPID_DEFAULT_SINGLE_MS": 4000,
+    "RAPID_DEFAULT_PASSAGE_MS": 8000,
+}
+
+
+@pytest.fixture(autouse=True)
+def _rapid_guess_off(monkeypatch):
+    for name in _RAPID_SETTINGS:
+        monkeypatch.setattr(settings, name, 0)
+
+
+@pytest.fixture
+def rapid_guess_on(monkeypatch):
+    for name, value in _RAPID_SETTINGS.items():
+        monkeypatch.setattr(settings, name, value)

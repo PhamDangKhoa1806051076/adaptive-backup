@@ -146,6 +146,8 @@ export interface SubmitAnswerOut extends QuestionFeedbackOut {
   selected_option_rationale: string | null;
   mastery_before: number | null;
   mastery_after: number | null;
+  /** Trả lời quá nhanh: lượt được lưu nhưng không tính vào năng lực */
+  is_rapid_guess: boolean;
 }
 
 export interface ResultCounts {
@@ -265,7 +267,9 @@ export type ReasonCode =
   | "CONTINUE"
   | "NEW_LESSON"
   | "WEAKEST"
-  | "EARLY_REVIEW";
+  | "EARLY_REVIEW"
+  | "RUSHING"
+  | "REVIEW_FIRST";
 
 export type RecommendationAction = "resume" | "lesson" | "practice";
 

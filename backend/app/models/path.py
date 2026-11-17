@@ -31,6 +31,8 @@ class ReasonCode(enum.StrEnum):
     NEW_LESSON = "NEW_LESSON"  # kỹ năng yếu nhất, bài giảng chưa mở
     WEAKEST = "WEAKEST"  # kỹ năng yếu nhất, bài giảng đã mở
     EARLY_REVIEW = "EARLY_REVIEW"  # mọi kỹ năng đã thành thạo, ôn sớm
+    RUSHING = "RUSHING"  # làm quá nhanh (đoán mò) ở một kỹ năng: xem lại bài giảng
+    REVIEW_FIRST = "REVIEW_FIRST"  # quá nhiều kỹ năng quá hạn ôn: ôn trước, tạm dừng bài mới
 
 
 class SkillReview(Base):

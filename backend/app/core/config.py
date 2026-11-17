@@ -28,6 +28,25 @@ class Settings(BaseSettings):
     ADAPTIVE_REVIEW_EVERY: int = 3
     ADAPTIVE_EASY_BELOW: float = 0.4
     ADAPTIVE_MEDIUM_BELOW: float = 0.7
+    # Cờ hành vi (app/modules/analytics/flags.py)
+    APP_TIMEZONE: str = "Asia/Ho_Chi_Minh"  # ranh giới ngày khi đếm ngày học
+    RAPID_MIN_MS: int = 3000
+    RAPID_FRACTION: float = 0.10
+    RAPID_MIN_SAMPLES: int = 20
+    RAPID_DEFAULT_SINGLE_MS: int = 4000  # câu lẻ (Part 5) khi chưa đủ dữ liệu
+    RAPID_DEFAULT_PASSAGE_MS: int = 8000  # câu theo đoạn văn (Part 6)
+    RUSHING_WINDOW: int = 10
+    RUSHING_MIN_RATE: float = 0.3
+    ABANDON_IDLE_MINUTES: int = 30
+    ABANDON_LOOKBACK: int = 3
+    ABANDON_MIN_COUNT: int = 2
+    ABANDON_SHORT_SIZE: int = 5
+    CRAM_WINDOW_DAYS: int = 14
+    CRAM_MIN_ATTEMPTS: int = 30
+    CRAM_MIN_SHARE: float = 0.6
+    CRAM_MAX_ACTIVE_DAYS: int = 2
+    OVERDUE_GRACE_DAYS: int = 2
+    OVERDUE_BLOCK_COUNT: int = 3
 
 
 settings = Settings()
