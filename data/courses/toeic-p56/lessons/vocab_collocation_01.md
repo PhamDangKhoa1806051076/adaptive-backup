@@ -59,7 +59,19 @@ Khi bốn phương án **cùng từ loại** (bốn động từ, bốn tính t�
 | remind / remember | *remind somebody to do* là nhắc ai; *remember* là nhớ |
 | expand / extend | *expand* là mở rộng quy mô; *extend* là kéo dài (thời hạn) |
 
-## 7. Tóm tắt
+## 7. make hay do
+
+Video của bài nói kỹ về cặp này, vì Part 5 hay cho cả hai làm phương án.
+
+| make (tạo ra, quyết định) | do (làm việc, nhiệm vụ) |
+|---|---|
+| make a decision, a reservation, a payment | do business, do research |
+| make an appointment, a complaint, a profit | do a job, do your best |
+| make progress, make changes | do the paperwork, do an assignment |
+
+Mẹo: kết quả là một thứ mới được tạo ra (quyết định, lịch hẹn, thay đổi) thì nghiêng về *make*; công việc, nhiệm vụ nói chung thì nghiêng về *do*. Gặp cụm lạ thì học thuộc theo cụm.
+
+## 8. Tóm tắt
 
 1. Cùng từ loại thì chọn theo nghĩa và từ đi kèm.
 2. Học theo cụm: động từ + danh từ, từ + giới từ, cụm cố định.

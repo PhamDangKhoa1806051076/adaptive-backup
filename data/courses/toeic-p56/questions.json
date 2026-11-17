@@ -1483,5 +1483,4640 @@
       }
     ],
     "explanation": "Trong 'look forward to', 'to' là giới từ nên theo sau là V-ing: 'look forward to welcoming you'."
+  },
+  {
+    "code": "p5_noun_006",
+    "skill": "pos_noun",
+    "difficulty": 1,
+    "content": "The ------- of the annual sales conference has been changed to Hall C.",
+    "options": [
+      {
+        "text": "locate",
+        "correct": false,
+        "rationale": "Động từ, không đứng sau 'The'"
+      },
+      {
+        "text": "location",
+        "correct": true,
+        "rationale": "Danh từ (địa điểm), đứng sau 'The' và trước 'of'"
+      },
+      {
+        "text": "locally",
+        "correct": false,
+        "rationale": "Trạng từ"
+      },
+      {
+        "text": "located",
+        "correct": false,
+        "rationale": "Phân từ, không làm chủ ngữ"
+      }
+    ],
+    "explanation": "Giữa 'The' và 'of' cần danh từ: 'the location of the conference' (địa điểm hội nghị)."
+  },
+  {
+    "code": "p5_noun_007",
+    "skill": "pos_noun",
+    "difficulty": 1,
+    "content": "Ms. Ortiz received an ------- to speak at the regional business forum.",
+    "options": [
+      {
+        "text": "invite",
+        "correct": false,
+        "rationale": "Động từ"
+      },
+      {
+        "text": "invited",
+        "correct": false,
+        "rationale": "Phân từ"
+      },
+      {
+        "text": "invitation",
+        "correct": true,
+        "rationale": "Danh từ số ít, đứng sau 'an'"
+      },
+      {
+        "text": "inviting",
+        "correct": false,
+        "rationale": "Tính từ/V-ing, không đứng một mình sau 'an'"
+      }
+    ],
+    "explanation": "Sau mạo từ 'an' cần danh từ: 'an invitation to speak' (lời mời phát biểu)."
+  },
+  {
+    "code": "p5_noun_008",
+    "skill": "pos_noun",
+    "difficulty": 2,
+    "content": "All visitors must show valid ------- at the security desk.",
+    "options": [
+      {
+        "text": "identify",
+        "correct": false,
+        "rationale": "Động từ"
+      },
+      {
+        "text": "identifiable",
+        "correct": false,
+        "rationale": "Tính từ"
+      },
+      {
+        "text": "identified",
+        "correct": false,
+        "rationale": "Phân từ"
+      },
+      {
+        "text": "identification",
+        "correct": true,
+        "rationale": "Danh từ (giấy tờ tùy thân), đứng sau tính từ 'valid'"
+      }
+    ],
+    "explanation": "Sau tính từ 'valid' cần danh từ làm tân ngữ của 'show': 'valid identification'."
+  },
+  {
+    "code": "p5_noun_009",
+    "skill": "pos_noun",
+    "difficulty": 2,
+    "content": "The company hired three new ------- to handle customer inquiries.",
+    "options": [
+      {
+        "text": "assistants",
+        "correct": true,
+        "rationale": "Danh từ số nhiều chỉ người, hợp với 'three'"
+      },
+      {
+        "text": "assistance",
+        "correct": false,
+        "rationale": "Danh từ không đếm được (sự hỗ trợ), không đi với 'three'"
+      },
+      {
+        "text": "assist",
+        "correct": false,
+        "rationale": "Động từ"
+      },
+      {
+        "text": "assisted",
+        "correct": false,
+        "rationale": "Quá khứ/phân từ"
+      }
+    ],
+    "explanation": "'three new' cần danh từ đếm được số nhiều; người được tuyển là 'assistants', không phải 'assistance'."
+  },
+  {
+    "code": "p5_noun_010",
+    "skill": "pos_noun",
+    "difficulty": 2,
+    "content": "Thank you for your ------- during the system upgrade last weekend.",
+    "options": [
+      {
+        "text": "patient",
+        "correct": false,
+        "rationale": "Tính từ, hoặc danh từ nghĩa 'bệnh nhân'"
+      },
+      {
+        "text": "patiently",
+        "correct": false,
+        "rationale": "Trạng từ"
+      },
+      {
+        "text": "patients",
+        "correct": false,
+        "rationale": "Danh từ nghĩa 'các bệnh nhân', sai nghĩa"
+      },
+      {
+        "text": "patience",
+        "correct": true,
+        "rationale": "Danh từ (sự kiên nhẫn)"
+      }
+    ],
+    "explanation": "Sau 'your' cần danh từ; về nghĩa là cảm ơn 'sự kiên nhẫn' (patience). 'patients' là bẫy cùng cách đọc."
+  },
+  {
+    "code": "p5_noun_011",
+    "skill": "pos_noun",
+    "difficulty": 1,
+    "content": "Customers can request a full ------- within 30 days of purchase.",
+    "options": [
+      {
+        "text": "refund",
+        "correct": true,
+        "rationale": "Danh từ (khoản hoàn tiền), đứng sau 'a full'"
+      },
+      {
+        "text": "refundable",
+        "correct": false,
+        "rationale": "Tính từ"
+      },
+      {
+        "text": "refunded",
+        "correct": false,
+        "rationale": "Phân từ"
+      },
+      {
+        "text": "refunding",
+        "correct": false,
+        "rationale": "V-ing, không đứng sau 'a full' ở đây"
+      }
+    ],
+    "explanation": "Sau 'a full' (mạo từ + tính từ) cần danh từ: 'a full refund' (hoàn tiền toàn bộ)."
+  },
+  {
+    "code": "p5_noun_012",
+    "skill": "pos_noun",
+    "difficulty": 3,
+    "content": "The hiring committee will interview each ------- who passed the written test.",
+    "options": [
+      {
+        "text": "apply",
+        "correct": false,
+        "rationale": "Động từ"
+      },
+      {
+        "text": "applicable",
+        "correct": false,
+        "rationale": "Tính từ (có thể áp dụng)"
+      },
+      {
+        "text": "application",
+        "correct": false,
+        "rationale": "Danh từ chỉ vật (đơn), không đi với 'who' và 'interview'"
+      },
+      {
+        "text": "applicant",
+        "correct": true,
+        "rationale": "Danh từ chỉ người (ứng viên)"
+      }
+    ],
+    "explanation": "Sau 'each' cần danh từ số ít. Người được phỏng vấn và đi với 'who' là 'applicant', không phải 'application'."
+  },
+  {
+    "code": "p5_noun_013",
+    "skill": "pos_noun",
+    "difficulty": 2,
+    "content": "Mr. Chen has extensive ------- in international marketing.",
+    "options": [
+      {
+        "text": "experienced",
+        "correct": false,
+        "rationale": "Tính từ"
+      },
+      {
+        "text": "experience",
+        "correct": true,
+        "rationale": "Danh từ (kinh nghiệm), đứng sau tính từ 'extensive'"
+      },
+      {
+        "text": "experiencing",
+        "correct": false,
+        "rationale": "V-ing"
+      },
+      {
+        "text": "experiential",
+        "correct": false,
+        "rationale": "Tính từ"
+      }
+    ],
+    "explanation": "Sau tính từ 'extensive' cần danh từ: 'extensive experience in' (nhiều kinh nghiệm về)."
+  },
+  {
+    "code": "p5_noun_014",
+    "skill": "pos_noun",
+    "difficulty": 2,
+    "content": "The ------- of the two companies is expected to be completed by the end of the year.",
+    "options": [
+      {
+        "text": "merge",
+        "correct": false,
+        "rationale": "Động từ"
+      },
+      {
+        "text": "merged",
+        "correct": false,
+        "rationale": "Phân từ"
+      },
+      {
+        "text": "merger",
+        "correct": true,
+        "rationale": "Danh từ (vụ sáp nhập)"
+      },
+      {
+        "text": "merging",
+        "correct": false,
+        "rationale": "V-ing; có danh từ thật thì ưu tiên danh từ"
+      }
+    ],
+    "explanation": "Giữa 'The' và 'of' cần danh từ; 'merger' là danh từ chỉ vụ sáp nhập."
+  },
+  {
+    "code": "p5_noun_015",
+    "skill": "pos_noun",
+    "difficulty": 3,
+    "content": "Due to a lack of -------, the community garden project was postponed until spring.",
+    "options": [
+      {
+        "text": "fund",
+        "correct": false,
+        "rationale": "Danh từ đếm được số ít, cần mạo từ; sai ở đây"
+      },
+      {
+        "text": "funded",
+        "correct": false,
+        "rationale": "Phân từ"
+      },
+      {
+        "text": "fundable",
+        "correct": false,
+        "rationale": "Tính từ"
+      },
+      {
+        "text": "funding",
+        "correct": true,
+        "rationale": "Danh từ không đếm được (nguồn kinh phí)"
+      }
+    ],
+    "explanation": "Sau giới từ 'of' cần danh từ. 'fund' số ít phải có mạo từ; 'funding' không đếm được nên đứng một mình được."
+  },
+  {
+    "code": "p5_noun_016",
+    "skill": "pos_noun",
+    "difficulty": 1,
+    "content": "Please read the safety ------- before using the new equipment.",
+    "options": [
+      {
+        "text": "instructions",
+        "correct": true,
+        "rationale": "Danh từ, tạo cụm 'safety instructions'"
+      },
+      {
+        "text": "instruct",
+        "correct": false,
+        "rationale": "Động từ"
+      },
+      {
+        "text": "instructive",
+        "correct": false,
+        "rationale": "Tính từ"
+      },
+      {
+        "text": "instructed",
+        "correct": false,
+        "rationale": "Phân từ"
+      }
+    ],
+    "explanation": "'the safety -------' là cụm danh từ ghép: 'safety instructions' (hướng dẫn an toàn)."
+  },
+  {
+    "code": "p5_noun_017",
+    "skill": "pos_noun",
+    "difficulty": 2,
+    "content": "The new software has greatly improved the ------- of our accounting team.",
+    "options": [
+      {
+        "text": "efficient",
+        "correct": false,
+        "rationale": "Tính từ"
+      },
+      {
+        "text": "efficiently",
+        "correct": false,
+        "rationale": "Trạng từ"
+      },
+      {
+        "text": "efficiency",
+        "correct": true,
+        "rationale": "Danh từ (hiệu suất)"
+      },
+      {
+        "text": "more efficient",
+        "correct": false,
+        "rationale": "Tính từ so sánh hơn"
+      }
+    ],
+    "explanation": "Giữa 'the' và 'of' cần danh từ: 'the efficiency of our team'."
+  },
+  {
+    "code": "p5_noun_018",
+    "skill": "pos_noun",
+    "difficulty": 3,
+    "content": "Our ------- will be in the lobby to answer any questions about the tour.",
+    "options": [
+      {
+        "text": "represent",
+        "correct": false,
+        "rationale": "Động từ"
+      },
+      {
+        "text": "representation",
+        "correct": false,
+        "rationale": "Danh từ chỉ việc đại diện, không đứng ở sảnh trả lời câu hỏi"
+      },
+      {
+        "text": "representing",
+        "correct": false,
+        "rationale": "V-ing"
+      },
+      {
+        "text": "representative",
+        "correct": true,
+        "rationale": "Danh từ chỉ người (người đại diện)"
+      }
+    ],
+    "explanation": "Sau 'Our' cần danh từ; người đứng ở sảnh trả lời câu hỏi là 'representative' (đuôi -ive nhưng là danh từ chỉ người)."
+  },
+  {
+    "code": "p5_noun_019",
+    "skill": "pos_noun",
+    "difficulty": 1,
+    "content": "There has been a sharp ------- in online sales since January.",
+    "options": [
+      {
+        "text": "increasingly",
+        "correct": false,
+        "rationale": "Trạng từ"
+      },
+      {
+        "text": "increase",
+        "correct": true,
+        "rationale": "Danh từ (sự tăng), đứng sau 'a sharp'"
+      },
+      {
+        "text": "increased",
+        "correct": false,
+        "rationale": "Phân từ"
+      },
+      {
+        "text": "to increase",
+        "correct": false,
+        "rationale": "Động từ nguyên mẫu"
+      }
+    ],
+    "explanation": "Sau 'a sharp' cần danh từ: 'a sharp increase in' (sự tăng mạnh về)."
+  },
+  {
+    "code": "p5_noun_020",
+    "skill": "pos_noun",
+    "difficulty": 3,
+    "content": "Participants who complete the course will receive a certificate of -------.",
+    "options": [
+      {
+        "text": "complete",
+        "correct": false,
+        "rationale": "Động từ/tính từ"
+      },
+      {
+        "text": "completely",
+        "correct": false,
+        "rationale": "Trạng từ"
+      },
+      {
+        "text": "completion",
+        "correct": true,
+        "rationale": "Danh từ (sự hoàn thành)"
+      },
+      {
+        "text": "completed",
+        "correct": false,
+        "rationale": "Phân từ"
+      }
+    ],
+    "explanation": "Sau giới từ 'of' cần danh từ: 'certificate of completion' (chứng nhận hoàn thành)."
+  },
+  {
+    "code": "p5_adverb_006",
+    "skill": "pos_adverb",
+    "difficulty": 1,
+    "content": "Please drive ------- in the parking area, as many pedestrians use it.",
+    "options": [
+      {
+        "text": "slowly",
+        "correct": true,
+        "rationale": "Trạng từ bổ nghĩa cho 'drive'"
+      },
+      {
+        "text": "slow",
+        "correct": false,
+        "rationale": "Tính từ"
+      },
+      {
+        "text": "slower",
+        "correct": false,
+        "rationale": "Tính từ so sánh"
+      },
+      {
+        "text": "slowness",
+        "correct": false,
+        "rationale": "Danh từ"
+      }
+    ],
+    "explanation": "Bổ nghĩa cho động từ 'drive' cần trạng từ: 'drive slowly'."
+  },
+  {
+    "code": "p5_adverb_007",
+    "skill": "pos_adverb",
+    "difficulty": 1,
+    "content": "The renovation was ------- completed ahead of schedule.",
+    "options": [
+      {
+        "text": "success",
+        "correct": false,
+        "rationale": "Danh từ"
+      },
+      {
+        "text": "successful",
+        "correct": false,
+        "rationale": "Tính từ"
+      },
+      {
+        "text": "successfully",
+        "correct": true,
+        "rationale": "Trạng từ, đứng giữa 'was' và V3"
+      },
+      {
+        "text": "succeed",
+        "correct": false,
+        "rationale": "Động từ"
+      }
+    ],
+    "explanation": "Giữa trợ động từ 'was' và phân từ 'completed' cần trạng từ: 'was successfully completed'."
+  },
+  {
+    "code": "p5_adverb_008",
+    "skill": "pos_adverb",
+    "difficulty": 2,
+    "content": "The prices at the new café are ------- reasonable for the downtown area.",
+    "options": [
+      {
+        "text": "surprise",
+        "correct": false,
+        "rationale": "Danh từ/động từ"
+      },
+      {
+        "text": "surprised",
+        "correct": false,
+        "rationale": "Tính từ chỉ cảm xúc của người"
+      },
+      {
+        "text": "surprising",
+        "correct": false,
+        "rationale": "Tính từ, không đứng trước tính từ khác ở đây"
+      },
+      {
+        "text": "surprisingly",
+        "correct": true,
+        "rationale": "Trạng từ bổ nghĩa cho tính từ 'reasonable'"
+      }
+    ],
+    "explanation": "Trước tính từ 'reasonable' cần trạng từ: 'surprisingly reasonable' (rẻ hợp lý đến bất ngờ)."
+  },
+  {
+    "code": "p5_adverb_009",
+    "skill": "pos_adverb",
+    "difficulty": 2,
+    "content": "Ms. Novak ------- checks her e-mail before the morning meeting.",
+    "options": [
+      {
+        "text": "usual",
+        "correct": false,
+        "rationale": "Tính từ"
+      },
+      {
+        "text": "usually",
+        "correct": true,
+        "rationale": "Trạng từ tần suất, đứng trước động từ thường"
+      },
+      {
+        "text": "usage",
+        "correct": false,
+        "rationale": "Danh từ"
+      },
+      {
+        "text": "used",
+        "correct": false,
+        "rationale": "Phân từ"
+      }
+    ],
+    "explanation": "Trạng từ tần suất đứng trước động từ thường: 'usually checks'."
+  },
+  {
+    "code": "p5_adverb_010",
+    "skill": "pos_adverb",
+    "difficulty": 2,
+    "content": "The quarterly report must be reviewed ------- before it is sent to the board.",
+    "options": [
+      {
+        "text": "through",
+        "correct": false,
+        "rationale": "Giới từ"
+      },
+      {
+        "text": "thorough",
+        "correct": false,
+        "rationale": "Tính từ"
+      },
+      {
+        "text": "thoroughly",
+        "correct": true,
+        "rationale": "Trạng từ bổ nghĩa cho 'be reviewed'"
+      },
+      {
+        "text": "thoroughness",
+        "correct": false,
+        "rationale": "Danh từ"
+      }
+    ],
+    "explanation": "Sau động từ bị động 'be reviewed' cần trạng từ chỉ cách thức: 'reviewed thoroughly' (xem kỹ)."
+  },
+  {
+    "code": "p5_adverb_011",
+    "skill": "pos_adverb",
+    "difficulty": 3,
+    "content": "The training manual has been ------- revised to reflect the new procedures.",
+    "options": [
+      {
+        "text": "extend",
+        "correct": false,
+        "rationale": "Động từ"
+      },
+      {
+        "text": "extensive",
+        "correct": false,
+        "rationale": "Tính từ"
+      },
+      {
+        "text": "extension",
+        "correct": false,
+        "rationale": "Danh từ"
+      },
+      {
+        "text": "extensively",
+        "correct": true,
+        "rationale": "Trạng từ, đứng giữa 'has been' và V3"
+      }
+    ],
+    "explanation": "Giữa 'has been' và 'revised' cần trạng từ: 'has been extensively revised' (được sửa nhiều)."
+  },
+  {
+    "code": "p5_adverb_012",
+    "skill": "pos_adverb",
+    "difficulty": 3,
+    "content": "The team worked ------- to finish the project on time.",
+    "options": [
+      {
+        "text": "hard",
+        "correct": true,
+        "rationale": "Trạng từ (chăm chỉ), cùng dạng với tính từ"
+      },
+      {
+        "text": "hardly",
+        "correct": false,
+        "rationale": "Trạng từ nghĩa 'hầu như không', sai nghĩa"
+      },
+      {
+        "text": "hardness",
+        "correct": false,
+        "rationale": "Danh từ"
+      },
+      {
+        "text": "harden",
+        "correct": false,
+        "rationale": "Động từ"
+      }
+    ],
+    "explanation": "'hard' vừa là tính từ vừa là trạng từ. 'hardly' nghĩa là 'hầu như không', trái nghĩa với việc kịp tiến độ."
+  },
+  {
+    "code": "p5_adverb_013",
+    "skill": "pos_adverb",
+    "difficulty": 1,
+    "content": "Mr. Lopez answered every question ------- during the interview.",
+    "options": [
+      {
+        "text": "confident",
+        "correct": false,
+        "rationale": "Tính từ"
+      },
+      {
+        "text": "confidence",
+        "correct": false,
+        "rationale": "Danh từ"
+      },
+      {
+        "text": "confidently",
+        "correct": true,
+        "rationale": "Trạng từ bổ nghĩa cho 'answered'"
+      },
+      {
+        "text": "confide",
+        "correct": false,
+        "rationale": "Động từ"
+      }
+    ],
+    "explanation": "Câu đã đủ chủ ngữ, động từ, tân ngữ; chỗ trống sau tân ngữ cần trạng từ: 'answered every question confidently'."
+  },
+  {
+    "code": "p5_adverb_014",
+    "skill": "pos_adverb",
+    "difficulty": 2,
+    "content": "The store is ------- located near the subway station.",
+    "options": [
+      {
+        "text": "convenient",
+        "correct": false,
+        "rationale": "Tính từ"
+      },
+      {
+        "text": "conveniently",
+        "correct": true,
+        "rationale": "Trạng từ bổ nghĩa cho 'located'"
+      },
+      {
+        "text": "convenience",
+        "correct": false,
+        "rationale": "Danh từ"
+      },
+      {
+        "text": "convene",
+        "correct": false,
+        "rationale": "Động từ"
+      }
+    ],
+    "explanation": "Giữa 'is' và phân từ 'located' cần trạng từ: 'conveniently located' (nằm ở vị trí thuận tiện)."
+  },
+  {
+    "code": "p5_adverb_015",
+    "skill": "pos_adverb",
+    "difficulty": 3,
+    "content": "-------, the shipment arrived one day earlier than expected.",
+    "options": [
+      {
+        "text": "Fortune",
+        "correct": false,
+        "rationale": "Danh từ"
+      },
+      {
+        "text": "Fortunate",
+        "correct": false,
+        "rationale": "Tính từ"
+      },
+      {
+        "text": "Fortunately",
+        "correct": true,
+        "rationale": "Trạng từ bổ nghĩa cho cả câu"
+      },
+      {
+        "text": "Fortunes",
+        "correct": false,
+        "rationale": "Danh từ số nhiều"
+      }
+    ],
+    "explanation": "Đầu câu, trước dấu phẩy, cần trạng từ bổ nghĩa cho cả câu: 'Fortunately, ...' (May mắn là...)."
+  },
+  {
+    "code": "p5_adverb_016",
+    "skill": "pos_adverb",
+    "difficulty": 2,
+    "content": "The new model sells ------- well in Asian markets.",
+    "options": [
+      {
+        "text": "particular",
+        "correct": false,
+        "rationale": "Tính từ"
+      },
+      {
+        "text": "particulars",
+        "correct": false,
+        "rationale": "Danh từ (chi tiết)"
+      },
+      {
+        "text": "particularity",
+        "correct": false,
+        "rationale": "Danh từ"
+      },
+      {
+        "text": "particularly",
+        "correct": true,
+        "rationale": "Trạng từ bổ nghĩa cho trạng từ 'well'"
+      }
+    ],
+    "explanation": "Trước trạng từ 'well' cần một trạng từ khác: 'particularly well' (đặc biệt tốt)."
+  },
+  {
+    "code": "p5_adverb_017",
+    "skill": "pos_adverb",
+    "difficulty": 1,
+    "content": "The manager spoke ------- so that everyone in the hall could hear her.",
+    "options": [
+      {
+        "text": "clearly",
+        "correct": true,
+        "rationale": "Trạng từ bổ nghĩa cho 'spoke'"
+      },
+      {
+        "text": "clear",
+        "correct": false,
+        "rationale": "Tính từ"
+      },
+      {
+        "text": "clearance",
+        "correct": false,
+        "rationale": "Danh từ"
+      },
+      {
+        "text": "clarity",
+        "correct": false,
+        "rationale": "Danh từ"
+      }
+    ],
+    "explanation": "Bổ nghĩa cho động từ 'spoke' cần trạng từ: 'spoke clearly'."
+  },
+  {
+    "code": "p5_adverb_018",
+    "skill": "pos_adverb",
+    "difficulty": 2,
+    "content": "Ticket sales have risen ------- since the festival was advertised on television.",
+    "options": [
+      {
+        "text": "dramatic",
+        "correct": false,
+        "rationale": "Tính từ"
+      },
+      {
+        "text": "drama",
+        "correct": false,
+        "rationale": "Danh từ"
+      },
+      {
+        "text": "dramatize",
+        "correct": false,
+        "rationale": "Động từ"
+      },
+      {
+        "text": "dramatically",
+        "correct": true,
+        "rationale": "Trạng từ bổ nghĩa cho 'have risen'"
+      }
+    ],
+    "explanation": "Sau động từ nội động 'have risen' cần trạng từ: 'have risen dramatically' (tăng mạnh)."
+  },
+  {
+    "code": "p5_adverb_019",
+    "skill": "pos_adverb",
+    "difficulty": 2,
+    "content": "The conference room is ------- available on Fridays.",
+    "options": [
+      {
+        "text": "general",
+        "correct": false,
+        "rationale": "Tính từ"
+      },
+      {
+        "text": "generalize",
+        "correct": false,
+        "rationale": "Động từ"
+      },
+      {
+        "text": "generally",
+        "correct": true,
+        "rationale": "Trạng từ bổ nghĩa cho tính từ 'available'"
+      },
+      {
+        "text": "generality",
+        "correct": false,
+        "rationale": "Danh từ"
+      }
+    ],
+    "explanation": "Trước tính từ 'available' cần trạng từ: 'generally available' (thường còn trống)."
+  },
+  {
+    "code": "p5_adverb_020",
+    "skill": "pos_adverb",
+    "difficulty": 3,
+    "content": "The two proposals are ------- similar, so the committee needs more time to choose.",
+    "options": [
+      {
+        "text": "remarkable",
+        "correct": false,
+        "rationale": "Tính từ"
+      },
+      {
+        "text": "remarkably",
+        "correct": true,
+        "rationale": "Trạng từ bổ nghĩa cho tính từ 'similar'"
+      },
+      {
+        "text": "remark",
+        "correct": false,
+        "rationale": "Danh từ/động từ"
+      },
+      {
+        "text": "remarked",
+        "correct": false,
+        "rationale": "Quá khứ"
+      }
+    ],
+    "explanation": "Trước tính từ 'similar' cần trạng từ: 'remarkably similar' (giống nhau đáng kể)."
+  },
+  {
+    "code": "p5_tense_006",
+    "skill": "verb_tense_basic",
+    "difficulty": 1,
+    "content": "The store ------- at 9 A.M. from Monday to Saturday.",
+    "options": [
+      {
+        "text": "opened",
+        "correct": false,
+        "rationale": "Quá khứ, không hợp lịch cố định"
+      },
+      {
+        "text": "opens",
+        "correct": true,
+        "rationale": "Hiện tại đơn cho lịch cố định"
+      },
+      {
+        "text": "is opening",
+        "correct": false,
+        "rationale": "Tiếp diễn, không dùng cho lịch lặp lại"
+      },
+      {
+        "text": "opening",
+        "correct": false,
+        "rationale": "Thiếu trợ động từ"
+      }
+    ],
+    "explanation": "Lịch mở cửa lặp lại hằng tuần dùng hiện tại đơn: 'opens'."
+  },
+  {
+    "code": "p5_tense_007",
+    "skill": "verb_tense_basic",
+    "difficulty": 1,
+    "content": "Mr. Davis ------- the Tokyo office last month.",
+    "options": [
+      {
+        "text": "visits",
+        "correct": false,
+        "rationale": "Hiện tại đơn"
+      },
+      {
+        "text": "is visiting",
+        "correct": false,
+        "rationale": "Hiện tại tiếp diễn"
+      },
+      {
+        "text": "will visit",
+        "correct": false,
+        "rationale": "Tương lai"
+      },
+      {
+        "text": "visited",
+        "correct": true,
+        "rationale": "Quá khứ đơn, hợp 'last month'"
+      }
+    ],
+    "explanation": "'last month' là dấu hiệu quá khứ đơn: 'visited'."
+  },
+  {
+    "code": "p5_tense_008",
+    "skill": "verb_tense_basic",
+    "difficulty": 1,
+    "content": "Our team ------- the new product at the trade fair next week, so the booth must be ready by Monday.",
+    "options": [
+      {
+        "text": "presented",
+        "correct": false,
+        "rationale": "Quá khứ"
+      },
+      {
+        "text": "presenting",
+        "correct": false,
+        "rationale": "Thiếu trợ động từ"
+      },
+      {
+        "text": "will present",
+        "correct": true,
+        "rationale": "Tương lai đơn, hợp 'next week'"
+      },
+      {
+        "text": "has presented",
+        "correct": false,
+        "rationale": "Hiện tại hoàn thành"
+      }
+    ],
+    "explanation": "'next week' là dấu hiệu tương lai: 'will present'."
+  },
+  {
+    "code": "p5_tense_009",
+    "skill": "verb_tense_basic",
+    "difficulty": 2,
+    "content": "Please be quiet. The director ------- a phone interview in the next room right now.",
+    "options": [
+      {
+        "text": "holds",
+        "correct": false,
+        "rationale": "Hiện tại đơn"
+      },
+      {
+        "text": "held",
+        "correct": false,
+        "rationale": "Quá khứ"
+      },
+      {
+        "text": "will hold",
+        "correct": false,
+        "rationale": "Tương lai"
+      },
+      {
+        "text": "is holding",
+        "correct": true,
+        "rationale": "Hiện tại tiếp diễn, hợp 'right now'"
+      }
+    ],
+    "explanation": "'right now' và 'Please be quiet' cho biết việc đang diễn ra: 'is holding'."
+  },
+  {
+    "code": "p5_tense_010",
+    "skill": "verb_tense_basic",
+    "difficulty": 2,
+    "content": "Last year, the company ------- more than 200 new employees.",
+    "options": [
+      {
+        "text": "hired",
+        "correct": true,
+        "rationale": "Quá khứ đơn, hợp 'Last year'"
+      },
+      {
+        "text": "hires",
+        "correct": false,
+        "rationale": "Hiện tại đơn"
+      },
+      {
+        "text": "is hiring",
+        "correct": false,
+        "rationale": "Tiếp diễn"
+      },
+      {
+        "text": "will hire",
+        "correct": false,
+        "rationale": "Tương lai"
+      }
+    ],
+    "explanation": "'Last year' là dấu hiệu quá khứ đơn: 'hired'."
+  },
+  {
+    "code": "p5_tense_011",
+    "skill": "verb_tense_basic",
+    "difficulty": 2,
+    "content": "Employees usually ------- their timesheets every Friday afternoon.",
+    "options": [
+      {
+        "text": "submitted",
+        "correct": false,
+        "rationale": "Quá khứ"
+      },
+      {
+        "text": "submit",
+        "correct": true,
+        "rationale": "Hiện tại đơn, chủ ngữ số nhiều"
+      },
+      {
+        "text": "are submitting",
+        "correct": false,
+        "rationale": "Tiếp diễn"
+      },
+      {
+        "text": "will submit",
+        "correct": false,
+        "rationale": "Tương lai"
+      }
+    ],
+    "explanation": "'usually' và 'every Friday' chỉ thói quen: hiện tại đơn 'submit' (chủ ngữ số nhiều)."
+  },
+  {
+    "code": "p5_tense_012",
+    "skill": "verb_tense_basic",
+    "difficulty": 2,
+    "content": "The heating system ------- down two days ago, but it has been repaired.",
+    "options": [
+      {
+        "text": "breaks",
+        "correct": false,
+        "rationale": "Hiện tại đơn"
+      },
+      {
+        "text": "is breaking",
+        "correct": false,
+        "rationale": "Tiếp diễn"
+      },
+      {
+        "text": "broke",
+        "correct": true,
+        "rationale": "Quá khứ đơn, hợp 'two days ago'"
+      },
+      {
+        "text": "will break",
+        "correct": false,
+        "rationale": "Tương lai"
+      }
+    ],
+    "explanation": "'two days ago' là dấu hiệu quá khứ đơn: 'broke down'."
+  },
+  {
+    "code": "p5_tense_013",
+    "skill": "verb_tense_basic",
+    "difficulty": 3,
+    "content": "Currently, the marketing department ------- a campaign for the holiday season.",
+    "options": [
+      {
+        "text": "prepares",
+        "correct": false,
+        "rationale": "Hiện tại đơn, dùng cho thói quen"
+      },
+      {
+        "text": "prepared",
+        "correct": false,
+        "rationale": "Quá khứ"
+      },
+      {
+        "text": "is preparing",
+        "correct": true,
+        "rationale": "Hiện tại tiếp diễn, hợp 'Currently'"
+      },
+      {
+        "text": "will prepare",
+        "correct": false,
+        "rationale": "Tương lai"
+      }
+    ],
+    "explanation": "'Currently' chỉ việc đang diễn ra trong giai đoạn này: 'is preparing'."
+  },
+  {
+    "code": "p5_tense_014",
+    "skill": "verb_tense_basic",
+    "difficulty": 3,
+    "content": "The CEO ------- the new headquarters when it opens next spring.",
+    "options": [
+      {
+        "text": "visits",
+        "correct": false,
+        "rationale": "Hiện tại đơn"
+      },
+      {
+        "text": "visited",
+        "correct": false,
+        "rationale": "Quá khứ"
+      },
+      {
+        "text": "is visiting",
+        "correct": false,
+        "rationale": "Tiếp diễn"
+      },
+      {
+        "text": "will visit",
+        "correct": true,
+        "rationale": "Tương lai đơn ở mệnh đề chính"
+      }
+    ],
+    "explanation": "Việc xảy ra 'next spring' nên mệnh đề chính dùng tương lai 'will visit'; mệnh đề 'when' giữ hiện tại 'opens'."
+  },
+  {
+    "code": "p5_tense_015",
+    "skill": "verb_tense_basic",
+    "difficulty": 2,
+    "content": "Ms. Harper ------- the accounting firm three years ago and started her own business.",
+    "options": [
+      {
+        "text": "leaves",
+        "correct": false,
+        "rationale": "Hiện tại đơn"
+      },
+      {
+        "text": "left",
+        "correct": true,
+        "rationale": "Quá khứ đơn, hợp 'three years ago' và 'started'"
+      },
+      {
+        "text": "is leaving",
+        "correct": false,
+        "rationale": "Tiếp diễn"
+      },
+      {
+        "text": "will leave",
+        "correct": false,
+        "rationale": "Tương lai"
+      }
+    ],
+    "explanation": "'three years ago' và động từ song song 'started' đều ở quá khứ: 'left'."
+  },
+  {
+    "code": "p5_tense_016",
+    "skill": "verb_tense_basic",
+    "difficulty": 1,
+    "content": "Tomorrow, the training session ------- at 10 A.M. instead of 9 A.M.",
+    "options": [
+      {
+        "text": "started",
+        "correct": false,
+        "rationale": "Quá khứ"
+      },
+      {
+        "text": "starting",
+        "correct": false,
+        "rationale": "Thiếu trợ động từ"
+      },
+      {
+        "text": "has started",
+        "correct": false,
+        "rationale": "Hiện tại hoàn thành"
+      },
+      {
+        "text": "will start",
+        "correct": true,
+        "rationale": "Tương lai, hợp 'Tomorrow'"
+      }
+    ],
+    "explanation": "'Tomorrow' là dấu hiệu tương lai: 'will start'."
+  },
+  {
+    "code": "p5_tense_017",
+    "skill": "verb_tense_basic",
+    "difficulty": 2,
+    "content": "Mr. Jensen rarely ------- late for meetings.",
+    "options": [
+      {
+        "text": "arrive",
+        "correct": false,
+        "rationale": "Sai chia động từ với chủ ngữ số ít"
+      },
+      {
+        "text": "arrives",
+        "correct": true,
+        "rationale": "Hiện tại đơn, chủ ngữ số ít"
+      },
+      {
+        "text": "is arriving",
+        "correct": false,
+        "rationale": "Tiếp diễn, không dùng với 'rarely'"
+      },
+      {
+        "text": "arriving",
+        "correct": false,
+        "rationale": "Thiếu trợ động từ"
+      }
+    ],
+    "explanation": "'rarely' chỉ tần suất nên dùng hiện tại đơn; chủ ngữ 'Mr. Jensen' số ít nên thêm -s: 'arrives'."
+  },
+  {
+    "code": "p5_tense_018",
+    "skill": "verb_tense_basic",
+    "difficulty": 3,
+    "content": "Look at the line outside! Many customers ------- for the store to open.",
+    "options": [
+      {
+        "text": "wait",
+        "correct": false,
+        "rationale": "Hiện tại đơn"
+      },
+      {
+        "text": "waited",
+        "correct": false,
+        "rationale": "Quá khứ"
+      },
+      {
+        "text": "are waiting",
+        "correct": true,
+        "rationale": "Hiện tại tiếp diễn, việc đang diễn ra"
+      },
+      {
+        "text": "will wait",
+        "correct": false,
+        "rationale": "Tương lai"
+      }
+    ],
+    "explanation": "'Look at...!' cho thấy việc đang diễn ra trước mắt: 'are waiting'."
+  },
+  {
+    "code": "p5_tense_019",
+    "skill": "verb_tense_basic",
+    "difficulty": 2,
+    "content": "The firm ------- its annual report in March every year, and this year will be no exception.",
+    "options": [
+      {
+        "text": "publish",
+        "correct": false,
+        "rationale": "Sai chia với chủ ngữ số ít"
+      },
+      {
+        "text": "is publishing",
+        "correct": false,
+        "rationale": "Tiếp diễn"
+      },
+      {
+        "text": "publishes",
+        "correct": true,
+        "rationale": "Hiện tại đơn, thói quen hằng năm"
+      },
+      {
+        "text": "published",
+        "correct": false,
+        "rationale": "Quá khứ, mâu thuẫn với 'this year will be'"
+      }
+    ],
+    "explanation": "'every year' chỉ việc lặp lại; chủ ngữ số ít 'The firm' nên dùng 'publishes'."
+  },
+  {
+    "code": "p5_tense_020",
+    "skill": "verb_tense_basic",
+    "difficulty": 3,
+    "content": "The new bridge ------- traffic congestion significantly once it is completed next year.",
+    "options": [
+      {
+        "text": "reduces",
+        "correct": false,
+        "rationale": "Hiện tại đơn"
+      },
+      {
+        "text": "reduced",
+        "correct": false,
+        "rationale": "Quá khứ"
+      },
+      {
+        "text": "will reduce",
+        "correct": true,
+        "rationale": "Tương lai, hợp 'next year'"
+      },
+      {
+        "text": "is reducing",
+        "correct": false,
+        "rationale": "Tiếp diễn"
+      }
+    ],
+    "explanation": "Cầu hoàn thành 'next year' nên kết quả ở tương lai: 'will reduce'; mệnh đề 'once' giữ hiện tại."
+  },
+  {
+    "code": "p5_passive_006",
+    "skill": "verb_passive",
+    "difficulty": 1,
+    "content": "The meeting room ------- every evening by the cleaning staff.",
+    "options": [
+      {
+        "text": "cleans",
+        "correct": false,
+        "rationale": "Chủ động, phòng không tự dọn"
+      },
+      {
+        "text": "is cleaned",
+        "correct": true,
+        "rationale": "Bị động hiện tại đơn"
+      },
+      {
+        "text": "cleaning",
+        "correct": false,
+        "rationale": "Thiếu trợ động từ"
+      },
+      {
+        "text": "has cleaned",
+        "correct": false,
+        "rationale": "Chủ động"
+      }
+    ],
+    "explanation": "Căn phòng được dọn (có 'by the cleaning staff'), việc lặp lại 'every evening': 'is cleaned'."
+  },
+  {
+    "code": "p5_passive_007",
+    "skill": "verb_passive",
+    "difficulty": 1,
+    "content": "The winners of the design contest ------- next Friday.",
+    "options": [
+      {
+        "text": "will announce",
+        "correct": false,
+        "rationale": "Chủ động, người thắng không tự công bố"
+      },
+      {
+        "text": "announcing",
+        "correct": false,
+        "rationale": "Thiếu trợ động từ"
+      },
+      {
+        "text": "will be announced",
+        "correct": true,
+        "rationale": "Bị động tương lai"
+      },
+      {
+        "text": "announced",
+        "correct": false,
+        "rationale": "Thiếu 'be'"
+      }
+    ],
+    "explanation": "Người thắng 'được công bố' vào 'next Friday': 'will be announced'."
+  },
+  {
+    "code": "p5_passive_008",
+    "skill": "verb_passive",
+    "difficulty": 2,
+    "content": "This bridge ------- in 1998 by a local construction company.",
+    "options": [
+      {
+        "text": "was built",
+        "correct": true,
+        "rationale": "Bị động quá khứ đơn"
+      },
+      {
+        "text": "built",
+        "correct": false,
+        "rationale": "Chủ động, cây cầu không tự xây"
+      },
+      {
+        "text": "was building",
+        "correct": false,
+        "rationale": "Quá khứ tiếp diễn chủ động"
+      },
+      {
+        "text": "builds",
+        "correct": false,
+        "rationale": "Chủ động hiện tại"
+      }
+    ],
+    "explanation": "Cây cầu 'được xây' năm 1998: bị động quá khứ 'was built'."
+  },
+  {
+    "code": "p5_passive_009",
+    "skill": "verb_passive",
+    "difficulty": 2,
+    "content": "Guests ------- to check out of their rooms by 11 A.M.",
+    "options": [
+      {
+        "text": "ask",
+        "correct": false,
+        "rationale": "Chủ động, sai nghĩa"
+      },
+      {
+        "text": "asking",
+        "correct": false,
+        "rationale": "Thiếu trợ động từ"
+      },
+      {
+        "text": "have asked",
+        "correct": false,
+        "rationale": "Chủ động"
+      },
+      {
+        "text": "are asked",
+        "correct": true,
+        "rationale": "Bị động: khách được yêu cầu"
+      }
+    ],
+    "explanation": "Khách 'được yêu cầu' trả phòng: 'are asked to check out'."
+  },
+  {
+    "code": "p5_passive_010",
+    "skill": "verb_passive",
+    "difficulty": 2,
+    "content": "All packages should ------- at the front desk.",
+    "options": [
+      {
+        "text": "leave",
+        "correct": false,
+        "rationale": "Chủ động, gói hàng không tự để lại"
+      },
+      {
+        "text": "be left",
+        "correct": true,
+        "rationale": "Bị động sau động từ khuyết thiếu"
+      },
+      {
+        "text": "leaving",
+        "correct": false,
+        "rationale": "Sai sau 'should'"
+      },
+      {
+        "text": "left",
+        "correct": false,
+        "rationale": "Sai sau 'should'"
+      }
+    ],
+    "explanation": "Sau 'should' dùng 'be + V3' cho bị động: 'should be left'."
+  },
+  {
+    "code": "p5_passive_011",
+    "skill": "verb_passive",
+    "difficulty": 3,
+    "content": "The parking lot ------- at the moment, so please use the garage on Pine Street.",
+    "options": [
+      {
+        "text": "repairs",
+        "correct": false,
+        "rationale": "Chủ động"
+      },
+      {
+        "text": "is repaired",
+        "correct": false,
+        "rationale": "Bị động hiện tại đơn, không hợp 'at the moment'"
+      },
+      {
+        "text": "is being repaired",
+        "correct": true,
+        "rationale": "Bị động hiện tại tiếp diễn"
+      },
+      {
+        "text": "repaired",
+        "correct": false,
+        "rationale": "Thiếu 'be'"
+      }
+    ],
+    "explanation": "'at the moment' cần tiếp diễn; bãi xe được sửa nên dùng bị động: 'is being repaired'."
+  },
+  {
+    "code": "p5_passive_012",
+    "skill": "verb_passive",
+    "difficulty": 2,
+    "content": "Several new features ------- to the mobile app last month.",
+    "options": [
+      {
+        "text": "added",
+        "correct": false,
+        "rationale": "Chủ động"
+      },
+      {
+        "text": "adding",
+        "correct": false,
+        "rationale": "Thiếu trợ động từ"
+      },
+      {
+        "text": "are adding",
+        "correct": false,
+        "rationale": "Chủ động tiếp diễn"
+      },
+      {
+        "text": "were added",
+        "correct": true,
+        "rationale": "Bị động quá khứ, chủ ngữ số nhiều"
+      }
+    ],
+    "explanation": "Tính năng 'được thêm' vào 'last month': 'were added'."
+  },
+  {
+    "code": "p5_passive_013",
+    "skill": "verb_passive",
+    "difficulty": 1,
+    "content": "Smoking ------- in all areas of the building.",
+    "options": [
+      {
+        "text": "is not allowed",
+        "correct": true,
+        "rationale": "Bị động: không được phép"
+      },
+      {
+        "text": "does not allow",
+        "correct": false,
+        "rationale": "Chủ động, sai nghĩa"
+      },
+      {
+        "text": "not allowing",
+        "correct": false,
+        "rationale": "Thiếu trợ động từ"
+      },
+      {
+        "text": "not allowed",
+        "correct": false,
+        "rationale": "Thiếu 'is'"
+      }
+    ],
+    "explanation": "Việc hút thuốc 'không được cho phép': 'is not allowed'."
+  },
+  {
+    "code": "p5_passive_014",
+    "skill": "verb_passive",
+    "difficulty": 3,
+    "content": "The results of the survey ------- to all department heads tomorrow.",
+    "options": [
+      {
+        "text": "sent",
+        "correct": false,
+        "rationale": "Thiếu trợ động từ"
+      },
+      {
+        "text": "will send",
+        "correct": false,
+        "rationale": "Chủ động, kết quả không tự gửi"
+      },
+      {
+        "text": "are sending",
+        "correct": false,
+        "rationale": "Chủ động"
+      },
+      {
+        "text": "will be sent",
+        "correct": true,
+        "rationale": "Bị động tương lai"
+      }
+    ],
+    "explanation": "Kết quả 'được gửi' vào 'tomorrow': 'will be sent'."
+  },
+  {
+    "code": "p5_passive_015",
+    "skill": "verb_passive",
+    "difficulty": 2,
+    "content": "Our products ------- in more than thirty countries.",
+    "options": [
+      {
+        "text": "sell",
+        "correct": false,
+        "rationale": "Chủ động; nghĩa 'tự bán' không hợp văn TOEIC ở đây"
+      },
+      {
+        "text": "are sold",
+        "correct": true,
+        "rationale": "Bị động hiện tại đơn"
+      },
+      {
+        "text": "selling",
+        "correct": false,
+        "rationale": "Thiếu trợ động từ"
+      },
+      {
+        "text": "have sold",
+        "correct": false,
+        "rationale": "Chủ động"
+      }
+    ],
+    "explanation": "Sản phẩm 'được bán' ở hơn 30 nước: 'are sold'."
+  },
+  {
+    "code": "p5_passive_016",
+    "skill": "verb_passive",
+    "difficulty": 3,
+    "content": "Applications can ------- online or in person at the main office.",
+    "options": [
+      {
+        "text": "submit",
+        "correct": false,
+        "rationale": "Chủ động, đơn không tự nộp"
+      },
+      {
+        "text": "submitting",
+        "correct": false,
+        "rationale": "Sai sau 'can'"
+      },
+      {
+        "text": "be submitted",
+        "correct": true,
+        "rationale": "Bị động sau 'can'"
+      },
+      {
+        "text": "submitted",
+        "correct": false,
+        "rationale": "Sai sau 'can'"
+      }
+    ],
+    "explanation": "Sau 'can' dùng 'be + V3' cho bị động: 'can be submitted'."
+  },
+  {
+    "code": "p5_passive_017",
+    "skill": "verb_passive",
+    "difficulty": 2,
+    "content": "The keynote speech ------- by Dr. Ellen Moss, a well-known economist.",
+    "options": [
+      {
+        "text": "gave",
+        "correct": false,
+        "rationale": "Chủ động"
+      },
+      {
+        "text": "was given",
+        "correct": true,
+        "rationale": "Bị động quá khứ, có 'by'"
+      },
+      {
+        "text": "giving",
+        "correct": false,
+        "rationale": "Thiếu trợ động từ"
+      },
+      {
+        "text": "has given",
+        "correct": false,
+        "rationale": "Chủ động"
+      }
+    ],
+    "explanation": "Bài phát biểu 'được trình bày bởi' Dr. Moss: 'was given by'."
+  },
+  {
+    "code": "p5_passive_018",
+    "skill": "verb_passive",
+    "difficulty": 2,
+    "content": "The company's new logo ------- by a team of young designers.",
+    "options": [
+      {
+        "text": "created",
+        "correct": false,
+        "rationale": "Chủ động, logo không tự tạo"
+      },
+      {
+        "text": "was creating",
+        "correct": false,
+        "rationale": "Chủ động tiếp diễn"
+      },
+      {
+        "text": "creates",
+        "correct": false,
+        "rationale": "Chủ động"
+      },
+      {
+        "text": "was created",
+        "correct": true,
+        "rationale": "Bị động quá khứ"
+      }
+    ],
+    "explanation": "Logo 'được tạo ra bởi' nhóm thiết kế: 'was created by'."
+  },
+  {
+    "code": "p5_passive_019",
+    "skill": "verb_passive",
+    "difficulty": 3,
+    "content": "The old computers ------- with new laptops by the end of next week.",
+    "options": [
+      {
+        "text": "will be replaced",
+        "correct": true,
+        "rationale": "Bị động tương lai"
+      },
+      {
+        "text": "will replace",
+        "correct": false,
+        "rationale": "Chủ động, máy cũ không tự thay"
+      },
+      {
+        "text": "are replacing",
+        "correct": false,
+        "rationale": "Chủ động"
+      },
+      {
+        "text": "replaced",
+        "correct": false,
+        "rationale": "Thiếu trợ động từ"
+      }
+    ],
+    "explanation": "Máy cũ 'sẽ được thay' bằng laptop mới: 'will be replaced with'."
+  },
+  {
+    "code": "p5_passive_020",
+    "skill": "verb_passive",
+    "difficulty": 1,
+    "content": "English ------- at all of our branch offices.",
+    "options": [
+      {
+        "text": "speaks",
+        "correct": false,
+        "rationale": "Chủ động, ngôn ngữ không tự nói"
+      },
+      {
+        "text": "speaking",
+        "correct": false,
+        "rationale": "Thiếu trợ động từ"
+      },
+      {
+        "text": "is spoken",
+        "correct": true,
+        "rationale": "Bị động hiện tại đơn"
+      },
+      {
+        "text": "spoke",
+        "correct": false,
+        "rationale": "Chủ động quá khứ"
+      }
+    ],
+    "explanation": "Tiếng Anh 'được nói' ở các chi nhánh: 'is spoken'."
+  },
+  {
+    "code": "p5_conj_prep_006",
+    "skill": "conj_vs_prep",
+    "difficulty": 1,
+    "content": "------- the price was high, many customers bought the new phone.",
+    "options": [
+      {
+        "text": "Despite",
+        "correct": false,
+        "rationale": "Giới từ, không đi với mệnh đề"
+      },
+      {
+        "text": "Although",
+        "correct": true,
+        "rationale": "Liên từ nhượng bộ + mệnh đề"
+      },
+      {
+        "text": "Because of",
+        "correct": false,
+        "rationale": "Giới từ"
+      },
+      {
+        "text": "In spite of",
+        "correct": false,
+        "rationale": "Giới từ"
+      }
+    ],
+    "explanation": "Phía sau là mệnh đề 'the price was high'; nghĩa nhượng bộ (giá cao mà vẫn mua): 'Although'."
+  },
+  {
+    "code": "p5_conj_prep_007",
+    "skill": "conj_vs_prep",
+    "difficulty": 1,
+    "content": "The game was postponed ------- heavy snow.",
+    "options": [
+      {
+        "text": "because",
+        "correct": false,
+        "rationale": "Liên từ, cần mệnh đề"
+      },
+      {
+        "text": "although",
+        "correct": false,
+        "rationale": "Liên từ"
+      },
+      {
+        "text": "because of",
+        "correct": true,
+        "rationale": "Giới từ + cụm danh từ, chỉ nguyên nhân"
+      },
+      {
+        "text": "while",
+        "correct": false,
+        "rationale": "Liên từ"
+      }
+    ],
+    "explanation": "Phía sau là cụm danh từ 'heavy snow', nghĩa nguyên nhân: 'because of'."
+  },
+  {
+    "code": "p5_conj_prep_008",
+    "skill": "conj_vs_prep",
+    "difficulty": 2,
+    "content": "------- his lack of experience, Mr. Ford was hired as a sales assistant.",
+    "options": [
+      {
+        "text": "Although",
+        "correct": false,
+        "rationale": "Liên từ, cần mệnh đề"
+      },
+      {
+        "text": "Even though",
+        "correct": false,
+        "rationale": "Liên từ"
+      },
+      {
+        "text": "Because",
+        "correct": false,
+        "rationale": "Liên từ"
+      },
+      {
+        "text": "Despite",
+        "correct": true,
+        "rationale": "Giới từ nhượng bộ + cụm danh từ"
+      }
+    ],
+    "explanation": "Phía sau là cụm danh từ 'his lack of experience'; nghĩa nhượng bộ (thiếu kinh nghiệm mà vẫn được nhận): 'Despite'."
+  },
+  {
+    "code": "p5_conj_prep_009",
+    "skill": "conj_vs_prep",
+    "difficulty": 2,
+    "content": "Ms. Kim stayed late at the office ------- she had to finish the budget report.",
+    "options": [
+      {
+        "text": "because",
+        "correct": true,
+        "rationale": "Liên từ nguyên nhân + mệnh đề"
+      },
+      {
+        "text": "because of",
+        "correct": false,
+        "rationale": "Giới từ"
+      },
+      {
+        "text": "despite",
+        "correct": false,
+        "rationale": "Giới từ"
+      },
+      {
+        "text": "due to",
+        "correct": false,
+        "rationale": "Giới từ"
+      }
+    ],
+    "explanation": "Phía sau là mệnh đề 'she had to finish...', nghĩa nguyên nhân: 'because'."
+  },
+  {
+    "code": "p5_conj_prep_010",
+    "skill": "conj_vs_prep",
+    "difficulty": 2,
+    "content": "------- the strong demand, the factory added a night shift.",
+    "options": [
+      {
+        "text": "Since",
+        "correct": false,
+        "rationale": "Liên từ ở nghĩa nguyên nhân, cần mệnh đề"
+      },
+      {
+        "text": "Although",
+        "correct": false,
+        "rationale": "Liên từ"
+      },
+      {
+        "text": "Due to",
+        "correct": true,
+        "rationale": "Giới từ nguyên nhân + cụm danh từ"
+      },
+      {
+        "text": "While",
+        "correct": false,
+        "rationale": "Liên từ"
+      }
+    ],
+    "explanation": "Phía sau là cụm danh từ 'the strong demand', nghĩa nguyên nhân: 'Due to'."
+  },
+  {
+    "code": "p5_conj_prep_011",
+    "skill": "conj_vs_prep",
+    "difficulty": 3,
+    "content": "The store will remain open ------- the renovation work is being done.",
+    "options": [
+      {
+        "text": "during",
+        "correct": false,
+        "rationale": "Giới từ, không đi với mệnh đề"
+      },
+      {
+        "text": "while",
+        "correct": true,
+        "rationale": "Liên từ thời gian + mệnh đề"
+      },
+      {
+        "text": "despite",
+        "correct": false,
+        "rationale": "Giới từ"
+      },
+      {
+        "text": "because of",
+        "correct": false,
+        "rationale": "Giới từ"
+      }
+    ],
+    "explanation": "Phía sau là mệnh đề có động từ 'is being done': cần liên từ 'while' (trong khi)."
+  },
+  {
+    "code": "p5_conj_prep_012",
+    "skill": "conj_vs_prep",
+    "difficulty": 3,
+    "content": "The store will remain open ------- the renovation.",
+    "options": [
+      {
+        "text": "during",
+        "correct": true,
+        "rationale": "Giới từ thời gian + cụm danh từ"
+      },
+      {
+        "text": "while",
+        "correct": false,
+        "rationale": "Liên từ, cần mệnh đề"
+      },
+      {
+        "text": "although",
+        "correct": false,
+        "rationale": "Liên từ"
+      },
+      {
+        "text": "because",
+        "correct": false,
+        "rationale": "Liên từ"
+      }
+    ],
+    "explanation": "Phía sau chỉ có cụm danh từ 'the renovation': cần giới từ 'during' (trong suốt)."
+  },
+  {
+    "code": "p5_conj_prep_013",
+    "skill": "conj_vs_prep",
+    "difficulty": 2,
+    "content": "------- the bad weather, the delivery arrived on time.",
+    "options": [
+      {
+        "text": "Even though",
+        "correct": false,
+        "rationale": "Liên từ, cần mệnh đề"
+      },
+      {
+        "text": "Because",
+        "correct": false,
+        "rationale": "Liên từ"
+      },
+      {
+        "text": "In spite of",
+        "correct": true,
+        "rationale": "Giới từ nhượng bộ + cụm danh từ"
+      },
+      {
+        "text": "Although",
+        "correct": false,
+        "rationale": "Liên từ"
+      }
+    ],
+    "explanation": "Phía sau là cụm danh từ; nghĩa nhượng bộ (thời tiết xấu mà vẫn đúng giờ): 'In spite of'."
+  },
+  {
+    "code": "p5_conj_prep_014",
+    "skill": "conj_vs_prep",
+    "difficulty": 2,
+    "content": "Please do not use the elevator ------- the fire alarm is ringing.",
+    "options": [
+      {
+        "text": "during",
+        "correct": false,
+        "rationale": "Giới từ"
+      },
+      {
+        "text": "despite",
+        "correct": false,
+        "rationale": "Giới từ"
+      },
+      {
+        "text": "because of",
+        "correct": false,
+        "rationale": "Giới từ"
+      },
+      {
+        "text": "while",
+        "correct": true,
+        "rationale": "Liên từ + mệnh đề"
+      }
+    ],
+    "explanation": "Phía sau là mệnh đề 'the fire alarm is ringing': cần liên từ 'while'."
+  },
+  {
+    "code": "p5_conj_prep_015",
+    "skill": "conj_vs_prep",
+    "difficulty": 1,
+    "content": "We canceled the picnic ------- it was raining.",
+    "options": [
+      {
+        "text": "because",
+        "correct": true,
+        "rationale": "Liên từ nguyên nhân + mệnh đề"
+      },
+      {
+        "text": "because of",
+        "correct": false,
+        "rationale": "Giới từ"
+      },
+      {
+        "text": "despite",
+        "correct": false,
+        "rationale": "Giới từ"
+      },
+      {
+        "text": "due to",
+        "correct": false,
+        "rationale": "Giới từ"
+      }
+    ],
+    "explanation": "Phía sau là mệnh đề 'it was raining', nghĩa nguyên nhân: 'because'."
+  },
+  {
+    "code": "p5_conj_prep_016",
+    "skill": "conj_vs_prep",
+    "difficulty": 3,
+    "content": "------- the economy improves, the company will hire more workers.",
+    "options": [
+      {
+        "text": "Due to",
+        "correct": false,
+        "rationale": "Giới từ"
+      },
+      {
+        "text": "Despite",
+        "correct": false,
+        "rationale": "Giới từ"
+      },
+      {
+        "text": "Once",
+        "correct": true,
+        "rationale": "Liên từ (một khi) + mệnh đề"
+      },
+      {
+        "text": "In spite of",
+        "correct": false,
+        "rationale": "Giới từ"
+      }
+    ],
+    "explanation": "Phía sau là mệnh đề 'the economy improves'; ba phương án còn lại đều là giới từ. 'Once' = một khi."
+  },
+  {
+    "code": "p5_conj_prep_017",
+    "skill": "conj_vs_prep",
+    "difficulty": 2,
+    "content": "Mr. Grant decided to take the train ------- the high cost of flights.",
+    "options": [
+      {
+        "text": "because",
+        "correct": false,
+        "rationale": "Liên từ, cần mệnh đề"
+      },
+      {
+        "text": "since",
+        "correct": false,
+        "rationale": "Liên từ ở nghĩa nguyên nhân"
+      },
+      {
+        "text": "because of",
+        "correct": true,
+        "rationale": "Giới từ nguyên nhân + cụm danh từ"
+      },
+      {
+        "text": "although",
+        "correct": false,
+        "rationale": "Liên từ"
+      }
+    ],
+    "explanation": "Phía sau là cụm danh từ 'the high cost of flights', nghĩa nguyên nhân: 'because of'."
+  },
+  {
+    "code": "p5_conj_prep_018",
+    "skill": "conj_vs_prep",
+    "difficulty": 3,
+    "content": "------- many employees prefer working from home, the company requires everyone to be in the office on Mondays.",
+    "options": [
+      {
+        "text": "Despite",
+        "correct": false,
+        "rationale": "Giới từ, không đi với mệnh đề"
+      },
+      {
+        "text": "Because",
+        "correct": false,
+        "rationale": "Liên từ nhưng sai nghĩa (nguyên nhân)"
+      },
+      {
+        "text": "Although",
+        "correct": true,
+        "rationale": "Liên từ nhượng bộ"
+      },
+      {
+        "text": "Due to",
+        "correct": false,
+        "rationale": "Giới từ"
+      }
+    ],
+    "explanation": "Phía sau là mệnh đề; hai vế trái ngược (thích làm ở nhà, nhưng công ty bắt lên văn phòng): 'Although'."
+  },
+  {
+    "code": "p5_conj_prep_019",
+    "skill": "conj_vs_prep",
+    "difficulty": 2,
+    "content": "The museum is closed today ------- a private event.",
+    "options": [
+      {
+        "text": "because",
+        "correct": false,
+        "rationale": "Liên từ"
+      },
+      {
+        "text": "due to",
+        "correct": true,
+        "rationale": "Giới từ nguyên nhân + cụm danh từ"
+      },
+      {
+        "text": "although",
+        "correct": false,
+        "rationale": "Liên từ"
+      },
+      {
+        "text": "while",
+        "correct": false,
+        "rationale": "Liên từ"
+      }
+    ],
+    "explanation": "Phía sau là cụm danh từ 'a private event', nghĩa nguyên nhân: 'due to'."
+  },
+  {
+    "code": "p5_conj_prep_020",
+    "skill": "conj_vs_prep",
+    "difficulty": 3,
+    "content": "------- the instructions were clear, several participants made mistakes on the form.",
+    "options": [
+      {
+        "text": "In spite of",
+        "correct": false,
+        "rationale": "Giới từ"
+      },
+      {
+        "text": "Because",
+        "correct": false,
+        "rationale": "Liên từ nhưng sai nghĩa"
+      },
+      {
+        "text": "Because of",
+        "correct": false,
+        "rationale": "Giới từ"
+      },
+      {
+        "text": "Even though",
+        "correct": true,
+        "rationale": "Liên từ nhượng bộ + mệnh đề"
+      }
+    ],
+    "explanation": "Phía sau là mệnh đề; hướng dẫn rõ mà vẫn sai là quan hệ nhượng bộ: 'Even though'."
+  },
+  {
+    "code": "p5_pronoun_006",
+    "skill": "pronoun",
+    "difficulty": 1,
+    "content": "Mr. Hall and ------- will lead the training workshop on Monday.",
+    "options": [
+      {
+        "text": "I",
+        "correct": true,
+        "rationale": "Đại từ chủ ngữ"
+      },
+      {
+        "text": "me",
+        "correct": false,
+        "rationale": "Tân ngữ, không làm chủ ngữ"
+      },
+      {
+        "text": "my",
+        "correct": false,
+        "rationale": "Tính từ sở hữu"
+      },
+      {
+        "text": "mine",
+        "correct": false,
+        "rationale": "Đại từ sở hữu"
+      }
+    ],
+    "explanation": "'Mr. Hall and -------' là chủ ngữ của 'will lead': dùng đại từ chủ ngữ 'I'."
+  },
+  {
+    "code": "p5_pronoun_007",
+    "skill": "pronoun",
+    "difficulty": 1,
+    "content": "The manager thanked ------- for working overtime.",
+    "options": [
+      {
+        "text": "we",
+        "correct": false,
+        "rationale": "Đại từ chủ ngữ"
+      },
+      {
+        "text": "our",
+        "correct": false,
+        "rationale": "Tính từ sở hữu"
+      },
+      {
+        "text": "us",
+        "correct": true,
+        "rationale": "Tân ngữ sau động từ"
+      },
+      {
+        "text": "ours",
+        "correct": false,
+        "rationale": "Đại từ sở hữu"
+      }
+    ],
+    "explanation": "Sau động từ 'thanked' cần tân ngữ: 'us'."
+  },
+  {
+    "code": "p5_pronoun_008",
+    "skill": "pronoun",
+    "difficulty": 1,
+    "content": "The employees received ------- bonuses at the end of the year.",
+    "options": [
+      {
+        "text": "they",
+        "correct": false,
+        "rationale": "Chủ ngữ"
+      },
+      {
+        "text": "them",
+        "correct": false,
+        "rationale": "Tân ngữ"
+      },
+      {
+        "text": "theirs",
+        "correct": false,
+        "rationale": "Đại từ sở hữu, không đứng trước danh từ"
+      },
+      {
+        "text": "their",
+        "correct": true,
+        "rationale": "Tính từ sở hữu trước danh từ"
+      }
+    ],
+    "explanation": "Trước danh từ 'bonuses' cần tính từ sở hữu: 'their'."
+  },
+  {
+    "code": "p5_pronoun_009",
+    "skill": "pronoun",
+    "difficulty": 2,
+    "content": "Ms. Rossi designed the brochure ------- because the designer was sick.",
+    "options": [
+      {
+        "text": "she",
+        "correct": false,
+        "rationale": "Chủ ngữ"
+      },
+      {
+        "text": "her",
+        "correct": false,
+        "rationale": "Tân ngữ/tính từ sở hữu"
+      },
+      {
+        "text": "hers",
+        "correct": false,
+        "rationale": "Đại từ sở hữu"
+      },
+      {
+        "text": "herself",
+        "correct": true,
+        "rationale": "Phản thân nhấn mạnh: tự mình làm"
+      }
+    ],
+    "explanation": "Câu đã đủ thành phần; ý 'tự cô ấy thiết kế' dùng đại từ phản thân nhấn mạnh 'herself'."
+  },
+  {
+    "code": "p5_pronoun_010",
+    "skill": "pronoun",
+    "difficulty": 2,
+    "content": "This laptop is not mine; I think it is -------.",
+    "options": [
+      {
+        "text": "he",
+        "correct": false,
+        "rationale": "Chủ ngữ"
+      },
+      {
+        "text": "his",
+        "correct": true,
+        "rationale": "Đại từ sở hữu đứng một mình"
+      },
+      {
+        "text": "him",
+        "correct": false,
+        "rationale": "Tân ngữ"
+      },
+      {
+        "text": "himself",
+        "correct": false,
+        "rationale": "Phản thân"
+      }
+    ],
+    "explanation": "Song song với 'mine', cần đại từ sở hữu đứng một mình: 'his' (= his laptop)."
+  },
+  {
+    "code": "p5_pronoun_011",
+    "skill": "pronoun",
+    "difficulty": 2,
+    "content": "Please send the documents directly to Mr. Patel or -------.",
+    "options": [
+      {
+        "text": "he",
+        "correct": false,
+        "rationale": "Chủ ngữ"
+      },
+      {
+        "text": "his",
+        "correct": false,
+        "rationale": "Sở hữu"
+      },
+      {
+        "text": "himself",
+        "correct": false,
+        "rationale": "Phản thân, chủ ngữ không phải là anh ấy"
+      },
+      {
+        "text": "him",
+        "correct": true,
+        "rationale": "Tân ngữ sau giới từ 'to'"
+      }
+    ],
+    "explanation": "'to Mr. Patel or -------': sau giới từ 'to' cần tân ngữ 'him'."
+  },
+  {
+    "code": "p5_pronoun_012",
+    "skill": "pronoun",
+    "difficulty": 3,
+    "content": "The sales figures for this year are higher than ------- for last year.",
+    "options": [
+      {
+        "text": "that",
+        "correct": false,
+        "rationale": "Thay danh từ số ít"
+      },
+      {
+        "text": "those",
+        "correct": true,
+        "rationale": "Thay danh từ số nhiều 'figures'"
+      },
+      {
+        "text": "these",
+        "correct": false,
+        "rationale": "Không dùng để thay thế trong phép so sánh này"
+      },
+      {
+        "text": "this",
+        "correct": false,
+        "rationale": "Số ít"
+      }
+    ],
+    "explanation": "Thay cho 'the sales figures' (số nhiều) đã nhắc: 'those for last year'."
+  },
+  {
+    "code": "p5_pronoun_013",
+    "skill": "pronoun",
+    "difficulty": 2,
+    "content": "The company encourages ------- employees to take part in volunteer activities.",
+    "options": [
+      {
+        "text": "it",
+        "correct": false,
+        "rationale": "Chủ ngữ/tân ngữ"
+      },
+      {
+        "text": "its",
+        "correct": true,
+        "rationale": "Tính từ sở hữu trước danh từ"
+      },
+      {
+        "text": "it's",
+        "correct": false,
+        "rationale": "= it is"
+      },
+      {
+        "text": "itself",
+        "correct": false,
+        "rationale": "Phản thân"
+      }
+    ],
+    "explanation": "Trước danh từ 'employees' cần tính từ sở hữu; 'company' là vật số ít: 'its'."
+  },
+  {
+    "code": "p5_pronoun_014",
+    "skill": "pronoun",
+    "difficulty": 3,
+    "content": "Customers who want to set up the device ------- should follow the quick start guide.",
+    "options": [
+      {
+        "text": "they",
+        "correct": false,
+        "rationale": "Chủ ngữ"
+      },
+      {
+        "text": "them",
+        "correct": false,
+        "rationale": "Tân ngữ"
+      },
+      {
+        "text": "themselves",
+        "correct": true,
+        "rationale": "Phản thân nhấn mạnh: tự cài đặt"
+      },
+      {
+        "text": "their",
+        "correct": false,
+        "rationale": "Tính từ sở hữu"
+      }
+    ],
+    "explanation": "'set up the device -------' đã đủ tân ngữ; ý 'tự mình cài đặt' dùng phản thân 'themselves'."
+  },
+  {
+    "code": "p5_pronoun_015",
+    "skill": "pronoun",
+    "difficulty": 2,
+    "content": "If you need help with the new system, the IT team will assist -------.",
+    "options": [
+      {
+        "text": "you",
+        "correct": true,
+        "rationale": "Tân ngữ sau động từ 'assist'"
+      },
+      {
+        "text": "your",
+        "correct": false,
+        "rationale": "Tính từ sở hữu"
+      },
+      {
+        "text": "yours",
+        "correct": false,
+        "rationale": "Đại từ sở hữu"
+      },
+      {
+        "text": "yourself",
+        "correct": false,
+        "rationale": "Phản thân, chủ ngữ là 'the IT team'"
+      }
+    ],
+    "explanation": "Sau động từ 'assist' cần tân ngữ; chủ ngữ là 'the IT team' nên không dùng phản thân: 'you'."
+  },
+  {
+    "code": "p5_pronoun_016",
+    "skill": "pronoun",
+    "difficulty": 3,
+    "content": "The climate in this region is milder than ------- of the northern provinces.",
+    "options": [
+      {
+        "text": "that",
+        "correct": true,
+        "rationale": "Thay danh từ số ít 'the climate'"
+      },
+      {
+        "text": "those",
+        "correct": false,
+        "rationale": "Số nhiều"
+      },
+      {
+        "text": "it",
+        "correct": false,
+        "rationale": "Không đi với 'of' để thay thế"
+      },
+      {
+        "text": "this",
+        "correct": false,
+        "rationale": "Không dùng thay thế trong so sánh"
+      }
+    ],
+    "explanation": "Thay cho 'the climate' (số ít, không đếm được) đã nhắc: 'that of the northern provinces'."
+  },
+  {
+    "code": "p5_pronoun_017",
+    "skill": "pronoun",
+    "difficulty": 1,
+    "content": "Our team finished ------- part of the project last week.",
+    "options": [
+      {
+        "text": "we",
+        "correct": false,
+        "rationale": "Chủ ngữ"
+      },
+      {
+        "text": "us",
+        "correct": false,
+        "rationale": "Tân ngữ"
+      },
+      {
+        "text": "ours",
+        "correct": false,
+        "rationale": "Đại từ sở hữu, không đứng trước danh từ"
+      },
+      {
+        "text": "our",
+        "correct": true,
+        "rationale": "Tính từ sở hữu trước danh từ"
+      }
+    ],
+    "explanation": "Trước danh từ 'part' cần tính từ sở hữu: 'our'."
+  },
+  {
+    "code": "p5_pronoun_018",
+    "skill": "pronoun",
+    "difficulty": 2,
+    "content": "Ms. Grant and her colleagues booked the venue -------, without the help of an agency.",
+    "options": [
+      {
+        "text": "they",
+        "correct": false,
+        "rationale": "Chủ ngữ"
+      },
+      {
+        "text": "themselves",
+        "correct": true,
+        "rationale": "Phản thân nhấn mạnh: tự đặt"
+      },
+      {
+        "text": "them",
+        "correct": false,
+        "rationale": "Tân ngữ"
+      },
+      {
+        "text": "their",
+        "correct": false,
+        "rationale": "Tính từ sở hữu"
+      }
+    ],
+    "explanation": "'without the help of an agency' cho thấy họ tự làm: 'themselves'."
+  },
+  {
+    "code": "p5_pronoun_019",
+    "skill": "pronoun",
+    "difficulty": 3,
+    "content": "Your suggestion and ------- were both accepted by the committee.",
+    "options": [
+      {
+        "text": "my",
+        "correct": false,
+        "rationale": "Tính từ sở hữu, cần danh từ phía sau"
+      },
+      {
+        "text": "me",
+        "correct": false,
+        "rationale": "Tân ngữ"
+      },
+      {
+        "text": "mine",
+        "correct": true,
+        "rationale": "Đại từ sở hữu = my suggestion"
+      },
+      {
+        "text": "myself",
+        "correct": false,
+        "rationale": "Phản thân"
+      }
+    ],
+    "explanation": "Song song với 'Your suggestion', chỗ trống đứng một mình làm chủ ngữ: 'mine' (= my suggestion)."
+  },
+  {
+    "code": "p5_pronoun_020",
+    "skill": "pronoun",
+    "difficulty": 1,
+    "content": "The director asked ------- to prepare a short summary of the meeting.",
+    "options": [
+      {
+        "text": "I",
+        "correct": false,
+        "rationale": "Chủ ngữ"
+      },
+      {
+        "text": "me",
+        "correct": true,
+        "rationale": "Tân ngữ sau 'asked'"
+      },
+      {
+        "text": "my",
+        "correct": false,
+        "rationale": "Tính từ sở hữu"
+      },
+      {
+        "text": "mine",
+        "correct": false,
+        "rationale": "Đại từ sở hữu"
+      }
+    ],
+    "explanation": "Cấu trúc 'ask somebody to do': sau 'asked' cần tân ngữ 'me'."
+  },
+  {
+    "code": "p5_relative_006",
+    "skill": "relative_clause",
+    "difficulty": 1,
+    "content": "The woman ------- is speaking at the podium is our new CEO.",
+    "options": [
+      {
+        "text": "who",
+        "correct": true,
+        "rationale": "Thay cho người, làm chủ ngữ"
+      },
+      {
+        "text": "which",
+        "correct": false,
+        "rationale": "Thay cho vật"
+      },
+      {
+        "text": "whose",
+        "correct": false,
+        "rationale": "Cần danh từ phía sau"
+      },
+      {
+        "text": "where",
+        "correct": false,
+        "rationale": "Thay cho nơi chốn"
+      }
+    ],
+    "explanation": "Thay cho 'The woman' (người) và làm chủ ngữ của 'is speaking': 'who'."
+  },
+  {
+    "code": "p5_relative_007",
+    "skill": "relative_clause",
+    "difficulty": 1,
+    "content": "The report ------- you requested is on your desk.",
+    "options": [
+      {
+        "text": "who",
+        "correct": false,
+        "rationale": "Thay cho người"
+      },
+      {
+        "text": "whose",
+        "correct": false,
+        "rationale": "Cần danh từ phía sau"
+      },
+      {
+        "text": "which",
+        "correct": true,
+        "rationale": "Thay cho vật, làm tân ngữ"
+      },
+      {
+        "text": "where",
+        "correct": false,
+        "rationale": "Nơi chốn"
+      }
+    ],
+    "explanation": "Thay cho 'The report' (vật), làm tân ngữ của 'requested': 'which'."
+  },
+  {
+    "code": "p5_relative_008",
+    "skill": "relative_clause",
+    "difficulty": 2,
+    "content": "Mr. Silva, ------- office is on the fifth floor, handles all customer complaints.",
+    "options": [
+      {
+        "text": "who",
+        "correct": false,
+        "rationale": "Không đứng trước danh từ chỉ sở hữu"
+      },
+      {
+        "text": "whom",
+        "correct": false,
+        "rationale": "Tân ngữ"
+      },
+      {
+        "text": "which",
+        "correct": false,
+        "rationale": "Thay cho vật"
+      },
+      {
+        "text": "whose",
+        "correct": true,
+        "rationale": "Sở hữu: văn phòng của ông ấy"
+      }
+    ],
+    "explanation": "Sau chỗ trống là danh từ 'office' thuộc về Mr. Silva: 'whose office'."
+  },
+  {
+    "code": "p5_relative_009",
+    "skill": "relative_clause",
+    "difficulty": 2,
+    "content": "The restaurant ------- we had lunch yesterday has excellent reviews.",
+    "options": [
+      {
+        "text": "which",
+        "correct": false,
+        "rationale": "Cần 'at which' vì mệnh đề đã đủ tân ngữ"
+      },
+      {
+        "text": "where",
+        "correct": true,
+        "rationale": "Thay cho nơi chốn = at which"
+      },
+      {
+        "text": "who",
+        "correct": false,
+        "rationale": "Người"
+      },
+      {
+        "text": "whose",
+        "correct": false,
+        "rationale": "Sở hữu"
+      }
+    ],
+    "explanation": "Mệnh đề 'we had lunch' đã đủ thành phần, chỗ trống chỉ nơi chốn: 'where'."
+  },
+  {
+    "code": "p5_relative_010",
+    "skill": "relative_clause",
+    "difficulty": 2,
+    "content": "Anyone ------- needs a parking permit should contact the security office.",
+    "options": [
+      {
+        "text": "which",
+        "correct": false,
+        "rationale": "Thay cho vật"
+      },
+      {
+        "text": "whom",
+        "correct": false,
+        "rationale": "Tân ngữ, không làm chủ ngữ"
+      },
+      {
+        "text": "who",
+        "correct": true,
+        "rationale": "Thay cho người, làm chủ ngữ"
+      },
+      {
+        "text": "whose",
+        "correct": false,
+        "rationale": "Sở hữu"
+      }
+    ],
+    "explanation": "'Anyone' chỉ người, chỗ trống làm chủ ngữ của 'needs': 'who'."
+  },
+  {
+    "code": "p5_relative_011",
+    "skill": "relative_clause",
+    "difficulty": 3,
+    "content": "The candidate ------- the committee interviewed on Monday has accepted the offer.",
+    "options": [
+      {
+        "text": "whom",
+        "correct": true,
+        "rationale": "Thay cho người, làm tân ngữ"
+      },
+      {
+        "text": "whose",
+        "correct": false,
+        "rationale": "Cần danh từ phía sau"
+      },
+      {
+        "text": "which",
+        "correct": false,
+        "rationale": "Thay cho vật"
+      },
+      {
+        "text": "where",
+        "correct": false,
+        "rationale": "Nơi chốn"
+      }
+    ],
+    "explanation": "Người được phỏng vấn là tân ngữ của 'interviewed' (chủ ngữ là 'the committee'): 'whom'."
+  },
+  {
+    "code": "p5_relative_012",
+    "skill": "relative_clause",
+    "difficulty": 2,
+    "content": "We have reached an agreement with a company ------- specializes in solar panels.",
+    "options": [
+      {
+        "text": "who",
+        "correct": false,
+        "rationale": "Thay cho người"
+      },
+      {
+        "text": "where",
+        "correct": false,
+        "rationale": "Nơi chốn"
+      },
+      {
+        "text": "whose",
+        "correct": false,
+        "rationale": "Sở hữu"
+      },
+      {
+        "text": "which",
+        "correct": true,
+        "rationale": "Thay cho vật (công ty), làm chủ ngữ"
+      }
+    ],
+    "explanation": "Thay cho 'a company' (tổ chức, vật) và làm chủ ngữ của 'specializes': 'which'."
+  },
+  {
+    "code": "p5_relative_013",
+    "skill": "relative_clause",
+    "difficulty": 3,
+    "content": "The Grand Hotel, ------- was built in 1925, will be renovated next year.",
+    "options": [
+      {
+        "text": "that",
+        "correct": false,
+        "rationale": "Không dùng trong mệnh đề có dấu phẩy"
+      },
+      {
+        "text": "which",
+        "correct": true,
+        "rationale": "Thay cho vật, dùng được sau dấu phẩy"
+      },
+      {
+        "text": "who",
+        "correct": false,
+        "rationale": "Người"
+      },
+      {
+        "text": "where",
+        "correct": false,
+        "rationale": "Nơi chốn, nhưng chỗ trống cần chủ ngữ"
+      }
+    ],
+    "explanation": "Mệnh đề không xác định (có dấu phẩy) thay cho vật, làm chủ ngữ của 'was built': 'which'; 'that' không đứng sau dấu phẩy."
+  },
+  {
+    "code": "p5_relative_014",
+    "skill": "relative_clause",
+    "difficulty": 2,
+    "content": "The city ------- the conference will take place is famous for its seafood.",
+    "options": [
+      {
+        "text": "which",
+        "correct": false,
+        "rationale": "Cần 'in which'"
+      },
+      {
+        "text": "who",
+        "correct": false,
+        "rationale": "Người"
+      },
+      {
+        "text": "where",
+        "correct": true,
+        "rationale": "Nơi chốn = in which"
+      },
+      {
+        "text": "whose",
+        "correct": false,
+        "rationale": "Sở hữu"
+      }
+    ],
+    "explanation": "Mệnh đề 'the conference will take place' đã đủ, chỗ trống chỉ nơi chốn: 'where'."
+  },
+  {
+    "code": "p5_relative_015",
+    "skill": "relative_clause",
+    "difficulty": 3,
+    "content": "Employees ------- contracts expire this month should meet with Human Resources.",
+    "options": [
+      {
+        "text": "who",
+        "correct": false,
+        "rationale": "Không đứng trước danh từ chỉ sở hữu"
+      },
+      {
+        "text": "whom",
+        "correct": false,
+        "rationale": "Tân ngữ"
+      },
+      {
+        "text": "which",
+        "correct": false,
+        "rationale": "Vật"
+      },
+      {
+        "text": "whose",
+        "correct": true,
+        "rationale": "Sở hữu: hợp đồng của nhân viên"
+      }
+    ],
+    "explanation": "Sau chỗ trống là danh từ 'contracts' thuộc về nhân viên: 'whose contracts'."
+  },
+  {
+    "code": "p5_relative_016",
+    "skill": "relative_clause",
+    "difficulty": 1,
+    "content": "This is the printer ------- keeps jamming.",
+    "options": [
+      {
+        "text": "which",
+        "correct": true,
+        "rationale": "Thay cho vật, làm chủ ngữ"
+      },
+      {
+        "text": "who",
+        "correct": false,
+        "rationale": "Người"
+      },
+      {
+        "text": "where",
+        "correct": false,
+        "rationale": "Nơi chốn"
+      },
+      {
+        "text": "whose",
+        "correct": false,
+        "rationale": "Sở hữu"
+      }
+    ],
+    "explanation": "Thay cho 'the printer' (vật), làm chủ ngữ của 'keeps': 'which'."
+  },
+  {
+    "code": "p5_relative_017",
+    "skill": "relative_clause",
+    "difficulty": 2,
+    "content": "The customers ------- we surveyed were satisfied with the new service.",
+    "options": [
+      {
+        "text": "whose",
+        "correct": false,
+        "rationale": "Cần danh từ phía sau"
+      },
+      {
+        "text": "which",
+        "correct": false,
+        "rationale": "Thay cho vật"
+      },
+      {
+        "text": "where",
+        "correct": false,
+        "rationale": "Nơi chốn"
+      },
+      {
+        "text": "whom",
+        "correct": true,
+        "rationale": "Thay cho người, làm tân ngữ"
+      }
+    ],
+    "explanation": "'The customers' là người và làm tân ngữ của 'surveyed': 'whom'."
+  },
+  {
+    "code": "p5_relative_018",
+    "skill": "relative_clause",
+    "difficulty": 3,
+    "content": "The building ------- windows were damaged in the storm is now being repaired.",
+    "options": [
+      {
+        "text": "which",
+        "correct": false,
+        "rationale": "Không đứng trước danh từ chỉ sở hữu"
+      },
+      {
+        "text": "whose",
+        "correct": true,
+        "rationale": "Sở hữu: cửa sổ của tòa nhà"
+      },
+      {
+        "text": "where",
+        "correct": false,
+        "rationale": "Nơi chốn"
+      },
+      {
+        "text": "that",
+        "correct": false,
+        "rationale": "Không đứng trước danh từ chỉ sở hữu"
+      }
+    ],
+    "explanation": "'windows' thuộc về tòa nhà; 'whose' dùng cho cả vật: 'whose windows'."
+  },
+  {
+    "code": "p5_relative_019",
+    "skill": "relative_clause",
+    "difficulty": 2,
+    "content": "Ms. Taylor is the consultant ------- helped us reduce costs last year.",
+    "options": [
+      {
+        "text": "who",
+        "correct": true,
+        "rationale": "Thay cho người, làm chủ ngữ"
+      },
+      {
+        "text": "whom",
+        "correct": false,
+        "rationale": "Tân ngữ"
+      },
+      {
+        "text": "which",
+        "correct": false,
+        "rationale": "Vật"
+      },
+      {
+        "text": "whose",
+        "correct": false,
+        "rationale": "Sở hữu"
+      }
+    ],
+    "explanation": "'the consultant' là người, làm chủ ngữ của 'helped': 'who'."
+  },
+  {
+    "code": "p5_relative_020",
+    "skill": "relative_clause",
+    "difficulty": 2,
+    "content": "The warehouse ------- the company stores its spare parts is located outside the city.",
+    "options": [
+      {
+        "text": "which",
+        "correct": false,
+        "rationale": "Mệnh đề đã đủ tân ngữ, cần 'in which'"
+      },
+      {
+        "text": "whose",
+        "correct": false,
+        "rationale": "Sở hữu"
+      },
+      {
+        "text": "where",
+        "correct": true,
+        "rationale": "Nơi chốn"
+      },
+      {
+        "text": "who",
+        "correct": false,
+        "rationale": "Người"
+      }
+    ],
+    "explanation": "'the company stores its spare parts' đã đủ thành phần, chỗ trống chỉ nơi chốn: 'where'."
+  },
+  {
+    "code": "p5_compare_006",
+    "skill": "comparative",
+    "difficulty": 1,
+    "content": "The new laptop is ------- than the previous model.",
+    "options": [
+      {
+        "text": "light",
+        "correct": false,
+        "rationale": "Nguyên mẫu"
+      },
+      {
+        "text": "lighter",
+        "correct": true,
+        "rationale": "So sánh hơn, có 'than'"
+      },
+      {
+        "text": "lightest",
+        "correct": false,
+        "rationale": "So sánh nhất"
+      },
+      {
+        "text": "lightly",
+        "correct": false,
+        "rationale": "Trạng từ"
+      }
+    ],
+    "explanation": "Có 'than' nên dùng so sánh hơn: 'lighter'."
+  },
+  {
+    "code": "p5_compare_007",
+    "skill": "comparative",
+    "difficulty": 1,
+    "content": "Hong Kong is one of the ------- cities in Asia.",
+    "options": [
+      {
+        "text": "busy",
+        "correct": false,
+        "rationale": "Nguyên mẫu"
+      },
+      {
+        "text": "busier",
+        "correct": false,
+        "rationale": "So sánh hơn"
+      },
+      {
+        "text": "busily",
+        "correct": false,
+        "rationale": "Trạng từ"
+      },
+      {
+        "text": "busiest",
+        "correct": true,
+        "rationale": "So sánh nhất sau 'one of the'"
+      }
+    ],
+    "explanation": "'one of the + so sánh nhất + danh từ số nhiều': 'the busiest cities'."
+  },
+  {
+    "code": "p5_compare_008",
+    "skill": "comparative",
+    "difficulty": 2,
+    "content": "This year's festival attracted ------- visitors than last year's.",
+    "options": [
+      {
+        "text": "many",
+        "correct": false,
+        "rationale": "Thiếu dạng so sánh"
+      },
+      {
+        "text": "most",
+        "correct": false,
+        "rationale": "So sánh nhất"
+      },
+      {
+        "text": "more",
+        "correct": true,
+        "rationale": "So sánh hơn của many, có 'than'"
+      },
+      {
+        "text": "much",
+        "correct": false,
+        "rationale": "Đi với danh từ không đếm được"
+      }
+    ],
+    "explanation": "Có 'than', 'visitors' đếm được: 'more visitors than'."
+  },
+  {
+    "code": "p5_compare_009",
+    "skill": "comparative",
+    "difficulty": 2,
+    "content": "The second proposal is not as ------- as the first one.",
+    "options": [
+      {
+        "text": "expensive",
+        "correct": true,
+        "rationale": "Nguyên mẫu trong 'as ... as'"
+      },
+      {
+        "text": "more expensive",
+        "correct": false,
+        "rationale": "So sánh hơn"
+      },
+      {
+        "text": "most expensive",
+        "correct": false,
+        "rationale": "So sánh nhất"
+      },
+      {
+        "text": "expensively",
+        "correct": false,
+        "rationale": "Trạng từ"
+      }
+    ],
+    "explanation": "So sánh bằng 'as + tính từ nguyên mẫu + as': 'as expensive as'."
+  },
+  {
+    "code": "p5_compare_010",
+    "skill": "comparative",
+    "difficulty": 2,
+    "content": "Of all the candidates, Ms. Park has the ------- experience in sales.",
+    "options": [
+      {
+        "text": "more",
+        "correct": false,
+        "rationale": "So sánh hơn"
+      },
+      {
+        "text": "many",
+        "correct": false,
+        "rationale": "Đi với danh từ đếm được"
+      },
+      {
+        "text": "much",
+        "correct": false,
+        "rationale": "Thiếu dạng so sánh"
+      },
+      {
+        "text": "most",
+        "correct": true,
+        "rationale": "So sánh nhất, 'Of all'"
+      }
+    ],
+    "explanation": "'Of all the candidates' là so sánh trong nhóm nhiều người: 'the most experience'."
+  },
+  {
+    "code": "p5_compare_011",
+    "skill": "comparative",
+    "difficulty": 3,
+    "content": "The new process is ------- more efficient than the old one.",
+    "options": [
+      {
+        "text": "very",
+        "correct": false,
+        "rationale": "Không đứng trước so sánh hơn"
+      },
+      {
+        "text": "far",
+        "correct": true,
+        "rationale": "Nhấn mạnh so sánh hơn"
+      },
+      {
+        "text": "so",
+        "correct": false,
+        "rationale": "Không dùng nhấn mạnh so sánh hơn"
+      },
+      {
+        "text": "too",
+        "correct": false,
+        "rationale": "Sai nghĩa"
+      }
+    ],
+    "explanation": "Nhấn mạnh so sánh hơn dùng 'much, far, significantly'; 'very' không đứng trước 'more'."
+  },
+  {
+    "code": "p5_compare_012",
+    "skill": "comparative",
+    "difficulty": 2,
+    "content": "Please send the files as ------- as possible.",
+    "options": [
+      {
+        "text": "sooner",
+        "correct": false,
+        "rationale": "So sánh hơn"
+      },
+      {
+        "text": "soonest",
+        "correct": false,
+        "rationale": "So sánh nhất"
+      },
+      {
+        "text": "soon",
+        "correct": true,
+        "rationale": "Nguyên mẫu trong 'as ... as possible'"
+      },
+      {
+        "text": "more soon",
+        "correct": false,
+        "rationale": "Sai dạng"
+      }
+    ],
+    "explanation": "'as + nguyên mẫu + as possible': 'as soon as possible'."
+  },
+  {
+    "code": "p5_compare_013",
+    "skill": "comparative",
+    "difficulty": 3,
+    "content": "The ------- we receive the payment, the sooner we can ship your order.",
+    "options": [
+      {
+        "text": "early",
+        "correct": false,
+        "rationale": "Nguyên mẫu"
+      },
+      {
+        "text": "earlier",
+        "correct": true,
+        "rationale": "So sánh hơn trong 'the ..., the ...'"
+      },
+      {
+        "text": "earliest",
+        "correct": false,
+        "rationale": "So sánh nhất"
+      },
+      {
+        "text": "more early",
+        "correct": false,
+        "rationale": "Sai dạng"
+      }
+    ],
+    "explanation": "Cấu trúc 'the + so sánh hơn, the + so sánh hơn' (càng... càng...): 'The earlier ..., the sooner ...'."
+  },
+  {
+    "code": "p5_compare_014",
+    "skill": "comparative",
+    "difficulty": 2,
+    "content": "This is the ------- report I have ever read.",
+    "options": [
+      {
+        "text": "detail",
+        "correct": false,
+        "rationale": "Danh từ/động từ"
+      },
+      {
+        "text": "detailed",
+        "correct": false,
+        "rationale": "Nguyên mẫu"
+      },
+      {
+        "text": "more detailed",
+        "correct": false,
+        "rationale": "So sánh hơn, không có 'than'"
+      },
+      {
+        "text": "most detailed",
+        "correct": true,
+        "rationale": "So sánh nhất với 'the ... I have ever'"
+      }
+    ],
+    "explanation": "'the + so sánh nhất + ... I have ever read': 'the most detailed report'."
+  },
+  {
+    "code": "p5_compare_015",
+    "skill": "comparative",
+    "difficulty": 1,
+    "content": "Train tickets are usually ------- than plane tickets.",
+    "options": [
+      {
+        "text": "cheaper",
+        "correct": true,
+        "rationale": "So sánh hơn, có 'than'"
+      },
+      {
+        "text": "cheap",
+        "correct": false,
+        "rationale": "Nguyên mẫu"
+      },
+      {
+        "text": "cheapest",
+        "correct": false,
+        "rationale": "So sánh nhất"
+      },
+      {
+        "text": "cheaply",
+        "correct": false,
+        "rationale": "Trạng từ"
+      }
+    ],
+    "explanation": "Có 'than' nên dùng so sánh hơn: 'cheaper'."
+  },
+  {
+    "code": "p5_compare_016",
+    "skill": "comparative",
+    "difficulty": 3,
+    "content": "Our new branch is ------- larger than we had expected.",
+    "options": [
+      {
+        "text": "considerable",
+        "correct": false,
+        "rationale": "Tính từ, không bổ nghĩa cho tính từ khác"
+      },
+      {
+        "text": "consider",
+        "correct": false,
+        "rationale": "Động từ"
+      },
+      {
+        "text": "considerably",
+        "correct": true,
+        "rationale": "Trạng từ nhấn mạnh so sánh hơn"
+      },
+      {
+        "text": "consideration",
+        "correct": false,
+        "rationale": "Danh từ"
+      }
+    ],
+    "explanation": "Trước so sánh hơn 'larger' cần trạng từ nhấn mạnh: 'considerably larger' (lớn hơn đáng kể)."
+  },
+  {
+    "code": "p5_compare_017",
+    "skill": "comparative",
+    "difficulty": 2,
+    "content": "The weather in May is usually ------- than the weather in July.",
+    "options": [
+      {
+        "text": "good",
+        "correct": false,
+        "rationale": "Nguyên mẫu"
+      },
+      {
+        "text": "best",
+        "correct": false,
+        "rationale": "So sánh nhất"
+      },
+      {
+        "text": "well",
+        "correct": false,
+        "rationale": "Trạng từ"
+      },
+      {
+        "text": "better",
+        "correct": true,
+        "rationale": "So sánh hơn của good"
+      }
+    ],
+    "explanation": "Có 'than', so sánh hơn của 'good' là 'better' (bất quy tắc)."
+  },
+  {
+    "code": "p5_compare_018",
+    "skill": "comparative",
+    "difficulty": 3,
+    "content": "Sales were ------- in December than in any other month.",
+    "options": [
+      {
+        "text": "high",
+        "correct": false,
+        "rationale": "Nguyên mẫu"
+      },
+      {
+        "text": "higher",
+        "correct": true,
+        "rationale": "So sánh hơn, 'than any other'"
+      },
+      {
+        "text": "highest",
+        "correct": false,
+        "rationale": "So sánh nhất, không đi với 'than'"
+      },
+      {
+        "text": "highly",
+        "correct": false,
+        "rationale": "Trạng từ"
+      }
+    ],
+    "explanation": "'than any other' đi với so sánh hơn: 'higher than in any other month' (về nghĩa là cao nhất)."
+  },
+  {
+    "code": "p5_compare_019",
+    "skill": "comparative",
+    "difficulty": 2,
+    "content": "The new office chairs are ------- comfortable than the old ones.",
+    "options": [
+      {
+        "text": "more",
+        "correct": true,
+        "rationale": "So sánh hơn của tính từ dài"
+      },
+      {
+        "text": "most",
+        "correct": false,
+        "rationale": "So sánh nhất"
+      },
+      {
+        "text": "much",
+        "correct": false,
+        "rationale": "Thiếu 'more'"
+      },
+      {
+        "text": "very",
+        "correct": false,
+        "rationale": "Không đi với 'than'"
+      }
+    ],
+    "explanation": "'comfortable' là tính từ dài, có 'than': 'more comfortable than'."
+  },
+  {
+    "code": "p5_compare_020",
+    "skill": "comparative",
+    "difficulty": 3,
+    "content": "Mr. Brown completed the task ------- than anyone else on the team.",
+    "options": [
+      {
+        "text": "quick",
+        "correct": false,
+        "rationale": "Tính từ"
+      },
+      {
+        "text": "quickly",
+        "correct": false,
+        "rationale": "Trạng từ nguyên mẫu, thiếu dạng so sánh"
+      },
+      {
+        "text": "more quickly",
+        "correct": true,
+        "rationale": "So sánh hơn của trạng từ"
+      },
+      {
+        "text": "most quickly",
+        "correct": false,
+        "rationale": "So sánh nhất"
+      }
+    ],
+    "explanation": "Bổ nghĩa cho động từ 'completed' và có 'than': trạng từ so sánh hơn 'more quickly'."
+  },
+  {
+    "code": "p5_vocab_006",
+    "skill": "vocab_collocation",
+    "difficulty": 1,
+    "content": "More than 300 companies will take ------- in the trade fair.",
+    "options": [
+      {
+        "text": "place",
+        "correct": false,
+        "rationale": "'take place' = diễn ra, không đi với 'in the fair' theo nghĩa này"
+      },
+      {
+        "text": "part",
+        "correct": true,
+        "rationale": "'take part in' = tham gia"
+      },
+      {
+        "text": "turn",
+        "correct": false,
+        "rationale": "'take turns' = thay phiên"
+      },
+      {
+        "text": "care",
+        "correct": false,
+        "rationale": "'take care of' = chăm sóc"
+      }
+    ],
+    "explanation": "'take part in' nghĩa là tham gia: các công ty tham gia hội chợ."
+  },
+  {
+    "code": "p5_vocab_007",
+    "skill": "vocab_collocation",
+    "difficulty": 1,
+    "content": "The award ceremony will take ------- at the Riverside Hotel.",
+    "options": [
+      {
+        "text": "place",
+        "correct": true,
+        "rationale": "'take place' = diễn ra"
+      },
+      {
+        "text": "part",
+        "correct": false,
+        "rationale": "'take part' cần chủ ngữ là người tham gia"
+      },
+      {
+        "text": "effect",
+        "correct": false,
+        "rationale": "'take effect' = có hiệu lực"
+      },
+      {
+        "text": "turn",
+        "correct": false,
+        "rationale": "Sai nghĩa"
+      }
+    ],
+    "explanation": "'take place' nghĩa là diễn ra: lễ trao giải diễn ra tại khách sạn."
+  },
+  {
+    "code": "p5_vocab_008",
+    "skill": "vocab_collocation",
+    "difficulty": 2,
+    "content": "The team worked over the weekend to ------- the deadline.",
+    "options": [
+      {
+        "text": "make",
+        "correct": false,
+        "rationale": "Không đi với 'deadline'"
+      },
+      {
+        "text": "meet",
+        "correct": true,
+        "rationale": "'meet the deadline' = kịp hạn"
+      },
+      {
+        "text": "do",
+        "correct": false,
+        "rationale": "Không đi với 'deadline'"
+      },
+      {
+        "text": "keep",
+        "correct": false,
+        "rationale": "Không đi với 'deadline'"
+      }
+    ],
+    "explanation": "Cụm cố định 'meet the deadline' (kịp thời hạn)."
+  },
+  {
+    "code": "p5_vocab_009",
+    "skill": "vocab_collocation",
+    "difficulty": 2,
+    "content": "Customers can ------- an order online 24 hours a day.",
+    "options": [
+      {
+        "text": "put",
+        "correct": false,
+        "rationale": "Không đi với 'order'"
+      },
+      {
+        "text": "set",
+        "correct": false,
+        "rationale": "Không đi với 'order'"
+      },
+      {
+        "text": "place",
+        "correct": true,
+        "rationale": "'place an order' = đặt hàng"
+      },
+      {
+        "text": "give",
+        "correct": false,
+        "rationale": "Không đi với 'order' theo nghĩa đặt hàng"
+      }
+    ],
+    "explanation": "Cụm cố định 'place an order' (đặt hàng)."
+  },
+  {
+    "code": "p5_vocab_010",
+    "skill": "vocab_collocation",
+    "difficulty": 2,
+    "content": "The charity concert helped ------- funds for the local hospital.",
+    "options": [
+      {
+        "text": "rise",
+        "correct": false,
+        "rationale": "Nội động từ, không có tân ngữ"
+      },
+      {
+        "text": "grow",
+        "correct": false,
+        "rationale": "Sai nghĩa"
+      },
+      {
+        "text": "lift",
+        "correct": false,
+        "rationale": "Sai nghĩa"
+      },
+      {
+        "text": "raise",
+        "correct": true,
+        "rationale": "'raise funds' = gây quỹ"
+      }
+    ],
+    "explanation": "'raise funds' (gây quỹ). 'rise' là nội động từ nên không đi với tân ngữ 'funds'."
+  },
+  {
+    "code": "p5_vocab_011",
+    "skill": "vocab_collocation",
+    "difficulty": 1,
+    "content": "Tickets must be booked at least two weeks in -------.",
+    "options": [
+      {
+        "text": "advance",
+        "correct": true,
+        "rationale": "'in advance' = trước"
+      },
+      {
+        "text": "ahead",
+        "correct": false,
+        "rationale": "'ahead' không đi sau 'in'"
+      },
+      {
+        "text": "front",
+        "correct": false,
+        "rationale": "'in front' = phía trước (vị trí)"
+      },
+      {
+        "text": "before",
+        "correct": false,
+        "rationale": "Không đi sau 'in'"
+      }
+    ],
+    "explanation": "Cụm cố định 'in advance' (trước, đặt trước)."
+  },
+  {
+    "code": "p5_vocab_012",
+    "skill": "vocab_collocation",
+    "difficulty": 2,
+    "content": "Ms. Lee accepted the award on ------- of the entire team.",
+    "options": [
+      {
+        "text": "instead",
+        "correct": false,
+        "rationale": "Sai cấu trúc 'on instead of'"
+      },
+      {
+        "text": "part",
+        "correct": false,
+        "rationale": "'on the part of' cần 'the'"
+      },
+      {
+        "text": "behalf",
+        "correct": true,
+        "rationale": "'on behalf of' = thay mặt"
+      },
+      {
+        "text": "account",
+        "correct": false,
+        "rationale": "'on account of' = vì, sai nghĩa"
+      }
+    ],
+    "explanation": "Cụm cố định 'on behalf of' (thay mặt cho)."
+  },
+  {
+    "code": "p5_vocab_013",
+    "skill": "vocab_collocation",
+    "difficulty": 3,
+    "content": "Employees who have worked here for one year are ------- for a paid vacation.",
+    "options": [
+      {
+        "text": "eligible",
+        "correct": true,
+        "rationale": "'eligible for' = đủ điều kiện hưởng"
+      },
+      {
+        "text": "capable",
+        "correct": false,
+        "rationale": "'capable of', sai giới từ"
+      },
+      {
+        "text": "able",
+        "correct": false,
+        "rationale": "'able to', sai giới từ"
+      },
+      {
+        "text": "possible",
+        "correct": false,
+        "rationale": "Không dùng cho người"
+      }
+    ],
+    "explanation": "'be eligible for' (đủ điều kiện nhận): nhân viên đủ một năm được nghỉ phép có lương."
+  },
+  {
+    "code": "p5_vocab_014",
+    "skill": "vocab_collocation",
+    "difficulty": 3,
+    "content": "All products are tested in ------- with international standards.",
+    "options": [
+      {
+        "text": "according",
+        "correct": false,
+        "rationale": "'according to', sai cấu trúc"
+      },
+      {
+        "text": "accordance",
+        "correct": true,
+        "rationale": "'in accordance with' = theo đúng"
+      },
+      {
+        "text": "regard",
+        "correct": false,
+        "rationale": "'in regard to', sai giới từ"
+      },
+      {
+        "text": "respect",
+        "correct": false,
+        "rationale": "'with respect to', sai cấu trúc"
+      }
+    ],
+    "explanation": "Cụm cố định 'in accordance with' (tuân theo, phù hợp với)."
+  },
+  {
+    "code": "p5_vocab_015",
+    "skill": "vocab_collocation",
+    "difficulty": 1,
+    "content": "Please pay close ------- to the safety instructions.",
+    "options": [
+      {
+        "text": "notice",
+        "correct": false,
+        "rationale": "Không đi với 'pay'"
+      },
+      {
+        "text": "interest",
+        "correct": false,
+        "rationale": "Không đi với 'pay ... to'"
+      },
+      {
+        "text": "focus",
+        "correct": false,
+        "rationale": "Không đi với 'pay'"
+      },
+      {
+        "text": "attention",
+        "correct": true,
+        "rationale": "'pay attention to' = chú ý"
+      }
+    ],
+    "explanation": "Cụm cố định 'pay (close) attention to' (chú ý kỹ)."
+  },
+  {
+    "code": "p5_vocab_016",
+    "skill": "vocab_collocation",
+    "difficulty": 3,
+    "content": "Mr. Owens ------- with customer complaints every day.",
+    "options": [
+      {
+        "text": "handles",
+        "correct": false,
+        "rationale": "Ngoại động từ, không đi với 'with'"
+      },
+      {
+        "text": "manages",
+        "correct": false,
+        "rationale": "Không đi với 'with'"
+      },
+      {
+        "text": "deals",
+        "correct": true,
+        "rationale": "'deal with' = giải quyết"
+      },
+      {
+        "text": "treats",
+        "correct": false,
+        "rationale": "Sai nghĩa"
+      }
+    ],
+    "explanation": "Chỉ 'deal' đi với 'with': 'deals with customer complaints'. 'handle' cũng nghĩa giải quyết nhưng không cần 'with'."
+  },
+  {
+    "code": "p5_vocab_017",
+    "skill": "vocab_collocation",
+    "difficulty": 2,
+    "content": "The company will ------- a press conference to announce the merger.",
+    "options": [
+      {
+        "text": "hold",
+        "correct": true,
+        "rationale": "'hold a press conference' = tổ chức họp báo"
+      },
+      {
+        "text": "make",
+        "correct": false,
+        "rationale": "Không đi với 'press conference'"
+      },
+      {
+        "text": "do",
+        "correct": false,
+        "rationale": "Không đi với 'press conference'"
+      },
+      {
+        "text": "take",
+        "correct": false,
+        "rationale": "Sai nghĩa"
+      }
+    ],
+    "explanation": "Cụm cố định 'hold a press conference / meeting' (tổ chức họp báo, cuộc họp)."
+  },
+  {
+    "code": "p5_vocab_018",
+    "skill": "vocab_collocation",
+    "difficulty": 2,
+    "content": "Please reply at your earliest -------.",
+    "options": [
+      {
+        "text": "comfort",
+        "correct": false,
+        "rationale": "Sai cụm"
+      },
+      {
+        "text": "possibility",
+        "correct": false,
+        "rationale": "Sai cụm"
+      },
+      {
+        "text": "convenience",
+        "correct": true,
+        "rationale": "'at your earliest convenience' = sớm nhất có thể"
+      },
+      {
+        "text": "opportunity",
+        "correct": false,
+        "rationale": "Sai cụm"
+      }
+    ],
+    "explanation": "Cụm lịch sự trong thư công việc: 'at your earliest convenience' (khi nào tiện sớm nhất)."
+  },
+  {
+    "code": "p5_vocab_019",
+    "skill": "vocab_collocation",
+    "difficulty": 2,
+    "content": "Due to high -------, the concert tickets sold out in two hours.",
+    "options": [
+      {
+        "text": "request",
+        "correct": false,
+        "rationale": "Không đi với 'high' theo nghĩa này"
+      },
+      {
+        "text": "demand",
+        "correct": true,
+        "rationale": "'high demand' = nhu cầu cao"
+      },
+      {
+        "text": "need",
+        "correct": false,
+        "rationale": "Sai cụm"
+      },
+      {
+        "text": "order",
+        "correct": false,
+        "rationale": "Sai cụm"
+      }
+    ],
+    "explanation": "Cụm 'high demand' (nhu cầu cao) giải thích vì sao vé bán hết."
+  },
+  {
+    "code": "p5_vocab_020",
+    "skill": "vocab_collocation",
+    "difficulty": 2,
+    "content": "Mr. Grant is fully ------- with the new accounting software.",
+    "options": [
+      {
+        "text": "aware",
+        "correct": false,
+        "rationale": "'aware of', sai giới từ"
+      },
+      {
+        "text": "capable",
+        "correct": false,
+        "rationale": "'capable of', sai giới từ"
+      },
+      {
+        "text": "known",
+        "correct": false,
+        "rationale": "Sai nghĩa"
+      },
+      {
+        "text": "familiar",
+        "correct": true,
+        "rationale": "'familiar with' = quen thuộc với"
+      }
+    ],
+    "explanation": "'be familiar with' (thành thạo, quen với) đi với giới từ 'with'."
+  },
+  {
+    "code": "p6_order_001",
+    "skill": "p6_text_completion",
+    "difficulty": 1,
+    "content": "Chọn phương án phù hợp nhất cho chỗ trống (1).",
+    "passage_code": "p6_order",
+    "options": [
+      {
+        "text": "temporary",
+        "correct": false,
+        "rationale": "Tính từ, không bổ nghĩa cho cụm 'out of stock'"
+      },
+      {
+        "text": "temporarily",
+        "correct": true,
+        "rationale": "Trạng từ: tạm thời hết hàng"
+      },
+      {
+        "text": "temporariness",
+        "correct": false,
+        "rationale": "Danh từ"
+      },
+      {
+        "text": "temporaries",
+        "correct": false,
+        "rationale": "Danh từ số nhiều"
+      }
+    ],
+    "explanation": "Bổ nghĩa cho cụm 'out of stock' (đóng vai tính từ) cần trạng từ: 'temporarily out of stock'."
+  },
+  {
+    "code": "p6_order_002",
+    "skill": "p6_text_completion",
+    "difficulty": 2,
+    "content": "Chọn phương án phù hợp nhất cho chỗ trống (2).",
+    "passage_code": "p6_order",
+    "options": [
+      {
+        "text": "immediate",
+        "correct": false,
+        "rationale": "Tính từ"
+      },
+      {
+        "text": "immediacy",
+        "correct": false,
+        "rationale": "Danh từ"
+      },
+      {
+        "text": "immediately",
+        "correct": true,
+        "rationale": "Trạng từ: ngay sau khi"
+      },
+      {
+        "text": "more immediate",
+        "correct": false,
+        "rationale": "Tính từ so sánh"
+      }
+    ],
+    "explanation": "Trước 'after it arrives' cần trạng từ: 'immediately after' (ngay sau khi)."
+  },
+  {
+    "code": "p6_order_003",
+    "skill": "p6_text_completion",
+    "difficulty": 3,
+    "content": "Chọn phương án phù hợp nhất cho chỗ trống (3).",
+    "passage_code": "p6_order",
+    "options": [
+      {
+        "text": "Our store will be closed on national holidays.",
+        "correct": false,
+        "rationale": "Không liên quan đến đơn hàng bị chậm"
+      },
+      {
+        "text": "We understand that this may cause some inconvenience.",
+        "correct": true,
+        "rationale": "Nối ý chậm giao hàng với các lựa chọn ở câu sau"
+      },
+      {
+        "text": "The chair comes in three different colors.",
+        "correct": false,
+        "rationale": "Không liên quan đến việc chậm giao"
+      },
+      {
+        "text": "Thank you for applying for the position.",
+        "correct": false,
+        "rationale": "Sai ngữ cảnh: đây là thư gửi khách hàng"
+      }
+    ],
+    "explanation": "Câu trước báo hàng về chậm, câu sau đưa lựa chọn nếu khách không muốn chờ. Câu thừa nhận sự bất tiện nối hai ý này."
+  },
+  {
+    "code": "p6_order_004",
+    "skill": "p6_text_completion",
+    "difficulty": 1,
+    "content": "Chọn phương án phù hợp nhất cho chỗ trống (4).",
+    "passage_code": "p6_order",
+    "options": [
+      {
+        "text": "understand",
+        "correct": false,
+        "rationale": "Động từ"
+      },
+      {
+        "text": "understood",
+        "correct": false,
+        "rationale": "Phân từ"
+      },
+      {
+        "text": "understandable",
+        "correct": false,
+        "rationale": "Tính từ"
+      },
+      {
+        "text": "understanding",
+        "correct": true,
+        "rationale": "Danh từ: sự thông cảm"
+      }
+    ],
+    "explanation": "Sau tính từ sở hữu 'your' cần danh từ: 'appreciate your understanding' (cảm ơn sự thông cảm)."
+  },
+  {
+    "code": "p6_job_001",
+    "skill": "p6_text_completion",
+    "difficulty": 2,
+    "content": "Chọn phương án phù hợp nhất cho chỗ trống (1).",
+    "passage_code": "p6_job",
+    "options": [
+      {
+        "text": "supervised",
+        "correct": false,
+        "rationale": "Quá khứ, người chưa được tuyển"
+      },
+      {
+        "text": "will supervise",
+        "correct": true,
+        "rationale": "Tương lai, song song với 'will report'"
+      },
+      {
+        "text": "has supervised",
+        "correct": false,
+        "rationale": "Hiện tại hoàn thành"
+      },
+      {
+        "text": "supervising",
+        "correct": false,
+        "rationale": "Thiếu trợ động từ"
+      }
+    ],
+    "explanation": "Ứng viên chưa được tuyển, công việc ở tương lai; song song với 'and will report': 'will supervise'."
+  },
+  {
+    "code": "p6_job_002",
+    "skill": "p6_text_completion",
+    "difficulty": 2,
+    "content": "Chọn phương án phù hợp nhất cho chỗ trống (2).",
+    "passage_code": "p6_job",
+    "options": [
+      {
+        "text": "However",
+        "correct": false,
+        "rationale": "Chỉ ý trái ngược"
+      },
+      {
+        "text": "Instead",
+        "correct": false,
+        "rationale": "Chỉ sự thay thế"
+      },
+      {
+        "text": "In addition",
+        "correct": true,
+        "rationale": "Bổ sung thêm một yêu cầu"
+      },
+      {
+        "text": "Otherwise",
+        "correct": false,
+        "rationale": "Nghĩa 'nếu không thì'"
+      }
+    ],
+    "explanation": "Câu trước nêu một yêu cầu, câu sau nêu thêm yêu cầu khác: 'In addition' (Ngoài ra)."
+  },
+  {
+    "code": "p6_job_003",
+    "skill": "p6_text_completion",
+    "difficulty": 3,
+    "content": "Chọn phương án phù hợp nhất cho chỗ trống (3).",
+    "passage_code": "p6_job",
+    "options": [
+      {
+        "text": "Experience with hotel booking software is also preferred.",
+        "correct": true,
+        "rationale": "Tiếp tục danh sách yêu cầu với ứng viên"
+      },
+      {
+        "text": "The hotel restaurant serves breakfast from 6 A.M.",
+        "correct": false,
+        "rationale": "Thông tin cho khách, không hợp mẩu tuyển dụng"
+      },
+      {
+        "text": "Our guests can check out at any time.",
+        "correct": false,
+        "rationale": "Không liên quan đến yêu cầu tuyển dụng"
+      },
+      {
+        "text": "The previous supervisor was promoted last year.",
+        "correct": false,
+        "rationale": "Không nối với đoạn nêu yêu cầu"
+      }
+    ],
+    "explanation": "Đoạn thứ hai liệt kê yêu cầu với ứng viên ('must have', 'should be able to'); câu điền phải là một yêu cầu tiếp theo."
+  },
+  {
+    "code": "p6_job_004",
+    "skill": "p6_text_completion",
+    "difficulty": 2,
+    "content": "Chọn phương án phù hợp nhất cho chỗ trống (4).",
+    "passage_code": "p6_job",
+    "options": [
+      {
+        "text": "by",
+        "correct": true,
+        "rationale": "Hạn chót: trước hoặc đúng ngày"
+      },
+      {
+        "text": "until",
+        "correct": false,
+        "rationale": "Kéo dài liên tục đến, không dùng cho việc gửi một lần"
+      },
+      {
+        "text": "since",
+        "correct": false,
+        "rationale": "Từ khi"
+      },
+      {
+        "text": "during",
+        "correct": false,
+        "rationale": "Trong suốt"
+      }
+    ],
+    "explanation": "Hạn nộp hồ sơ dùng 'by + ngày' (chậm nhất là). 'until' dùng cho hành động kéo dài."
+  },
+  {
+    "code": "p6_expense_001",
+    "skill": "p6_text_completion",
+    "difficulty": 2,
+    "content": "Chọn phương án phù hợp nhất cho chỗ trống (1).",
+    "passage_code": "p6_expense",
+    "options": [
+      {
+        "text": "must submit",
+        "correct": false,
+        "rationale": "Chủ động, báo cáo không tự nộp"
+      },
+      {
+        "text": "must be submitted",
+        "correct": true,
+        "rationale": "Bị động sau 'must'"
+      },
+      {
+        "text": "submitted",
+        "correct": false,
+        "rationale": "Thiếu trợ động từ"
+      },
+      {
+        "text": "are submitting",
+        "correct": false,
+        "rationale": "Chủ động tiếp diễn"
+      }
+    ],
+    "explanation": "Báo cáo 'phải được nộp' qua hệ thống mới: bị động 'must be submitted'."
+  },
+  {
+    "code": "p6_expense_002",
+    "skill": "p6_text_completion",
+    "difficulty": 2,
+    "content": "Chọn phương án phù hợp nhất cho chỗ trống (2).",
+    "passage_code": "p6_expense",
+    "options": [
+      {
+        "text": "As a result",
+        "correct": true,
+        "rationale": "Chỉ kết quả của ý trước"
+      },
+      {
+        "text": "Nevertheless",
+        "correct": false,
+        "rationale": "Chỉ sự trái ngược"
+      },
+      {
+        "text": "For example",
+        "correct": false,
+        "rationale": "Đưa ví dụ"
+      },
+      {
+        "text": "On the other hand",
+        "correct": false,
+        "rationale": "Chỉ mặt trái ngược"
+      }
+    ],
+    "explanation": "Tải ảnh hóa đơn trực tiếp (nguyên nhân) nên báo cáo được xử lý nhanh hơn (kết quả): 'As a result'."
+  },
+  {
+    "code": "p6_expense_003",
+    "skill": "p6_text_completion",
+    "difficulty": 1,
+    "content": "Chọn phương án phù hợp nhất cho chỗ trống (3).",
+    "passage_code": "p6_expense",
+    "options": [
+      {
+        "text": "reimburse",
+        "correct": false,
+        "rationale": "Động từ"
+      },
+      {
+        "text": "reimbursed",
+        "correct": false,
+        "rationale": "Phân từ"
+      },
+      {
+        "text": "reimbursement",
+        "correct": true,
+        "rationale": "Danh từ: khoản hoàn tiền"
+      },
+      {
+        "text": "reimbursable",
+        "correct": false,
+        "rationale": "Tính từ"
+      }
+    ],
+    "explanation": "Sau động từ 'receive' cần danh từ làm tân ngữ: 'receive reimbursement' (nhận tiền hoàn chi phí)."
+  },
+  {
+    "code": "p6_expense_004",
+    "skill": "p6_text_completion",
+    "difficulty": 3,
+    "content": "Chọn phương án phù hợp nhất cho chỗ trống (4).",
+    "passage_code": "p6_expense",
+    "options": [
+      {
+        "text": "Please sign up for a session with your department manager.",
+        "correct": true,
+        "rationale": "Nối với thông báo buổi hướng dẫn"
+      },
+      {
+        "text": "Paper forms are available at the front desk.",
+        "correct": false,
+        "rationale": "Mâu thuẫn: mẫu giấy không còn được nhận"
+      },
+      {
+        "text": "The cafeteria will be closed for renovation.",
+        "correct": false,
+        "rationale": "Không liên quan"
+      },
+      {
+        "text": "Thank you for your recent purchase.",
+        "correct": false,
+        "rationale": "Sai ngữ cảnh: thông báo nội bộ"
+      }
+    ],
+    "explanation": "Câu trước báo có buổi hướng dẫn; câu hợp lý tiếp theo là cách đăng ký buổi đó. Phương án về mẫu giấy mâu thuẫn với đoạn đầu."
+  },
+  {
+    "code": "p6_bakery_001",
+    "skill": "p6_text_completion",
+    "difficulty": 1,
+    "content": "Chọn phương án phù hợp nhất cho chỗ trống (1).",
+    "passage_code": "p6_bakery",
+    "options": [
+      {
+        "text": "opens",
+        "correct": false,
+        "rationale": "Hiện tại"
+      },
+      {
+        "text": "will open",
+        "correct": false,
+        "rationale": "Tương lai"
+      },
+      {
+        "text": "is opening",
+        "correct": false,
+        "rationale": "Tiếp diễn"
+      },
+      {
+        "text": "opened",
+        "correct": true,
+        "rationale": "Quá khứ đơn, hợp 'last Saturday'"
+      }
+    ],
+    "explanation": "'last Saturday' là dấu hiệu quá khứ đơn: 'opened'."
+  },
+  {
+    "code": "p6_bakery_002",
+    "skill": "p6_text_completion",
+    "difficulty": 2,
+    "content": "Chọn phương án phù hợp nhất cho chỗ trống (2).",
+    "passage_code": "p6_bakery",
+    "options": [
+      {
+        "text": "very",
+        "correct": false,
+        "rationale": "Không đứng trước so sánh hơn"
+      },
+      {
+        "text": "much",
+        "correct": true,
+        "rationale": "Nhấn mạnh so sánh hơn 'larger'"
+      },
+      {
+        "text": "more",
+        "correct": false,
+        "rationale": "Lặp so sánh: 'more larger' sai"
+      },
+      {
+        "text": "most",
+        "correct": false,
+        "rationale": "So sánh nhất"
+      }
+    ],
+    "explanation": "Trước so sánh hơn 'larger' dùng 'much' để nhấn mạnh; 'very larger' và 'more larger' đều sai."
+  },
+  {
+    "code": "p6_bakery_003",
+    "skill": "p6_text_completion",
+    "difficulty": 2,
+    "content": "Chọn phương án phù hợp nhất cho chỗ trống (3).",
+    "passage_code": "p6_bakery",
+    "options": [
+      {
+        "text": "because of",
+        "correct": false,
+        "rationale": "Giới từ, không đi với mệnh đề"
+      },
+      {
+        "text": "despite",
+        "correct": false,
+        "rationale": "Giới từ"
+      },
+      {
+        "text": "because",
+        "correct": true,
+        "rationale": "Liên từ nguyên nhân + mệnh đề"
+      },
+      {
+        "text": "due to",
+        "correct": false,
+        "rationale": "Giới từ"
+      }
+    ],
+    "explanation": "Phía sau là mệnh đề 'the original shop was often too crowded', nghĩa nguyên nhân: 'because'."
+  },
+  {
+    "code": "p6_bakery_004",
+    "skill": "p6_text_completion",
+    "difficulty": 3,
+    "content": "Chọn phương án phù hợp nhất cho chỗ trống (4).",
+    "passage_code": "p6_bakery",
+    "options": [
+      {
+        "text": "She plans to hire ten new employees for the new store.",
+        "correct": true,
+        "rationale": "Tiếp tục lời chủ tiệm về cửa hàng mới"
+      },
+      {
+        "text": "Bread should be stored in a cool, dry place.",
+        "correct": false,
+        "rationale": "Mẹo bảo quản, không hợp bản tin"
+      },
+      {
+        "text": "The company's stock price fell sharply yesterday.",
+        "correct": false,
+        "rationale": "Tiệm gia đình, không có cổ phiếu; không liên quan"
+      },
+      {
+        "text": "Please return the form before the end of the month.",
+        "correct": false,
+        "rationale": "Không có mẫu đơn nào trong bài"
+      }
+    ],
+    "explanation": "Đoạn hai nói về lời chủ tiệm và việc mở rộng; câu về kế hoạch tuyển người cho cửa hàng mới nối liền mạch."
+  },
+  {
+    "code": "p6_water_001",
+    "skill": "p6_text_completion",
+    "difficulty": 2,
+    "content": "Chọn phương án phù hợp nhất cho chỗ trống (1).",
+    "passage_code": "p6_water",
+    "options": [
+      {
+        "text": "replaced",
+        "correct": false,
+        "rationale": "Quá khứ, việc chưa xảy ra"
+      },
+      {
+        "text": "will be replacing",
+        "correct": true,
+        "rationale": "Tương lai tiếp diễn: sẽ đang thay"
+      },
+      {
+        "text": "have replaced",
+        "correct": false,
+        "rationale": "Hiện tại hoàn thành"
+      },
+      {
+        "text": "were replacing",
+        "correct": false,
+        "rationale": "Quá khứ tiếp diễn"
+      }
+    ],
+    "explanation": "Việc diễn ra trong khoảng thời gian ở tương lai ('During this time' của thứ Năm tới): 'will be replacing'."
+  },
+  {
+    "code": "p6_water_002",
+    "skill": "p6_text_completion",
+    "difficulty": 3,
+    "content": "Chọn phương án phù hợp nhất cho chỗ trống (2).",
+    "passage_code": "p6_water",
+    "options": [
+      {
+        "text": "Bottled water is also available at the front desk for those who need it.",
+        "correct": true,
+        "rationale": "Tiếp ý chuẩn bị nước"
+      },
+      {
+        "text": "The building was completed in 1990.",
+        "correct": false,
+        "rationale": "Không liên quan"
+      },
+      {
+        "text": "Rent payments are due on the first day of each month.",
+        "correct": false,
+        "rationale": "Không liên quan đến việc cắt nước"
+      },
+      {
+        "text": "Thank you for attending our open house.",
+        "correct": false,
+        "rationale": "Sai ngữ cảnh"
+      }
+    ],
+    "explanation": "Câu trước khuyên trữ nước; câu tiếp theo hợp lý là nguồn nước khác cho cư dân."
+  },
+  {
+    "code": "p6_water_003",
+    "skill": "p6_text_completion",
+    "difficulty": 1,
+    "content": "Chọn phương án phù hợp nhất cho chỗ trống (3).",
+    "passage_code": "p6_water",
+    "options": [
+      {
+        "text": "normal",
+        "correct": false,
+        "rationale": "Tính từ"
+      },
+      {
+        "text": "normally",
+        "correct": true,
+        "rationale": "Trạng từ bổ nghĩa cho 'operate'"
+      },
+      {
+        "text": "normality",
+        "correct": false,
+        "rationale": "Danh từ"
+      },
+      {
+        "text": "normalize",
+        "correct": false,
+        "rationale": "Động từ"
+      }
+    ],
+    "explanation": "Bổ nghĩa cho động từ 'operate' cần trạng từ: 'operate normally' (hoạt động bình thường)."
+  },
+  {
+    "code": "p6_water_004",
+    "skill": "p6_text_completion",
+    "difficulty": 1,
+    "content": "Chọn phương án phù hợp nhất cho chỗ trống (4).",
+    "passage_code": "p6_water",
+    "options": [
+      {
+        "text": "manage",
+        "correct": false,
+        "rationale": "Động từ"
+      },
+      {
+        "text": "manageable",
+        "correct": false,
+        "rationale": "Tính từ"
+      },
+      {
+        "text": "managed",
+        "correct": false,
+        "rationale": "Phân từ"
+      },
+      {
+        "text": "management",
+        "correct": true,
+        "rationale": "Danh từ, tạo cụm 'management office'"
+      }
+    ],
+    "explanation": "'the building ------- office' là cụm danh từ: 'building management office' (ban quản lý tòa nhà)."
+  },
+  {
+    "code": "p6_summit_001",
+    "skill": "p6_text_completion",
+    "difficulty": 1,
+    "content": "Chọn phương án phù hợp nhất cho chỗ trống (1).",
+    "passage_code": "p6_summit",
+    "options": [
+      {
+        "text": "you",
+        "correct": false,
+        "rationale": "Đại từ chủ ngữ/tân ngữ"
+      },
+      {
+        "text": "yours",
+        "correct": false,
+        "rationale": "Đại từ sở hữu, không đứng trước danh từ"
+      },
+      {
+        "text": "your",
+        "correct": true,
+        "rationale": "Tính từ sở hữu trước danh từ"
+      },
+      {
+        "text": "yourself",
+        "correct": false,
+        "rationale": "Phản thân"
+      }
+    ],
+    "explanation": "Trước danh từ 'registration' cần tính từ sở hữu: 'your registration'."
+  },
+  {
+    "code": "p6_summit_002",
+    "skill": "p6_text_completion",
+    "difficulty": 2,
+    "content": "Chọn phương án phù hợp nhất cho chỗ trống (2).",
+    "passage_code": "p6_summit",
+    "options": [
+      {
+        "text": "during",
+        "correct": false,
+        "rationale": "Giới từ, không đi với mệnh đề"
+      },
+      {
+        "text": "when",
+        "correct": true,
+        "rationale": "Liên từ thời gian + mệnh đề"
+      },
+      {
+        "text": "despite",
+        "correct": false,
+        "rationale": "Giới từ"
+      },
+      {
+        "text": "because of",
+        "correct": false,
+        "rationale": "Giới từ"
+      }
+    ],
+    "explanation": "Phía sau là mệnh đề 'you pick them up': cần liên từ 'when' (khi)."
+  },
+  {
+    "code": "p6_summit_003",
+    "skill": "p6_text_completion",
+    "difficulty": 3,
+    "content": "Chọn phương án phù hợp nhất cho chỗ trống (3).",
+    "passage_code": "p6_summit",
+    "options": [
+      {
+        "text": "A light breakfast will be served each morning before the first session.",
+        "correct": true,
+        "rationale": "Thông tin hậu cần cho người tham dự"
+      },
+      {
+        "text": "We are sorry that you cannot attend this year.",
+        "correct": false,
+        "rationale": "Mâu thuẫn: thư xác nhận đăng ký"
+      },
+      {
+        "text": "Your application for the loan has been approved.",
+        "correct": false,
+        "rationale": "Sai ngữ cảnh"
+      },
+      {
+        "text": "Please return your badge to the bank.",
+        "correct": false,
+        "rationale": "Sai ngữ cảnh"
+      }
+    ],
+    "explanation": "Đoạn hai hướng dẫn người tham dự ngày đầu; câu về bữa sáng mỗi buổi tiếp tục thông tin hậu cần. Câu 'cannot attend' mâu thuẫn với lời xác nhận."
+  },
+  {
+    "code": "p6_summit_004",
+    "skill": "p6_text_completion",
+    "difficulty": 2,
+    "content": "Chọn phương án phù hợp nhất cho chỗ trống (4).",
+    "passage_code": "p6_summit",
+    "options": [
+      {
+        "text": "useful",
+        "correct": true,
+        "rationale": "Tính từ sau 'find + tân ngữ'"
+      },
+      {
+        "text": "usefully",
+        "correct": false,
+        "rationale": "Trạng từ"
+      },
+      {
+        "text": "usefulness",
+        "correct": false,
+        "rationale": "Danh từ"
+      },
+      {
+        "text": "use",
+        "correct": false,
+        "rationale": "Động từ/danh từ"
+      }
+    ],
+    "explanation": "Cấu trúc 'find + tân ngữ + tính từ' (thấy cái gì như thế nào): 'find the sessions useful'."
   }
 ]

@@ -1,4 +1,4 @@
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.models.content import Question, QuestionOption, Skill, Subject
 from scripts.seed_toeic import seed
@@ -51,6 +51,13 @@ def test_list_subjects_with_counts_excludes_inactive_questions(client):
             select(Question).join(Skill).where(Skill.subject_id == toeic.id)
         ).first()
         first_q.is_active = False
+        db.flush()
+        active_count = db.scalar(
+            select(func.count())
+            .select_from(Question)
+            .join(Skill)
+            .where(Skill.subject_id == toeic.id, Question.is_active.is_(True))
+        )
 
         empty_subj = Subject(code="math", name="Toán", description=None)
         db.add(empty_subj)
@@ -64,7 +71,7 @@ def test_list_subjects_with_counts_excludes_inactive_questions(client):
 
     assert subjects[0]["code"] == "toeic"
     assert subjects[0]["skill_count"] == 10
-    assert subjects[0]["question_count"] == 50
+    assert subjects[0]["question_count"] == active_count
 
     assert subjects[1]["code"] == "math"
     assert subjects[1]["skill_count"] == 0

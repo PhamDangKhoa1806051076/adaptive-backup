@@ -49,6 +49,12 @@ def _register_and_login(
 def _seed_toeic():
     with TestSession() as db:
         seed(db)
+        # Dữ liệu thật đã gắn video cho mọi bài; test tự gắn video bằng _attach_video
+        for lesson in db.scalars(select(Lesson)):
+            lesson.video_provider = None
+            lesson.video_id = None
+            lesson.video_source = None
+            lesson.duration_sec = None
         db.commit()
         toeic = db.scalar(select(Subject).where(Subject.code == "toeic"))
         skills = list(

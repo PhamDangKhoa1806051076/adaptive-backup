@@ -6,5 +6,29 @@
   {
     "code": "p6_library",
     "content": "Greenfield Public Library is pleased to announce that its renovated reading room will reopen on September 15. The room now ------- (1) forty additional seats, a quiet study area, and free wireless Internet. Library members can reserve a study table online up to one week in advance.\n\n------- (2) a reservation, please visit our Web site or speak to a staff member at the information desk. We look forward to ------- (3) you in the new space."
+  },
+  {
+    "code": "p6_order",
+    "content": "Dear Ms. Alvarez,\n\nThank you for your recent order from Brightline Office Supplies. Unfortunately, the ergonomic chair you selected is ------- (1) out of stock. We expect to receive new stock from the manufacturer on May 12, and your order will be shipped ------- (2) after it arrives.\n\n------- (3) If you would prefer not to wait, you may choose a similar model from our Web site at no extra cost, or cancel the order for a full refund.\n\nWe apologize for the delay and appreciate your ------- (4).\n\nSincerely,\nDaniel Wu\nCustomer Service"
+  },
+  {
+    "code": "p6_job",
+    "content": "Hartwell Hotels is looking for an experienced front desk supervisor for its new location in downtown Hanoi. The successful candidate ------- (1) a team of eight receptionists and will report directly to the hotel manager.\n\nApplicants must have at least three years of experience in the hospitality industry. ------- (2), they should be able to communicate well in both Vietnamese and English. ------- (3)\n\nTo apply, please send a résumé and a cover letter to our Human Resources Department ------- (4) June 30."
+  },
+  {
+    "code": "p6_expense",
+    "content": "To: All employees\nFrom: Finance Department\nDate: March 2\nSubject: New expense reporting system\n\nStarting April 1, all expense reports ------- (1) through our new online system, ExpensePro. Paper forms will no longer be accepted.\n\nThe new system allows you to upload photos of receipts directly from your phone. ------- (2), reports will be processed much faster than before. Most employees should receive ------- (3) within five business days.\n\nTraining sessions will be held next week in Room 204. ------- (4)"
+  },
+  {
+    "code": "p6_bakery",
+    "content": "Sunrise Bakery Opens Second Location\n\nSunrise Bakery, a family-owned business known for its fresh bread and pastries, ------- (1) its second store on Tran Phu Street last Saturday. The new shop is ------- (2) larger than the original one and includes a small seating area for customers.\n\nOwner Linh Pham says the expansion was necessary ------- (3) the original shop was often too crowded on weekends. ------- (4) To celebrate the opening, all customers will receive a free coffee with any purchase until the end of the month."
+  },
+  {
+    "code": "p6_water",
+    "content": "Notice to All Residents\n\nPlease note that the water supply to Building B will be shut off on Thursday, October 10, from 9:00 A.M. to 3:00 P.M. During this time, workers ------- (1) the main pipes in the basement.\n\nWe recommend that residents store some water in advance. ------- (2) The elevators will continue to operate ------- (3) during the work.\n\nIf you have any questions, please contact the building ------- (4) office at 024-555-0198."
+  },
+  {
+    "code": "p6_summit",
+    "content": "Dear Mr. Nakamura,\n\nThank you for registering for the Asia Retail Summit, which will take place at the Lotus Convention Center from August 20 to 22. This e-mail confirms ------- (1) registration for all three days.\n\nYour name badge and conference materials will be available at the registration desk on the first morning. Please bring a photo ID ------- (2) you pick them up. ------- (3)\n\nWe are delighted that you will be joining us and hope you find the sessions ------- (4).\n\nBest regards,\nEvent Team"
   }
 ]
