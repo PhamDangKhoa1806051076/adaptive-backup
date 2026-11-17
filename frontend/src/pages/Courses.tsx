@@ -1,409 +1,143 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 import { Link } from "react-router-dom";
 import { getSubjects } from "../api/content";
 import { extractApiErrorMessage } from "../api/errors";
-import { getSubjectLessons } from "../api/lessons";
-import { getMastery } from "../api/mastery";
 import { queryKeys } from "../api/queryKeys";
-import type {
-  MasteryStatus,
-  SkillLessonsOut,
-  SkillMasteryOut,
-} from "../api/types";
-import { LessonStatusBadge } from "../components/lessons/LessonStatusBadge";
+import type { SubjectOut } from "../api/types";
 import { Alert } from "../components/ui/Alert";
-import { Button } from "../components/ui/Button";
-import { Card } from "../components/ui/Card";
-import { LinkButton } from "../components/ui/LinkButton";
-import { Spinner } from "../components/ui/Spinner";
-import { formatDurationMMSS, toPercentage } from "../lib/format";
+import { ArrowRight, PageHead, ghostBtn, primaryBtn } from "../components/ui/concept";
+import { coursePath, learnPath, nextStepRef } from "../lib/learn";
+import { useCourse } from "../lib/useCourse";
 
-const MASTERY_STATUS_CONFIG: Record<
-  MasteryStatus,
-  { label: string; badgeClass: string }
-> = {
-  not_started: {
-    label: "Chưa học",
-    badgeClass: "bg-slate-100 text-slate-700",
-  },
-  learning: {
-    label: "Đang học",
-    badgeClass: "bg-amber-50 text-amber-700",
-  },
-  mastered: {
-    label: "Thành thạo",
-    badgeClass: "bg-emerald-50 text-emerald-700",
-  },
-};
-
-function getIncompletePrerequisiteNames(
-  group: SkillLessonsOut,
-  skillById: Map<number, SkillLessonsOut>
-): string[] {
-  const incompleteNames: string[] = [];
-  for (const prereqSkillId of group.prerequisite_skill_ids) {
-    const prereqGroup = skillById.get(prereqSkillId);
-    if (!prereqGroup) {
-      continue;
-    }
-    const isCompleted = prereqGroup.lessons.every(
-      (lesson) => lesson.progress.status === "completed"
-    );
-    if (!isCompleted) {
-      incompleteNames.push(prereqGroup.skill.name);
-    }
-  }
-  return incompleteNames;
+/** Ảnh bìa dạng chữ: mã khóa và các vạch chương, không dùng ảnh minh họa. */
+function Cover({ subject, chapters }: { subject: SubjectOut; chapters: number }) {
+  return (
+    <div className="relative flex h-full min-h-[180px] flex-col justify-between overflow-hidden bg-accent-soft p-6">
+      <span className="font-mono text-[10px] tracking-[0.16em] text-accent-deep uppercase">
+        {chapters > 0 ? `${chapters} chương` : "Khóa học"}
+      </span>
+      <span className="font-serif text-[2.6rem] leading-none font-medium tracking-tight text-accent-deep italic">
+        {subject.code.toUpperCase()}
+      </span>
+      <div className="flex gap-1.5">
+        {Array.from({ length: Math.max(chapters, 3) }, (_, i) => (
+          <span
+            key={i}
+            className={`h-1.5 flex-1 rounded-full ${i < chapters ? "bg-accent/45" : "bg-accent/15"}`}
+          />
+        ))}
+      </div>
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-10 -right-10 h-40 w-40 rounded-full border-[18px] border-accent/10"
+      />
+    </div>
+  );
 }
 
-function SkillLessonGroupCard({
-  group,
-  mastery,
-  incompletePrerequisiteNames,
-}: {
-  group: SkillLessonsOut;
-  mastery: SkillMasteryOut | undefined;
-  incompletePrerequisiteNames: string[];
-}) {
-  const masteryConfig = mastery ? MASTERY_STATUS_CONFIG[mastery.status] : null;
-  const completedLessonsCount = group.lessons.filter(
-    (lesson) => lesson.progress.status === "completed"
-  ).length;
+function CourseCard({ subject }: { subject: SubjectOut }) {
+  const { chapters, steps, pending } = useCourse(subject.id);
+  const lessons = chapters.reduce((a, c) => a + c.skills.length, 0);
+  const done = steps.filter((r) => r.step.status === 2).length;
+  const percent = steps.length ? Math.round((100 * done) / steps.length) : 0;
+  const current = nextStepRef(steps);
+  const empty = !pending && lessons === 0;
 
   return (
-    <Card>
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
-          <div className="min-w-0 flex-1 space-y-1">
-            <h3 className="break-words text-base font-semibold text-slate-900">
-              {group.skill.name}
-            </h3>
-            <p className="text-xs text-slate-500 tabular-nums">
-              {`Hoàn thành ${completedLessonsCount}/${group.lessons.length} bài`}
-            </p>
+    <article className="panel grid overflow-hidden sm:grid-cols-[260px_1fr]">
+      <Link to={coursePath(subject.id)} aria-label={subject.name} className="block h-full">
+        <Cover subject={subject} chapters={chapters.length} />
+      </Link>
+      <div className="flex min-w-0 flex-col gap-3 p-6">
+        <div>
+          <Link
+            to={coursePath(subject.id)}
+            className="font-serif text-[1.55rem] leading-tight font-medium hover:text-accent-deep"
+          >
+            {subject.name}
+          </Link>
+          <div className="mt-1 font-mono text-[10.5px] tracking-wide text-ink-3 uppercase">
+            {pending
+              ? "…"
+              : `${chapters.length} chương · ${lessons} bài · ${subject.question_count} câu hỏi`}
           </div>
-
-          {mastery && masteryConfig ? (
-            <span
-              className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-medium tabular-nums ${masteryConfig.badgeClass}`}
-            >
-              {`Năng lực ${toPercentage(mastery.p_mastery)}% · ${masteryConfig.label}`}
+        </div>
+        {subject.description ? (
+          <p className="line-clamp-2 text-[14.5px] text-ink-2">{subject.description}</p>
+        ) : null}
+        {empty ? (
+          <p className="font-mono text-[11px] text-gold">Đang soạn nội dung</p>
+        ) : (
+          <div className="flex items-center gap-3">
+            <div className="h-1 flex-1 overflow-hidden rounded-full bg-accent/15">
+              <div className="h-full rounded-full bg-accent" style={{ width: `${percent}%` }} />
+            </div>
+            <span className="font-mono text-[11px] text-ink-2">{percent}% hoàn thành</span>
+          </div>
+        )}
+        <div className="mt-auto flex flex-wrap items-center gap-3 pt-1">
+          {current && !empty ? (
+            <Link to={learnPath(current.view.skill, current.step.key)} className={primaryBtn}>
+              {done > 0 ? "Tiếp tục" : "Bắt đầu khóa học"} <ArrowRight />
+            </Link>
+          ) : null}
+          <Link to={coursePath(subject.id)} className={ghostBtn}>
+            Nội dung khóa
+          </Link>
+          {current && done > 0 && !empty ? (
+            <span className="text-[13px] text-ink-3">
+              Tiếp: {current.step.label} · {current.view.short}
             </span>
           ) : null}
         </div>
-
-        {incompletePrerequisiteNames.length > 0 ? (
-          <Alert variant="info">
-            <p className="break-words">
-              {`Nên học trước: ${incompletePrerequisiteNames.join(", ")}`}
-            </p>
-          </Alert>
-        ) : null}
-
-        <ul className="divide-y divide-slate-100">
-          {group.lessons.map((lesson) => {
-            const actionLabel =
-              lesson.progress.status === "completed"
-                ? "Xem lại"
-                : lesson.progress.status === "in_progress"
-                  ? "Tiếp tục"
-                  : "Vào học";
-
-            return (
-              <li
-                key={lesson.id}
-                className="flex flex-col gap-3 py-3.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="min-w-0 flex-1 space-y-1.5">
-                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                    <span className="shrink-0 text-xs font-semibold uppercase tracking-wide text-indigo-600 tabular-nums">
-                      {`Bài ${lesson.position}`}
-                    </span>
-                    <Link
-                      to={`/lessons/${lesson.id}`}
-                      className="min-w-0 break-words text-sm font-semibold text-slate-900 transition-colors hover:text-indigo-600"
-                    >
-                      {lesson.title}
-                    </Link>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <LessonStatusBadge status={lesson.progress.status} />
-
-                    {lesson.has_video ? (
-                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium tabular-nums text-indigo-700">
-                        <svg
-                          className="h-3.5 w-3.5 shrink-0"
-                          viewBox="0 0 20 20"
-                          fill="currentColor"
-                          aria-hidden="true"
-                        >
-                          <path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z" />
-                        </svg>
-                        <span>
-                          {lesson.duration_sec !== null
-                            ? `Video · ${formatDurationMMSS(lesson.duration_sec)}`
-                            : "Video"}
-                        </span>
-                      </span>
-                    ) : null}
-                  </div>
-                </div>
-
-                <LinkButton
-                  to={`/lessons/${lesson.id}`}
-                  variant="outline"
-                  size="sm"
-                  className="shrink-0 self-start sm:self-center"
-                >
-                  {actionLabel}
-                </LinkButton>
-              </li>
-            );
-          })}
-        </ul>
       </div>
-    </Card>
+    </article>
   );
 }
 
 export function Courses() {
-  const [selectedSubjectId, setSelectedSubjectId] = useState<number | null>(
-    null
-  );
-
-  const subjectsQuery = useQuery({
-    queryKey: queryKeys.subjects,
-    queryFn: getSubjects,
-  });
-
-  const subjects = subjectsQuery.data ?? [];
-  const selectedSubject =
-    subjects.find((subject) => subject.id === selectedSubjectId) ??
-    subjects[0] ??
-    null;
-  const effectiveSubjectId = selectedSubject ? selectedSubject.id : null;
-
-  const lessonsQuery = useQuery({
-    queryKey: queryKeys.lessons(effectiveSubjectId ?? 0),
-    queryFn: () => {
-      if (effectiveSubjectId === null) {
-        return Promise.resolve([]);
-      }
-      return getSubjectLessons(effectiveSubjectId);
-    },
-    enabled: effectiveSubjectId !== null,
-  });
-
-  const masteryQuery = useQuery({
-    queryKey: queryKeys.mastery(effectiveSubjectId ?? 0),
-    queryFn: () => {
-      if (effectiveSubjectId === null) {
-        return Promise.resolve([]);
-      }
-      return getMastery(effectiveSubjectId);
-    },
-    enabled: effectiveSubjectId !== null,
-  });
-
-  if (subjectsQuery.isPending) {
-    return (
-      <Card title="Khóa học">
-        <div className="flex items-center gap-3 py-6 text-slate-600">
-          <Spinner size="md" className="text-indigo-600" />
-          <span className="text-sm font-medium">
-            Đang tải danh sách môn học...
-          </span>
-        </div>
-      </Card>
-    );
-  }
+  const subjectsQuery = useQuery({ queryKey: queryKeys.subjects, queryFn: getSubjects });
 
   if (subjectsQuery.isError && !subjectsQuery.data) {
     return (
-      <Card title="Khóa học">
-        <div className="space-y-4">
-          <Alert variant="error" title="Không thể tải danh sách môn học">
-            {extractApiErrorMessage(
-              subjectsQuery.error,
-              "Đã xảy ra lỗi khi tải danh sách môn học. Vui lòng thử lại."
-            )}
-          </Alert>
-          <Button
-            onClick={() => void subjectsQuery.refetch()}
-            isLoading={subjectsQuery.isFetching}
-            loadingText="Đang thử lại..."
-          >
-            Thử lại
-          </Button>
-        </div>
-      </Card>
-    );
-  }
-
-  if (subjects.length === 0) {
-    return (
-      <Card
-        title="Khóa học"
-        headerAction={
-          <Button
-            variant="outline"
-            size="sm"
-            isLoading={subjectsQuery.isFetching}
-            loadingText="Đang làm mới..."
-            onClick={() => void subjectsQuery.refetch()}
-          >
-            Làm mới
-          </Button>
-        }
-      >
-        <Alert variant="info">
-          Chưa có môn học nào khả dụng để hiển thị bài giảng.
+      <div className="py-12">
+        <Alert variant="error" title="Không tải được khóa học">
+          {extractApiErrorMessage(subjectsQuery.error, "Vui lòng thử lại sau.")}
         </Alert>
-      </Card>
+      </div>
     );
   }
-
-  const skillGroups = lessonsQuery.data ?? [];
-  const skillById = new Map(
-    skillGroups.map((group) => [group.skill.id, group])
-  );
-  const masteryBySkillId = new Map(
-    (masteryQuery.data ?? []).map((item) => [item.skill_id, item])
-  );
+  if (subjectsQuery.isPending) {
+    return (
+      <div className="py-24 text-center font-mono text-xs tracking-[0.16em] text-ink-3 uppercase">
+        Đang tải…
+      </div>
+    );
+  }
+  const subjects = subjectsQuery.data ?? [];
 
   return (
-    <div className="space-y-6">
-      <Card
-        title="Khóa học"
-        description={
-          selectedSubject
-            ? `Môn học: ${selectedSubject.name}`
-            : "Danh sách bài giảng theo từng kỹ năng."
+    <div>
+      <PageHead
+        over="Khóa học"
+        title={
+          <>
+            Khóa học <em className="font-normal text-accent italic">của tôi</em>
+          </>
         }
-        headerAction={
-          <Button
-            variant="outline"
-            size="sm"
-            isLoading={lessonsQuery.isFetching || subjectsQuery.isFetching}
-            loadingText="Đang làm mới..."
-            onClick={() => {
-              if (subjectsQuery.isError) {
-                void subjectsQuery.refetch();
-              }
-              if (effectiveSubjectId !== null) {
-                void lessonsQuery.refetch();
-                void masteryQuery.refetch();
-              }
-            }}
-          >
-            Làm mới
-          </Button>
-        }
-      >
-        <div className="space-y-4">
-          {subjects.length > 1 ? (
-            <div className="space-y-2">
-              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                Chọn môn học
-              </p>
-              <div
-                role="group"
-                aria-label="Chọn môn học"
-                className="flex flex-wrap gap-2"
-              >
-                {subjects.map((subject) => {
-                  const isSelected = subject.id === effectiveSubjectId;
-                  return (
-                    <Button
-                      key={subject.id}
-                      size="sm"
-                      variant={isSelected ? "primary" : "outline"}
-                      aria-pressed={isSelected}
-                      onClick={() => setSelectedSubjectId(subject.id)}
-                    >
-                      {subject.name}
-                    </Button>
-                  );
-                })}
-              </div>
-            </div>
-          ) : null}
-
-          {lessonsQuery.isPending ? (
-            <div className="flex items-center gap-3 py-4 text-slate-600">
-              <Spinner size="md" className="text-indigo-600" />
-              <span className="text-sm font-medium">
-                Đang tải danh sách bài giảng...
-              </span>
-            </div>
-          ) : null}
-
-          {lessonsQuery.isError && !lessonsQuery.data ? (
-            <div className="space-y-4">
-              <Alert variant="error" title="Không thể tải danh sách bài giảng">
-                {extractApiErrorMessage(
-                  lessonsQuery.error,
-                  "Đã xảy ra lỗi khi tải bài giảng. Vui lòng thử lại."
-                )}
-              </Alert>
-              <Button
-                onClick={() => void lessonsQuery.refetch()}
-                isLoading={lessonsQuery.isFetching}
-                loadingText="Đang thử lại..."
-              >
-                Thử lại
-              </Button>
-            </div>
-          ) : null}
-
-          {lessonsQuery.data && skillGroups.length === 0 ? (
-            <Alert variant="info">
-              Môn học này hiện chưa có bài giảng nào khả dụng.
-            </Alert>
-          ) : null}
+        sub={`${subjects.length} khóa`}
+      />
+      {subjects.length === 0 ? (
+        <div className="py-12">
+          <Alert variant="info">Chưa có khóa học nào.</Alert>
         </div>
-      </Card>
-
-      {lessonsQuery.isError && lessonsQuery.data ? (
-        <Alert
-          variant="error"
-          title="Không thể làm mới danh sách bài giảng"
-          action={
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => void lessonsQuery.refetch()}
-              isLoading={lessonsQuery.isFetching}
-              loadingText="Đang thử..."
-            >
-              Thử lại
-            </Button>
-          }
-        >
-          {extractApiErrorMessage(
-            lessonsQuery.error,
-            "Không thể đồng bộ dữ liệu mới nhất từ máy chủ."
-          )}
-        </Alert>
-      ) : null}
-
-      {skillGroups.length > 0 ? (
-        <div className="space-y-4">
-          {skillGroups.map((group) => (
-            <SkillLessonGroupCard
-              key={group.skill.id}
-              group={group}
-              mastery={masteryBySkillId.get(group.skill.id)}
-              incompletePrerequisiteNames={getIncompletePrerequisiteNames(
-                group,
-                skillById
-              )}
-            />
+      ) : (
+        <div className="mt-8 flex flex-col gap-5">
+          {subjects.map((s) => (
+            <CourseCard key={s.id} subject={s} />
           ))}
         </div>
-      ) : null}
+      )}
     </div>
   );
 }

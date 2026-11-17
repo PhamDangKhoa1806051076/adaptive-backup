@@ -1,31 +1,19 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
 import { extractApiErrorMessage } from "../../api/errors";
 import type {
-  PracticeMode,
   PracticeSessionDetailOut,
   PracticeSessionFinishOut,
   QuestionFeedbackOut,
   SubmitAnswerOut,
 } from "../../api/types";
-import { formatDateTimeHCM, toPercentage } from "../../lib/format";
+import { MODE_LABELS } from "../../lib/course";
+import { courseTabPath } from "../../lib/learn";
+import { formatDateTimeHCM, formatDurationMMSS, toPercentage } from "../../lib/format";
 import { Alert } from "../ui/Alert";
 import { Button } from "../ui/Button";
-import { Card } from "../ui/Card";
-import { LinkButton } from "../ui/LinkButton";
+import { ArrowRight, PageHead, ghostBtn, primaryBtn } from "../ui/concept";
 import { QuestionCard } from "./QuestionCard";
-
-const SESSION_MODE_BADGES: Record<
-  PracticeMode,
-  { label: string; badgeClass: string }
-> = {
-  adaptive: {
-    label: "Luyện thông minh",
-    badgeClass: "bg-indigo-50 text-indigo-700",
-  },
-  practice: {
-    label: "Luyện tập theo kỹ năng",
-    badgeClass: "bg-slate-100 text-slate-700",
-  },
-};
 
 interface SessionResultViewProps {
   data: PracticeSessionDetailOut;
@@ -34,6 +22,15 @@ interface SessionResultViewProps {
   refreshError: unknown;
   onRetryRefresh: () => void;
 }
+
+type Outcome = "correct" | "wrong" | "skipped" | "unanswered";
+
+const OUTCOME_STYLE: Record<Outcome, string> = {
+  correct: "border-accent bg-accent-soft text-accent-deep",
+  wrong: "border-rose-300 bg-rose-50 text-rose-700",
+  skipped: "border-line bg-paper-3 text-ink-3",
+  unanswered: "border-dashed border-line bg-paper-2 text-ink-3",
+};
 
 function SessionResultView({
   data,
@@ -48,211 +45,241 @@ function SessionResultView({
   const unansweredFeedbackByQuestionId = new Map<number, QuestionFeedbackOut>(
     data.unanswered_feedbacks.map((fb) => [fb.question_id, fb])
   );
-  const accuracyPercent = toPercentage(result.accuracy);
   const wrongCount = Math.max(0, result.answered - result.correct);
-  const modeBadge = SESSION_MODE_BADGES[data.session.mode];
+  const isMock = data.session.mode === "mock";
+  const scorePercent = Math.round(result.score);
+  const usedSeconds =
+    (Date.parse(result.finished_at) - Date.parse(result.started_at)) / 1000;
+
+  const outcomeOf = (questionId: number): Outcome => {
+    const answer = answerByQuestionId.get(questionId);
+    if (!answer) return "unanswered";
+    if (answer.selected_option_id === null) return "skipped";
+    return answer.is_correct ? "correct" : "wrong";
+  };
+  const notCorrect = data.questions.filter(
+    (q) => outcomeOf(q.id) !== "correct"
+  ).length;
+  const [filter, setFilter] = useState<"all" | "mistakes">(
+    notCorrect > 0 ? "mistakes" : "all"
+  );
+  const shown = data.questions
+    .map((question, index) => ({ question, index }))
+    .filter(
+      ({ question }) => filter === "all" || outcomeOf(question.id) !== "correct"
+    );
+
+  const weakest = [...result.by_skill]
+    .filter((s) => s.total > 0)
+    .sort((a, b) => a.correct / a.total - b.correct / b.total)[0];
 
   return (
-    <div className="space-y-6">
+    <div>
       {refreshError ? (
-        <Alert
-          variant="error"
-          title="Không thể làm mới kết quả"
-          action={
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={onRetryRefresh}
-              isLoading={isRefreshing}
-              loadingText="Đang thử..."
-            >
-              Thử lại
-            </Button>
-          }
-        >
-          {extractApiErrorMessage(
-            refreshError,
-            "Không thể đồng bộ dữ liệu mới nhất từ máy chủ."
-          )}
-        </Alert>
+        <div className="pt-6">
+          <Alert
+            variant="error"
+            title="Không thể làm mới kết quả"
+            action={
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={onRetryRefresh}
+                isLoading={isRefreshing}
+                loadingText="Đang thử..."
+              >
+                Thử lại
+              </Button>
+            }
+          >
+            {extractApiErrorMessage(
+              refreshError,
+              "Không thể đồng bộ dữ liệu mới nhất từ máy chủ."
+            )}
+          </Alert>
+        </div>
       ) : null}
 
-      <Card
-        title="Kết quả phiên luyện tập"
-        description={`Bắt đầu: ${formatDateTimeHCM(result.started_at)} • Kết thúc: ${formatDateTimeHCM(result.finished_at)}`}
-        headerAction={
-          <span
-            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${modeBadge.badgeClass}`}
-          >
-            {modeBadge.label}
-          </span>
+      <PageHead
+        over={`Kết quả · ${MODE_LABELS[data.session.mode]}`}
+        title={
+          <>
+            Đúng <em className="font-normal text-accent italic">{result.correct}</em>
+            <span className="text-ink-3">/{result.total}</span> câu
+          </>
         }
-      >
-        <div className="space-y-6">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <div className="rounded-xl border border-indigo-100 bg-indigo-50/70 px-4 py-3">
-              <p className="text-xs font-medium text-indigo-700">Điểm số</p>
-              <p className="mt-1 text-2xl font-bold tabular-nums text-indigo-950">
-                {result.score}
-              </p>
-            </div>
-            <div className="rounded-xl border border-emerald-100 bg-emerald-50/70 px-4 py-3">
-              <p className="text-xs font-medium text-emerald-700">
-                Độ chính xác
-              </p>
-              <p className="mt-1 text-2xl font-bold tabular-nums text-emerald-950">
-                {`${accuracyPercent}%`}
-              </p>
-            </div>
-            <div className="col-span-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 sm:col-span-1">
-              <p className="text-xs font-medium text-slate-600">
-                Câu đúng / Tổng
-              </p>
-              <p className="mt-1 text-2xl font-bold tabular-nums text-slate-900">
-                {`${result.correct}/${result.total}`}
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-            <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5">
-              <p className="text-xs text-slate-500">Đúng</p>
-              <p className="mt-0.5 text-base font-semibold tabular-nums text-emerald-700">
-                {result.correct}
-              </p>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5">
-              <p className="text-xs text-slate-500">Sai</p>
-              <p className="mt-0.5 text-base font-semibold tabular-nums text-rose-700">
-                {wrongCount}
-              </p>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5">
-              <p className="text-xs text-slate-500">Bỏ qua</p>
-              <p className="mt-0.5 text-base font-semibold tabular-nums text-amber-700">
-                {result.skipped}
-              </p>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5">
-              <p className="text-xs text-slate-500">Chưa làm</p>
-              <p className="mt-0.5 text-base font-semibold tabular-nums text-slate-700">
-                {result.unanswered}
-              </p>
-            </div>
-            <div className="col-span-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 sm:col-span-1">
-              <p className="text-xs text-slate-500">Tổng số câu</p>
-              <p className="mt-0.5 text-base font-semibold tabular-nums text-slate-900">
-                {result.total}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap gap-3">
-            <LinkButton to="/practice">Luyện tiếp</LinkButton>
-            <LinkButton to="/mastery" variant="outline">
+        sub={`${formatDateTimeHCM(result.started_at)} · làm trong ${formatDurationMMSS(usedSeconds)}`}
+        side={
+          <>
+            {isMock ? (
+              <Link to={courseTabPath(data.session.subject_id, "kiem-tra")} className={primaryBtn}>
+                Về Kiểm tra <ArrowRight />
+              </Link>
+            ) : (
+              <Link to={courseTabPath(data.session.subject_id, "luyen-tap")} className={primaryBtn}>
+                Về Luyện tập <ArrowRight />
+              </Link>
+            )}
+            <Link to={courseTabPath(data.session.subject_id, "nang-luc")} className={ghostBtn}>
               Xem năng lực
-            </LinkButton>
+            </Link>
+          </>
+        }
+      />
+
+      <div className="grid grid-cols-2 border-b border-line sm:grid-cols-5">
+        {[
+          { v: `${scorePercent}`, u: "%", l: "Điểm" },
+          { v: `${toPercentage(result.accuracy)}`, u: "%", l: "Chính xác (câu đã chọn)" },
+          { v: `${result.correct}`, u: "câu", l: "Đúng" },
+          { v: `${wrongCount}`, u: "câu", l: "Sai" },
+          {
+            v: `${result.skipped + result.unanswered}`,
+            u: "câu",
+            l: "Bỏ qua / chưa làm",
+          },
+        ].map((m) => (
+          <div
+            key={m.l}
+            className="border-line px-5 py-5 first:pl-0 sm:border-l sm:first:border-l-0"
+          >
+            <div className="flex items-baseline gap-1 font-serif text-[2rem] leading-none font-medium tracking-tight">
+              {m.v}
+              <span className="text-base text-ink-2">{m.u}</span>
+            </div>
+            <div className="mono-label mt-2">{m.l}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="grid items-start gap-8 pt-10 lg:grid-cols-[1fr_320px]">
+        <section className="panel overflow-hidden">
+          <div className="flex flex-wrap items-baseline justify-between gap-3 px-6 pt-5 pb-3">
+            <h2 className="font-serif text-[1.45rem] leading-tight font-medium">
+              Theo bài
+            </h2>
+            {weakest && weakest.correct < weakest.total ? (
+              <span className="font-mono text-[11px] text-gold">
+                Yếu nhất: {weakest.skill_name}
+              </span>
+            ) : null}
+          </div>
+          {result.by_skill.length === 0 ? (
+            <p className="border-t border-line-soft px-6 py-6 text-sm text-ink-3">
+              Chưa có dữ liệu theo bài.
+            </p>
+          ) : (
+            result.by_skill.map((s) => {
+              const pct = s.total ? Math.round((100 * s.correct) / s.total) : 0;
+              return (
+                <div
+                  key={s.skill_id}
+                  className="flex flex-wrap items-center gap-x-5 gap-y-1.5 border-t border-line-soft px-6 py-3"
+                >
+                  <span className="min-w-[200px] flex-1 font-medium">
+                    {s.skill_name}
+                  </span>
+                  <div className="flex w-48 items-center gap-2.5">
+                    <div className="h-1 flex-1 overflow-hidden rounded-full bg-accent/15">
+                      <div
+                        className="h-full rounded-full bg-accent"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                    <span className="w-14 text-right font-mono text-[11px] text-ink-2">
+                      {s.correct}/{s.total}
+                    </span>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </section>
+
+        <aside className="panel p-5">
+          <div className="mono-label mb-3 !text-[10px]">Phiếu trả lời</div>
+          <div className="grid grid-cols-5 gap-2">
+            {data.questions.map((q, i) => (
+              <a
+                key={q.id}
+                href={`#cau-${i + 1}`}
+                onClick={() => setFilter("all")}
+                className={`flex h-9 items-center justify-center rounded-lg border font-mono text-[12px] ${OUTCOME_STYLE[outcomeOf(q.id)]}`}
+              >
+                {i + 1}
+              </a>
+            ))}
+          </div>
+          <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 font-mono text-[10.5px] text-ink-3">
+            {(
+              [
+                ["correct", "Đúng"],
+                ["wrong", "Sai"],
+                ["skipped", "Bỏ qua"],
+                ["unanswered", "Chưa làm"],
+              ] as const
+            ).map(([k, label]) => (
+              <span key={k} className="flex items-center gap-1.5">
+                <span className={`inline-block h-3 w-3 rounded border ${OUTCOME_STYLE[k]}`} />
+                {label}
+              </span>
+            ))}
+          </div>
+        </aside>
+      </div>
+
+      <section className="pt-12">
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-4 border-b border-line pb-4">
+          <h2 className="font-serif text-[1.6rem] leading-tight font-medium">
+            Đáp án và giải thích
+          </h2>
+          <div className="flex rounded-full border border-line bg-paper-2 p-1 font-mono text-[11px]">
+            {(
+              [
+                ["mistakes", `Câu chưa đúng · ${notCorrect}`],
+                ["all", `Tất cả · ${data.questions.length}`],
+              ] as const
+            ).map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => setFilter(k)}
+                className={`cursor-pointer rounded-full px-3.5 py-1.5 tracking-wide ${
+                  filter === k ? "bg-accent text-white" : "text-ink-2 hover:text-accent-deep"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
           </div>
         </div>
-      </Card>
-
-      <Card title="Kết quả theo kỹ năng">
-        {result.by_skill.length === 0 ? (
-          <Alert variant="info">Chưa có dữ liệu thống kê theo kỹ năng.</Alert>
+        {shown.length === 0 ? (
+          <p className="py-8 text-center text-ink-2">Làm đúng hết. Rất tốt!</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  <th scope="col" className="py-2.5 pr-4">
-                    Kỹ năng
-                  </th>
-                  <th
-                    scope="col"
-                    className="whitespace-nowrap px-3 py-2.5 text-right"
-                  >
-                    Đúng
-                  </th>
-                  <th
-                    scope="col"
-                    className="whitespace-nowrap px-3 py-2.5 text-right"
-                  >
-                    Bỏ qua
-                  </th>
-                  <th
-                    scope="col"
-                    className="whitespace-nowrap px-3 py-2.5 text-right"
-                  >
-                    Chưa làm
-                  </th>
-                  <th
-                    scope="col"
-                    className="whitespace-nowrap px-3 py-2.5 text-right"
-                  >
-                    Điểm
-                  </th>
-                  <th
-                    scope="col"
-                    className="whitespace-nowrap pl-3 py-2.5 text-right"
-                  >
-                    Chính xác
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {result.by_skill.map((skillRow) => (
-                  <tr key={skillRow.skill_id}>
-                    <td className="py-3 pr-4 font-medium text-slate-900">
-                      {skillRow.skill_name}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums text-slate-700">
-                      {`${skillRow.correct}/${skillRow.total}`}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums text-slate-700">
-                      {skillRow.skipped}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums text-slate-700">
-                      {skillRow.unanswered}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-3 text-right font-semibold tabular-nums text-slate-900">
-                      {skillRow.score}
-                    </td>
-                    <td className="whitespace-nowrap pl-3 py-3 text-right tabular-nums text-slate-700">
-                      {`${toPercentage(skillRow.accuracy)}%`}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="space-y-4">
+            {shown.map(({ question, index }) => {
+              const answer = answerByQuestionId.get(question.id) ?? null;
+              const unansweredFeedback =
+                unansweredFeedbackByQuestionId.get(question.id) ?? null;
+              const feedback: QuestionFeedbackOut | null =
+                answer ?? unansweredFeedback;
+              return (
+                <div key={question.id} id={`cau-${index + 1}`} className="scroll-mt-24">
+                  <QuestionCard
+                    question={question}
+                    questionNumber={index + 1}
+                    totalQuestions={data.questions.length}
+                    selectedOptionId={answer?.selected_option_id ?? null}
+                    answer={answer}
+                    feedback={feedback}
+                    showStatusBadge
+                  />
+                </div>
+              );
+            })}
           </div>
         )}
-      </Card>
-
-      <div className="space-y-4">
-        <h2 className="text-lg font-semibold text-slate-900">
-          Chi tiết từng câu hỏi
-        </h2>
-        {data.questions.map((question, index) => {
-          const answer = answerByQuestionId.get(question.id) ?? null;
-          const unansweredFeedback =
-            unansweredFeedbackByQuestionId.get(question.id) ?? null;
-          const feedback: QuestionFeedbackOut | null =
-            answer ?? unansweredFeedback;
-
-          return (
-            <QuestionCard
-              key={question.id}
-              question={question}
-              questionNumber={index + 1}
-              totalQuestions={data.questions.length}
-              selectedOptionId={answer?.selected_option_id ?? null}
-              answer={answer}
-              feedback={feedback}
-              showStatusBadge
-            />
-          );
-        })}
-      </div>
+      </section>
     </div>
   );
 }

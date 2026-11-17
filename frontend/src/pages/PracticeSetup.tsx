@@ -35,6 +35,10 @@ const SESSION_MODE_BADGES: Record<
     label: "Theo kỹ năng",
     badgeClass: "bg-slate-100 text-slate-700",
   },
+  mock: {
+    label: "Thi thử",
+    badgeClass: "bg-amber-50 text-amber-800",
+  },
 };
 
 function parsePositiveSkillId(rawValue: string | null): number | null {

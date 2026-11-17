@@ -1,8 +1,7 @@
-import { useState } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import type { UserRole } from "../api/types";
 import { useAuth } from "../auth/useAuth";
-import { Button } from "../components/ui/Button";
 
 const ROLE_LABELS: Record<UserRole, string> = {
   learner: "Học viên",
@@ -13,193 +12,158 @@ interface NavMenuItem {
   to: string;
   label: string;
   end?: boolean;
+  /** Các đường dẫn khác cũng tính là đang ở mục này. */
+  also?: ReadonlyArray<string>;
 }
 
 const NAV_MENU_ITEMS: ReadonlyArray<NavMenuItem> = [
   { to: "/", label: "Trang chủ", end: true },
-  { to: "/courses", label: "Khóa học" },
-  { to: "/practice", label: "Luyện tập" },
-  { to: "/mastery", label: "Năng lực" },
+  { to: "/courses", label: "Khóa học", also: ["/learn/", "/lessons/", "/practice/"] },
 ];
 
-function getNavLinkClassName({ isActive }: { isActive: boolean }): string {
-  return `flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
+function navClass(item: NavMenuItem, pathname: string) {
+  const extra = item.also?.some((p) => pathname.startsWith(p)) ?? false;
+  return ({ isActive }: { isActive: boolean }) => navLinkClassName({ isActive: isActive || extra });
+}
+
+function navLinkClassName({ isActive }: { isActive: boolean }): string {
+  return `relative whitespace-nowrap py-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.12em] transition-colors after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:bg-accent after:transition-transform after:origin-left ${
     isActive
-      ? "bg-indigo-50 text-indigo-700"
-      : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+      ? "text-ink after:scale-x-100"
+      : "text-ink-2 hover:text-ink after:scale-x-0"
   }`;
 }
 
-function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
+function initialsOf(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/);
+  const last = parts[parts.length - 1] ?? "";
+  return (last[0] ?? "?").toUpperCase();
+}
+
+function AccountMenu() {
+  const { user, logout } = useAuth();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  if (!user) return null;
+
   return (
-    <nav aria-label="Điều hướng chính" className="flex flex-1 flex-col gap-1 p-4">
-      <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
-        Danh mục
-      </p>
-      {NAV_MENU_ITEMS.map((item) => (
-        <NavLink
-          key={item.to}
-          to={item.to}
-          end={item.end}
-          onClick={onNavigate}
-          className={getNavLinkClassName}
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label="Tài khoản"
+        className="relative grid h-8 w-8 cursor-pointer place-items-center rounded-full bg-accent text-[13px] font-semibold text-white"
+      >
+        {initialsOf(user.full_name)}
+        <span className="absolute -right-px -bottom-px h-2 w-2 rounded-full border-2 border-paper bg-emerald-600" />
+      </button>
+      {open ? (
+        <div
+          role="menu"
+          className="panel absolute right-0 z-50 mt-2 w-60 p-2 shadow-lg"
         >
-          <span>{item.label}</span>
-        </NavLink>
-      ))}
-    </nav>
+          <div className="border-b border-line-soft px-3 pt-2 pb-3">
+            <p className="text-sm font-semibold text-ink">{user.full_name}</p>
+            <p className="truncate text-xs text-ink-3">{user.email}</p>
+            <p className="mono-label mt-2 !text-[10px]">
+              {ROLE_LABELS[user.role]}
+            </p>
+          </div>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              logout();
+            }}
+            className="mt-1 w-full cursor-pointer rounded-lg px-3 py-2 text-left text-sm text-ink-2 hover:bg-paper-3 hover:text-ink"
+          >
+            Đăng xuất
+          </button>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
 export function AppLayout() {
-  const { user, logout } = useAuth();
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-
-  const roleLabel = user ? ROLE_LABELS[user.role] : "";
-
+  const { pathname } = useLocation();
+  const isWide =
+    ["/", "/courses", "/mastery", "/practice", "/tests"].includes(pathname) ||
+    pathname.startsWith("/learn/") ||
+    pathname.startsWith("/courses/");
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white">
-        <div className="flex h-16 items-center justify-between gap-4 px-4 sm:px-6">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setIsMobileMenuOpen((prev) => !prev)}
-              aria-label={
-                isMobileMenuOpen ? "Đóng menu điều hướng" : "Mở menu điều hướng"
-              }
-              aria-expanded={isMobileMenuOpen}
-              className="inline-flex items-center justify-center rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 lg:hidden cursor-pointer"
-            >
-              <svg
-                className="h-5 w-5"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                aria-hidden="true"
+    <div className="min-h-screen bg-paper text-ink">
+      <nav
+        aria-label="Điều hướng chính"
+        className="sticky top-0 z-40 border-b border-line bg-paper/90 backdrop-blur"
+      >
+        <div className="mx-auto flex h-[60px] max-w-[1180px] items-center gap-8 px-5 sm:px-8">
+          <NavLink
+            to="/"
+            className="font-serif text-2xl leading-none font-semibold tracking-tight text-ink"
+          >
+            adaptive<span className="text-accent">.</span>
+          </NavLink>
+          <div className="hidden gap-6 md:flex">
+            {NAV_MENU_ITEMS.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                className={navClass(item, pathname)}
               >
-                {isMobileMenuOpen ? (
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M6 18L18 6M6 6l12 12"
-                  />
-                ) : (
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5"
-                  />
-                )}
-              </svg>
-            </button>
-
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-xs">
-                <svg
-                  className="h-5 w-5"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  aria-hidden="true"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25"
-                  />
-                </svg>
-              </div>
-              <div>
-                <span className="text-base font-bold tracking-tight text-slate-900">
-                  Adaptive Edu
-                </span>
-                <p className="hidden text-xs text-slate-500 sm:block">
-                  Nền tảng học tập thích ứng
-                </p>
-              </div>
-            </div>
+                {item.label}
+              </NavLink>
+            ))}
           </div>
-
-          <div className="flex items-center gap-3">
-            {user ? (
-              <div className="hidden items-center gap-2.5 sm:flex">
-                <div className="text-right">
-                  <p className="text-sm font-medium text-slate-900">
-                    {user.full_name}
-                  </p>
-                  <p className="text-xs text-slate-500">{roleLabel}</p>
-                </div>
-              </div>
-            ) : null}
-            <Button variant="outline" size="sm" onClick={logout}>
-              Đăng xuất
-            </Button>
+          <div className="ml-auto flex items-center gap-4">
+            <AccountMenu />
           </div>
         </div>
-      </header>
-
-      <div className="flex min-h-[calc(100vh-4rem)]">
-        <aside className="hidden w-64 shrink-0 border-r border-slate-200 bg-white lg:flex lg:flex-col">
-          <SidebarContent />
-        </aside>
-
-        {isMobileMenuOpen ? (
-          <div className="fixed inset-0 z-40 flex lg:hidden">
-            <button
-              type="button"
-              aria-label="Đóng menu"
-              onClick={() => setIsMobileMenuOpen(false)}
-              className="fixed inset-0 bg-slate-900/40"
-            />
-            <aside className="relative z-50 flex w-64 max-w-full flex-col bg-white shadow-xl">
-              <div className="flex h-16 items-center justify-between border-b border-slate-200 px-4">
-                <span className="text-base font-bold text-slate-900">
-                  Adaptive Edu
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  aria-label="Đóng menu điều hướng"
-                  className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 cursor-pointer"
-                >
-                  <svg
-                    className="h-5 w-5"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    aria-hidden="true"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M6 18L18 6M6 6l12 12"
-                    />
-                  </svg>
-                </button>
-              </div>
-              {user ? (
-                <div className="border-b border-slate-100 px-4 py-3 sm:hidden">
-                  <p className="text-sm font-medium text-slate-900">
-                    {user.full_name}
-                  </p>
-                  <p className="text-xs text-slate-500">{roleLabel}</p>
-                </div>
-              ) : null}
-              <SidebarContent onNavigate={() => setIsMobileMenuOpen(false)} />
-            </aside>
-          </div>
-        ) : null}
-
-        <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
-          <div className="mx-auto max-w-4xl">
-            <Outlet />
-          </div>
-        </main>
-      </div>
+        <div className="flex gap-5 overflow-x-auto border-t border-line-soft px-5 py-2.5 md:hidden">
+          {NAV_MENU_ITEMS.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              className={navClass(item, pathname)}
+            >
+              {item.label}
+            </NavLink>
+          ))}
+        </div>
+      </nav>
+      <main
+        className={
+          isWide
+            ? "mx-auto max-w-[1180px] px-5 pb-16 sm:px-8"
+            : "mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:py-10"
+        }
+      >
+        <Outlet />
+      </main>
     </div>
   );
 }

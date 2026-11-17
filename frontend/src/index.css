@@ -1,2 +1,118 @@
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
+
+/*
+ * Bộ màu và chữ của giao diện (concept "giấy" màu xanh ngọc).
+ * slate/indigo/emerald/amber được ánh xạ lại để các trang cũ dùng chung bộ màu mới.
+ */
+@theme {
+  --font-sans: "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Fraunces", Georgia, serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  --color-paper: #f4f7f5;
+  --color-paper-2: #ffffff;
+  --color-paper-3: #e8efea;
+  --color-ink: #142623;
+  --color-ink-2: #485e5a;
+  --color-ink-3: #687c78;
+  --color-line: rgb(20 38 35 / 0.1);
+  --color-line-soft: rgb(20 38 35 / 0.06);
+  --color-accent: #0d766b;
+  --color-accent-deep: #09574f;
+  --color-accent-soft: #e6f4f1;
+  --color-gold: #b86208;
+  --color-gold-bright: #d97706;
+  --color-gold-soft: #fef4e2;
+
+  --color-slate-50: #f4f7f5;
+  --color-slate-100: #e8efea;
+  --color-slate-200: #dbe4e0;
+  --color-slate-300: #c3cfca;
+  --color-slate-400: #8fa19c;
+  --color-slate-500: #687c78;
+  --color-slate-600: #485e5a;
+  --color-slate-700: #33484a;
+  --color-slate-800: #1f3431;
+  --color-slate-900: #142623;
+  --color-slate-950: #0b1816;
+
+  --color-indigo-50: #e6f4f1;
+  --color-indigo-100: #cdebe5;
+  --color-indigo-200: #9fd6cc;
+  --color-indigo-300: #6bbdb0;
+  --color-indigo-400: #3a9e90;
+  --color-indigo-500: #13897c;
+  --color-indigo-600: #0d766b;
+  --color-indigo-700: #09574f;
+  --color-indigo-800: #08463f;
+  --color-indigo-900: #063530;
+  --color-indigo-950: #04231f;
+
+  --color-emerald-50: #e9f7ee;
+  --color-emerald-100: #d3efdd;
+  --color-emerald-200: #a7dfbb;
+  --color-emerald-500: #16a34a;
+  --color-emerald-600: #15803d;
+  --color-emerald-700: #166534;
+  --color-emerald-800: #14532d;
+
+  --color-amber-50: #fef4e2;
+  --color-amber-100: #fde8c4;
+  --color-amber-200: #f9d08a;
+  --color-amber-500: #d97706;
+  --color-amber-600: #b86208;
+  --color-amber-700: #92400e;
+  --color-amber-800: #78350f;
+}
+
+@layer base {
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+  }
+  ::selection {
+    background: var(--color-accent);
+    color: #fff;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 3px;
+  }
+}
+
+/* Nhãn nhỏ chữ mono, có gạch màu phía trước. */
+@utility kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: 10.5px;
+  line-height: 1;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--color-ink-2);
+  &::before {
+    content: "";
+    width: 22px;
+    height: 1px;
+    background: var(--color-accent);
+  }
+}
+
+@utility mono-label {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-ink-2);
+}
+
+@utility panel {
+  background: var(--color-paper-2);
+  border: 1px solid var(--color-line);
+  border-radius: 18px;
+  box-shadow: 0 2px 12px rgb(20 38 35 / 0.035);
+}

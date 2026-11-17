@@ -1,14 +1,17 @@
 import { createBrowserRouter } from "react-router-dom";
 import { ProtectedRoute } from "./auth/ProtectedRoute";
 import { AppLayout } from "./layouts/AppLayout";
+import { CourseLessons } from "./pages/CourseDetail";
+import { CourseLayout, FirstCourseRedirect } from "./pages/CourseLayout";
+import { CoursePractice } from "./pages/CoursePractice";
 import { Courses } from "./pages/Courses";
 import { Home } from "./pages/Home";
-import { LessonDetail } from "./pages/LessonDetail";
+import { Learn, LessonRedirect } from "./pages/Learn";
 import { Login } from "./pages/Login";
 import { Mastery } from "./pages/Mastery";
+import { MockTest } from "./pages/MockTest";
 import { NotFound } from "./pages/NotFound";
 import { PracticeSession } from "./pages/PracticeSession";
-import { PracticeSetup } from "./pages/PracticeSetup";
 import { Register } from "./pages/Register";
 
 export const router = createBrowserRouter([
@@ -35,20 +38,38 @@ export const router = createBrowserRouter([
             element: <Courses />,
           },
           {
+            path: "/courses/:subjectId",
+            element: <CourseLayout />,
+            children: [
+              { index: true, element: <CourseLessons /> },
+              { path: "luyen-tap", element: <CoursePractice /> },
+              { path: "kiem-tra", element: <MockTest /> },
+              { path: "nang-luc", element: <Mastery /> },
+            ],
+          },
+          {
             path: "/lessons/:id",
-            element: <LessonDetail />,
+            element: <LessonRedirect />,
+          },
+          {
+            path: "/learn/:subjectId/:skillId/:step/:sessionId?",
+            element: <Learn />,
           },
           {
             path: "/practice",
-            element: <PracticeSetup />,
+            element: <FirstCourseRedirect tab="luyen-tap" />,
           },
           {
             path: "/practice/sessions/:id",
             element: <PracticeSession />,
           },
           {
+            path: "/tests",
+            element: <FirstCourseRedirect tab="kiem-tra" />,
+          },
+          {
             path: "/mastery",
-            element: <Mastery />,
+            element: <FirstCourseRedirect tab="nang-luc" />,
           },
         ],
       },

@@ -2,7 +2,7 @@ import random
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Literal, Protocol
 
 from sqlalchemy import func, select
@@ -29,6 +29,9 @@ from app.modules.practice.schemas import (
     SubmitAnswerIn,
     SubmitAnswerOut,
 )
+
+# Bù trễ mạng khi nộp câu cuối của bài thi thử sát giờ
+MOCK_GRACE_SECONDS = 30
 
 
 class PracticeError(Exception):
@@ -259,6 +262,7 @@ def create_session(
 
     practice: random questions from the chosen skills. adaptive: questions chosen by the
     learning path (main skill, review slots, target difficulty), see path_service.
+    mock: random questions from every skill, timed (see PracticeSession.deadline_at).
     """
     now = now or datetime.now(UTC)
     if db.get(Subject, data.subject_id) is None:
@@ -340,6 +344,9 @@ def submit_answer(
     session = _load_owned_session(db, session_id, user_id, lock=True)
     if session.finished_at is not None:
         raise ConflictError("Phiên luyện tập đã kết thúc")
+    deadline = session.deadline_at
+    if deadline is not None and now > deadline + timedelta(seconds=MOCK_GRACE_SECONDS):
+        raise ConflictError("Đã hết giờ làm bài thi thử")
 
     # Chỉ nhận câu đã phát cho phiên. Câu bị tắt sau khi phát vẫn được chấm bình thường.
     question = db.scalar(
@@ -585,6 +592,7 @@ def list_sessions(
             finished_at=session.finished_at,
             total=session.total,
             correct=session.correct,
+            deadline_at=session.deadline_at,
             submitted=submitted,
         )
         for session, submitted in rows

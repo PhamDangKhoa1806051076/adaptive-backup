@@ -1,7 +1,7 @@
 """Hoạt động luyện tập: phiên làm bài và từng lượt trả lời (dữ liệu đầu vào cho BKT)."""
 
 import enum
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from sqlalchemy import (
     Boolean,
@@ -24,6 +24,11 @@ from app.core.db import Base
 class PracticeMode(enum.StrEnum):
     PRACTICE = "practice"  # người học tự chọn kỹ năng
     ADAPTIVE = "adaptive"  # hệ thống tự chọn câu theo lộ trình
+    MOCK = "mock"  # thi thử: trộn mọi kỹ năng, có giới hạn thời gian, nộp xong mới xem đáp án
+
+
+# Thi thử: mỗi câu 45 giây, 20 câu = 15 phút
+MOCK_SECONDS_PER_QUESTION = 45
 
 
 class PracticeSession(Base):
@@ -67,6 +72,13 @@ class PracticeSession(Base):
         cascade="all, delete-orphan",
         passive_deletes=True,
     )
+
+    @property
+    def deadline_at(self) -> datetime | None:
+        """Hạn nộp của bài thi thử; các chế độ khác không giới hạn thời gian."""
+        if self.mode != PracticeMode.MOCK or self.started_at is None:
+            return None
+        return self.started_at + timedelta(seconds=self.total * MOCK_SECONDS_PER_QUESTION)
 
 
 class PracticeSessionQuestion(Base):

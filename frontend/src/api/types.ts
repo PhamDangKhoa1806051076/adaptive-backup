@@ -61,7 +61,7 @@ export interface PassageOut {
 
 export type QuestionType = "single_choice";
 
-export type PracticeMode = "practice" | "adaptive";
+export type PracticeMode = "practice" | "adaptive" | "mock";
 
 export interface PracticeOptionOut {
   id: number;
@@ -97,6 +97,8 @@ export interface PracticeSessionOut {
   finished_at: string | null;
   total: number;
   correct: number;
+  /** Chỉ có ở bài thi thử. */
+  deadline_at?: string | null;
 }
 
 export interface PracticeSessionStartOut {
