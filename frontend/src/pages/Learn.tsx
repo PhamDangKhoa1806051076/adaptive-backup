@@ -24,8 +24,8 @@ import type {
 import { LessonSidebar, StepDot } from "../components/course/CourseSidebar";
 import { LessonVideoPlayer } from "../components/lessons/LessonVideoPlayer";
 import { Alert } from "../components/ui/Alert";
-import { ArrowRight, Icon, ghostBtn, primaryBtn } from "../components/ui/concept";
-import { LEVEL_LABELS, type SkillView } from "../lib/course";
+import { ArrowRight, Icon, LevelIcon, ghostBtn, primaryBtn } from "../components/ui/concept";
+import { LEVEL_LABELS, type ChapterView, type SkillView } from "../lib/course";
 import { toPercentage } from "../lib/format";
 import {
   EXERCISE_SIZE,
@@ -359,12 +359,15 @@ export function Learn() {
       }`}
     >
       {sidebarOpen ? (
-        <LessonSidebar
-          chapters={course.chapters}
-          steps={course.steps}
-          active={active}
-          onHide={toggleSidebar}
-        />
+        <div className="lg:sticky lg:top-6">
+          <LessonSidebar
+            chapters={course.chapters}
+            steps={course.steps}
+            active={active}
+            onHide={toggleSidebar}
+          />
+          <SkillCard view={active.view} chapter={active.chapter} />
+        </div>
       ) : null}
       <main className="min-w-0">
         {!sidebarOpen ? (
@@ -401,6 +404,53 @@ export function Learn() {
         </div>
       </main>
     </div>
+  );
+}
+
+/** Năng lực của người học ở bài đang mở: mức, năng lực dự đoán, bước để lên mức tiếp. */
+function SkillCard({ view, chapter }: { view: SkillView; chapter: ChapterView }) {
+  const pct = Math.round(view.pMastery * 100);
+  const nextHint =
+    view.level >= 4
+      ? "Đã vững: bài sẽ được đưa vào lịch ôn giãn cách."
+      : view.level === 3
+        ? "Đạt kiểm tra chương từ 80% để lên mức Vững."
+        : view.level === 2
+          ? "Năng lực từ 95% là Thành thạo."
+          : "Năng lực từ 70% là Quen; làm bài tập để hệ thống ước lượng.";
+  return (
+    <section className="panel mt-4 p-5">
+      <div className="mono-label !text-[10px]">Năng lực của bạn ở bài này</div>
+      <div className="mt-3 flex items-center gap-3">
+        <LevelIcon level={view.level} size={22} />
+        <div className="flex items-baseline gap-1 font-serif text-[1.7rem] leading-none font-medium">
+          {view.attempts > 0 ? pct : "–"}
+          {view.attempts > 0 ? <span className="text-sm text-ink-2">%</span> : null}
+        </div>
+        <span className="ml-auto rounded border border-line px-2 py-0.5 font-mono text-[10px] text-ink-2 uppercase">
+          {LEVEL_LABELS[view.level]}
+        </span>
+      </div>
+      <div className="relative mt-3 h-1.5 rounded-full bg-accent/15">
+        <div
+          className="h-full rounded-full bg-accent"
+          style={{ width: `${view.attempts > 0 ? pct : 0}%` }}
+        />
+        <span className="absolute top-[-3px] left-[70%] h-3 w-px bg-ink-3" title="Quen 70%" />
+        <span className="absolute top-[-3px] left-[95%] h-3 w-px bg-ink-3" title="Thành thạo 95%" />
+      </div>
+      <div className="mt-1 flex justify-between font-mono text-[9.5px] text-ink-3">
+        <span>{view.attempts} câu đã làm</span>
+        <span>70 · 95</span>
+      </div>
+      <p className="mt-3 text-[12.5px] text-ink-2">{nextHint}</p>
+      <div className="mt-3 border-t border-dashed border-line pt-3 font-mono text-[10.5px] text-ink-3">
+        Kiểm tra chương {chapter.no}:{" "}
+        {chapter.test
+          ? `tốt nhất ${Math.round(chapter.test.best_score)}%${chapter.test.passed ? " · đạt" : ""}`
+          : "chưa làm"}
+      </div>
+    </section>
   );
 }
 
