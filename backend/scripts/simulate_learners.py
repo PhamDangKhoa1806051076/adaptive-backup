@@ -1,0 +1,498 @@
+"""Tạo học viên mẫu với các kiểu học khác nhau, để có dữ liệu thử hồ sơ và bộ ca thử cho AI.
+
+Chạy từ thư mục backend/ (sau khi đã nạp dữ liệu bằng scripts.seed):
+
+    python -m scripts.simulate_learners                       # khóa toeic
+    python -m scripts.simulate_learners --course sql
+    python -m scripts.simulate_learners --dump ../data/sim_profiles
+
+Mỗi kiểu học là một tài khoản sim-<kiểu>@example.com, mật khẩu sim12345. Dữ liệu đi qua đúng các
+hàm mà API dùng (mở phiên, trả lời, ghi sự kiện), chỉ khác là thời điểm được lùi về các ngày trước.
+Chạy lại sẽ xoá các tài khoản sim-* cũ rồi tạo lại; cùng một ngày thì kết quả giống hệt nhau.
+
+`expected` của mỗi kiểu là điều một người xem dữ liệu nên kết luận được; bước AI sẽ dùng để chấm
+xem AI nhận định có đúng không.
+"""
+
+import argparse
+import json
+import random
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, time, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
+
+from app.core.config import settings
+from app.core.db import SessionLocal
+from app.core.security import hash_password
+from app.models.activity import LessonProgress
+from app.models.content import Course, Lesson, LessonSkill, QuestionOption, Skill, Unit
+from app.models.user import Enrollment, User
+from app.modules.learning import service as learning
+from app.modules.learning.schemas import GoalIn, LessonEventIn
+from app.modules.practice import service as practice
+from app.modules.practice.schemas import AnswerIn, SessionEventIn, StartSessionIn
+from app.modules.profile.builder import build_profile
+
+EMAIL = "sim-{key}@example.com"
+PASSWORD = "sim12345"
+HEARTBEAT_SEC = 15
+
+
+@dataclass(frozen=True)
+class Persona:
+    key: str
+    name: str
+    description: str
+    # Điều nên kết luận được từ dữ liệu; {s0} {s1} {s2} là mã kỹ năng theo thứ tự trong khóa
+    expected: tuple[str, ...]
+    # Xác suất đúng (khi làm thật) theo thứ tự kỹ năng trong khóa
+    accuracy: tuple[float, float, float]
+    goal: tuple[int, int, int]  # % mục tiêu, số ngày tới kỳ thi, số phút mỗi ngày
+    days: tuple[int, int] = (13, 1)  # học từ N ngày trước tới M ngày trước
+    study_chance: float = 0.75  # xác suất có học trong một ngày
+    sessions_per_day: tuple[int, int] = (1, 2)
+    hours: tuple[int, int] = (19, 21)  # giờ bắt đầu học (giờ địa phương)
+    answer_sec: tuple[float, float] = (12, 30)
+    rapid_rate: float = 0.02
+    skip_rate: float = 0.02
+    hint_rate: float = 0.05
+    change_rate: float = 0.1
+    focus_lost_rate: float = 0.02
+    idle_rate: float = 0.01
+    abandon_rate: float = 0.05  # bỏ dở giữa phiên
+    leave_open_share: float = 0.0  # phần bỏ dở mà không bấm gì (phiên sẽ tự timeout)
+    watch_ratio: tuple[float, float] = (0.92, 1.0)
+    misconception_skill: int | None = None  # kỹ năng hay chọn cùng một kiểu đáp án sai
+    trend: float = 0.0  # tỉ lệ đúng tăng thêm từ ngày đầu tới ngày cuối
+    max_answers: int | None = None
+
+
+PERSONAS = (
+    Persona(
+        "vung",
+        "Vững vàng",
+        "Học đều, đúng nhiều, làm nhanh vừa phải.",
+        ("học đều, tỉ lệ đúng cao ở cả 3 kỹ năng", "có thể tăng độ khó hoặc học tiếp"),
+        accuracy=(0.92, 0.9, 0.86),
+        goal=(85, 45, 30),
+        study_chance=0.85,
+        answer_sec=(10, 25),
+    ),
+    Persona(
+        "doanmo",
+        "Hay đoán mò",
+        "Gần một nửa số câu bấm trong vài giây.",
+        (
+            "nhiều câu trả lời quá nhanh (đoán mò)",
+            "tỉ lệ đúng khi làm thật chỉ ở mức trung bình",
+            "cần nhắc đọc kỹ đề trước khi chọn",
+        ),
+        accuracy=(0.6, 0.55, 0.55),
+        goal=(80, 40, 30),
+        answer_sec=(6, 15),
+        rapid_rate=0.45,
+    ),
+    Persona(
+        "saikhainiem",
+        "Sai khái niệm",
+        "Vững hai kỹ năng đầu, kỹ năng thứ ba sai lặp lại cùng một kiểu.",
+        (
+            "vững {s0} và {s1}",
+            "yếu {s2}, lặp lại cùng một kiểu đáp án sai (hiểu sai khái niệm)",
+            "cần ôn lại bài của {s2} trước khi luyện tiếp",
+        ),
+        accuracy=(0.88, 0.85, 0.25),
+        goal=(85, 50, 45),
+        study_chance=0.8,
+        misconception_skill=2,
+    ),
+    Persona(
+        "bodo",
+        "Hay bỏ dở",
+        "Mở phiên rồi bỏ giữa chừng, xem video không hết.",
+        (
+            "tỉ lệ bỏ dở phiên cao",
+            "xem video không hết",
+            "nên chia việc thành phiên ngắn",
+        ),
+        accuracy=(0.66, 0.62, 0.6),
+        goal=(75, 60, 20),
+        study_chance=0.6,
+        abandon_rate=0.6,
+        leave_open_share=0.4,
+        watch_ratio=(0.2, 0.6),
+    ),
+    Persona(
+        "xaonhang",
+        "Xao nhãng",
+        "Hay rời tab, treo màn hình, học khuya và không đều.",
+        (
+            "hay rời tab và treo màn hình khi làm bài",
+            "học khuya, không đều",
+            "kết quả trung bình",
+        ),
+        accuracy=(0.64, 0.6, 0.58),
+        goal=(80, 35, 40),
+        study_chance=0.5,
+        hours=(22, 23),
+        focus_lost_rate=0.35,
+        idle_rate=0.2,
+    ),
+    Persona(
+        "chamchac",
+        "Chậm mà chắc",
+        "Đúng nhiều nhưng mỗi câu rất lâu, hay mở gợi ý và đổi đáp án.",
+        (
+            "chính xác nhưng làm chậm",
+            "dùng gợi ý và đổi đáp án nhiều",
+            "nên luyện tốc độ, giảm phụ thuộc gợi ý",
+        ),
+        accuracy=(0.84, 0.82, 0.8),
+        goal=(80, 60, 30),
+        answer_sec=(45, 95),
+        hint_rate=0.4,
+        change_rate=0.45,
+    ),
+    Persona(
+        "tienbo",
+        "Tiến bộ nhanh",
+        "Đầu khóa sai nhiều, những ngày gần đây đúng hẳn lên.",
+        (
+            "đầu khóa yếu, gần đây tiến bộ rõ",
+            "tỉ lệ đúng gần đây cao hơn hẳn tỉ lệ chung",
+        ),
+        accuracy=(0.35, 0.32, 0.3),
+        goal=(85, 40, 30),
+        study_chance=0.85,
+        trend=0.6,
+    ),
+    Persona(
+        "moi",
+        "Mới bắt đầu",
+        "Mới học một bài và làm vài câu.",
+        ("mới bắt đầu, chưa đủ dữ liệu để kết luận về năng lực",),
+        accuracy=(0.7, 0.7, 0.7),
+        goal=(70, 90, 20),
+        days=(1, 1),
+        study_chance=1.0,
+        sessions_per_day=(1, 1),
+        max_answers=3,
+    ),
+    Persona(
+        "bohoc",
+        "Nghỉ học lâu",
+        "Từng học khá đều, đã nghỉ hơn một tuần trong khi sắp thi.",
+        (
+            "từng học khá đều nhưng đã nghỉ hơn một tuần",
+            "sắp thi, có nguy cơ không đạt mục tiêu",
+        ),
+        accuracy=(0.78, 0.72, 0.7),
+        goal=(85, 18, 45),
+        days=(20, 9),
+        study_chance=0.85,
+    ),
+)
+
+
+class Simulator:
+    def __init__(self, db: Session, course: Course, persona: Persona, today: date, seed: int):
+        self.db = db
+        self.course = course
+        self.p = persona
+        self.today = today
+        self.rng = random.Random(f"{seed}-{course.code}-{persona.key}")
+        self.tz = ZoneInfo(settings.APP_TIMEZONE)
+        self.skills = db.scalars(
+            select(Skill).where(Skill.course_id == course.id).order_by(Skill.position)
+        ).all()
+        self.lessons = db.scalars(
+            select(Lesson)
+            .join(Unit, Unit.id == Lesson.unit_id)
+            .where(Unit.course_id == course.id, Lesson.status == "active")
+            .order_by(Unit.position, Lesson.position)
+        ).all()
+        self.lesson_skill = dict(
+            db.execute(
+                select(LessonSkill.lesson_id, LessonSkill.skill_id).where(
+                    LessonSkill.lesson_id.in_([x.id for x in self.lessons])
+                )
+            ).all()
+        )
+        self.answers = 0
+        self.total_days = max(1, persona.days[0] - persona.days[1])
+
+    # --- Tiện ích ---------------------------------------------------------------------------
+
+    def _skill_index(self, skill_id: int) -> int:
+        return next(i for i, s in enumerate(self.skills) if s.id == skill_id)
+
+    def _accuracy(self, skill_id: int, difficulty: int, day_index: int) -> float:
+        base = self.p.accuracy[min(self._skill_index(skill_id), 2)]
+        base += self.p.trend * day_index / self.total_days
+        base -= 0.08 * (difficulty - 2)
+        return min(0.98, max(0.05, base))
+
+    def _done(self) -> bool:
+        return self.p.max_answers is not None and self.answers >= self.p.max_answers
+
+    # --- Bài học ----------------------------------------------------------------------------
+
+    def _lesson_event(self, user: User, lesson: Lesson, t: datetime, type_: str, **kw) -> None:
+        learning.record_lesson_events(
+            self.db, user, lesson.id, [LessonEventIn(type=type_, **kw)], now=t
+        )
+
+    def study_lesson(self, user: User, lesson: Lesson, t: datetime) -> datetime:
+        self._lesson_event(user, lesson, t, "open")
+        t += timedelta(seconds=self.rng.uniform(5, 20))
+        if lesson.duration_sec:
+            ratio = self.rng.uniform(*self.p.watch_ratio)
+            end = int(lesson.duration_sec * min(ratio, 1.0))
+            for pos in range(0, end, HEARTBEAT_SEC):
+                self._lesson_event(user, lesson, t, "play", position_sec=pos)
+                t += timedelta(seconds=HEARTBEAT_SEC)
+                if self.rng.random() < self.p.focus_lost_rate / 10:
+                    away = self.rng.uniform(30, 240)
+                    self._lesson_event(user, lesson, t, "focus_lost", position_sec=pos)
+                    t += timedelta(seconds=away)
+                    self._lesson_event(
+                        user, lesson, t, "focus_back", payload={"away_ms": int(away * 1000)}
+                    )
+            if ratio >= 0.98:
+                self._lesson_event(user, lesson, t, "ended", position_sec=lesson.duration_sec)
+            else:
+                self._lesson_event(user, lesson, t, "pause", position_sec=end)
+        else:
+            t += timedelta(seconds=lesson.est_minutes * 60 * self.rng.uniform(0.4, 1.1))
+        if self.rng.random() < self.p.idle_rate * 3:
+            self._lesson_event(user, lesson, t, "idle_start")
+            t += timedelta(seconds=self.rng.uniform(90, 400))
+            self._lesson_event(user, lesson, t, "idle_end")
+        if self.rng.uniform(*self.p.watch_ratio) >= 0.9:
+            self._lesson_event(user, lesson, t, "complete")
+        return t + timedelta(seconds=self.rng.uniform(10, 60))
+
+    # --- Làm bài ----------------------------------------------------------------------------
+
+    def _choose(self, options: list[QuestionOption], correct: bool, skill_id: int):
+        right = next(o for o in options if o.is_correct)
+        wrong = [o for o in options if not o.is_correct]
+        if correct:
+            return right
+        if self.p.misconception_skill == self._skill_index(skill_id):
+            return wrong[0]  # luôn sa vào cùng một kiểu bẫy
+        return self.rng.choice(wrong)
+
+    def do_session(self, user: User, body: StartSessionIn, t: datetime, day_index: int):
+        s = practice.start_session(self.db, user, body, now=t)
+        quit_at = None
+        if self.rng.random() < self.p.abandon_rate:
+            quit_at = self.rng.randint(1, max(1, len(s.questions) - 1))
+        for i, q in enumerate(s.questions):
+            if self._done():
+                break
+            if quit_at is not None and i == quit_at:
+                if self.rng.random() >= self.p.leave_open_share:
+                    practice.finish(self.db, user, s.id, "abandoned", now=t)
+                return t  # còn lại: bỏ đi không bấm gì, phiên sẽ timeout
+            t = self._answer(user, s.id, q, t, day_index)
+        practice.finish(self.db, user, s.id, "submitted", now=t)
+        return t + timedelta(seconds=self.rng.uniform(20, 90))
+
+    def _session_event(self, user, sid, t, type_, qid, **payload) -> None:
+        practice.record_events(
+            self.db,
+            user,
+            sid,
+            [SessionEventIn(type=type_, question_id=qid, payload=payload)],
+            now=t,
+        )
+
+    def _answer(self, user: User, sid: int, q, t: datetime, day_index: int) -> datetime:
+        rng, p = self.rng, self.p
+        options = self.db.scalars(
+            select(QuestionOption)
+            .where(QuestionOption.question_id == q.id)
+            .order_by(QuestionOption.label)
+        ).all()
+        if rng.random() < p.focus_lost_rate:
+            away = rng.uniform(20, 180)
+            self._session_event(user, sid, t, "focus_lost", q.id)
+            t += timedelta(seconds=away)
+            self._session_event(user, sid, t, "focus_back", q.id, away_ms=int(away * 1000))
+        if rng.random() < p.idle_rate:
+            self._session_event(user, sid, t, "idle_start", q.id)
+            t += timedelta(seconds=rng.uniform(70, 400))
+            self._session_event(user, sid, t, "idle_end", q.id)
+
+        used_hint = False
+        roll = rng.random()
+        if roll < p.rapid_rate:
+            chosen = rng.choice(options)
+            ms = int(rng.uniform(600, 2800))
+        elif roll < p.rapid_rate + p.skip_rate:
+            chosen = None
+            ms = int(rng.uniform(8000, 25000))
+        else:
+            used_hint = rng.random() < p.hint_rate
+            if used_hint:
+                self._session_event(user, sid, t, "hint_open", q.id)
+            accuracy = self._accuracy(q.skill_id, q.difficulty, day_index)
+            if used_hint:
+                accuracy = min(0.98, accuracy + 0.1)
+            chosen = self._choose(options, rng.random() < accuracy, q.skill_id)
+            ms = int(rng.uniform(*p.answer_sec) * 1000 * (1 + 0.15 * (q.difficulty - 1)))
+        t += timedelta(milliseconds=ms)
+        practice.answer(
+            self.db,
+            user,
+            sid,
+            AnswerIn(
+                question_id=q.id,
+                selected_option_id=chosen.id if chosen else None,
+                time_spent_ms=ms,
+                answer_changes=(rng.randint(1, 3) if rng.random() < p.change_rate else 0),
+                used_hint=used_hint,
+            ),
+            now=t,
+        )
+        self.answers += 1
+        return t + timedelta(seconds=rng.uniform(2, 8))
+
+    # --- Một ngày học -----------------------------------------------------------------------
+
+    def _completed(self, user: User) -> set[int]:
+        return set(
+            self.db.scalars(
+                select(LessonProgress.lesson_id).where(
+                    LessonProgress.user_id == user.id, LessonProgress.completed_at.is_not(None)
+                )
+            ).all()
+        )
+
+    def run_day(self, user: User, day: date, day_index: int) -> None:
+        hour = self.rng.randint(*self.p.hours)
+        t = datetime.combine(day, time(hour, self.rng.randint(0, 50)), tzinfo=self.tz)
+        t = t.astimezone(UTC)
+        for _ in range(self.rng.randint(*self.p.sessions_per_day)):
+            if self._done():
+                return
+            done = self._completed(user)
+            todo = [x for x in self.lessons if x.id not in done]
+            if todo and (not done or self.rng.random() < 0.5):
+                lesson = todo[0]
+                t = self.study_lesson(user, lesson, t)
+                body = StartSessionIn(
+                    course_id=self.course.id, mode="lesson_exercise", lesson_id=lesson.id
+                )
+            else:
+                studied = [self.lesson_skill[x.id] for x in self.lessons if x.id in done]
+                skill_id = self.rng.choice(studied or [self.skills[0].id])
+                body = StartSessionIn(
+                    course_id=self.course.id, mode="practice", skill_id=skill_id, size=5
+                )
+            t = self.do_session(user, body, t, day_index)
+
+    def run(self, user: User) -> None:
+        first, last = self.p.days
+        for back in range(first, last - 1, -1):
+            if self.rng.random() < self.p.study_chance:
+                self.run_day(user, self.today - timedelta(days=back), first - back)
+
+
+def _clear(db: Session) -> int:
+    n = db.execute(delete(User).where(User.email.like(EMAIL.format(key="%")))).rowcount
+    db.commit()
+    return n
+
+
+def simulate(
+    db: Session,
+    course_code: str = "toeic",
+    today: date | None = None,
+    seed: int = 7,
+    personas: tuple[Persona, ...] = PERSONAS,
+) -> dict[str, User]:
+    """Xoá học viên mẫu cũ rồi tạo lại; trả về {kiểu: User}."""
+    tz = ZoneInfo(settings.APP_TIMEZONE)
+    today = today or datetime.now(tz).date()
+    course = db.scalar(select(Course).where(Course.code == course_code))
+    if course is None:
+        raise SystemExit(f"Chưa có khóa '{course_code}'. Chạy python -m scripts.seed trước.")
+    _clear(db)
+    password_hash = hash_password(PASSWORD)
+    users = {}
+    for p in personas:
+        user = User(
+            email=EMAIL.format(key=p.key),
+            password_hash=password_hash,
+            full_name=f"Mẫu: {p.name}",
+            role="learner",
+        )
+        db.add(user)
+        db.flush()
+        start = datetime.combine(today - timedelta(days=p.days[0]), time(8), tzinfo=tz)
+        db.add(Enrollment(user_id=user.id, course_id=course.id, enrolled_at=start))
+        db.commit()
+        target, days_to_exam, minutes = p.goal
+        learning.set_goal(
+            db,
+            user,
+            course.id,
+            GoalIn(
+                target_percent=target,
+                exam_date=today + timedelta(days=days_to_exam),
+                daily_minutes=minutes,
+            ),
+        )
+        Simulator(db, course, p, today, seed).run(user)
+        users[p.key] = user
+    return users
+
+
+def expected_for(db: Session, course: Course, p: Persona) -> list[str]:
+    codes = db.scalars(
+        select(Skill.code).where(Skill.course_id == course.id).order_by(Skill.position)
+    ).all()
+    names = {f"s{i}": c for i, c in enumerate(codes)}
+    return [line.format(**names) for line in p.expected]
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--course", default="toeic", help="mã khóa (mặc định toeic)")
+    parser.add_argument("--seed", type=int, default=7)
+    parser.add_argument("--dump", type=Path, help="ghi hồ sơ từng học viên mẫu ra thư mục này")
+    args = parser.parse_args()
+    with SessionLocal() as db:
+        users = simulate(db, args.course, seed=args.seed)
+        course = db.scalar(select(Course).where(Course.code == args.course))
+        print(f"Đã tạo {len(users)} học viên mẫu cho khóa {args.course} (mật khẩu {PASSWORD}):")
+        if args.dump:
+            args.dump.mkdir(parents=True, exist_ok=True)
+        for p in PERSONAS:
+            profile = build_profile(db, users[p.key].id, course.id)
+            skills = ", ".join(
+                f"{s['skill']} {s['correct_rate']}({s['answers']})" for s in profile["skills"]
+            )
+            print(f"  {EMAIL.format(key=p.key):30} {p.name:16} {skills}")
+            if args.dump:
+                out = {
+                    "persona": p.key,
+                    "name": p.name,
+                    "description": p.description,
+                    "expected": expected_for(db, course, p),
+                    "profile": profile,
+                }
+                path = args.dump / f"{args.course}-{p.key}.json"
+                path.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
+        if args.dump:
+            print(f"Đã ghi hồ sơ vào {args.dump}")
+
+
+if __name__ == "__main__":
+    main()

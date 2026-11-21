@@ -19,8 +19,11 @@ Hiện có hai khóa mô phỏng: TOEIC (ngữ pháp Part 5) và SQL cơ bản. 
 
 ## Trạng thái
 
-- **Backend**: `/health`, xác thực JWT (`/auth`), đọc nội dung khóa học (`/courses`, `/courses/{id}`, `/lessons/{id}`). Database bản v2: 26 bảng trong 5 nhóm (người dùng, nội dung, kho tri thức, hoạt động, kết quả AI), một migration nền `0001_v2_base`. Script `scripts/seed.py` nạp các khóa trong `data/courses/` và tài khoản mẫu; `scripts/reset_db.py` xoá sạch database rồi tạo lại và nạp. Luyện tập, tiến độ, hồ sơ người học và các phần AI sẽ xây lại trên database mới.
-- **Frontend**: giao diện bản cũ, chưa chạy với backend mới; sẽ làm lại.
+- **Backend**: `/health`, xác thực JWT (`/auth`), đọc nội dung khóa học (`/courses`, `/courses/{id}`, `/lessons/{id}`). Database bản v2: 26 bảng trong 5 nhóm (người dùng, nội dung, kho tri thức, hoạt động, kết quả AI), một migration nền `0001_v2_base`. Script `scripts/seed.py` nạp các khóa trong `data/courses/` và tài khoản mẫu; `scripts/reset_db.py` xoá sạch database rồi tạo lại và nạp.
+  - Thu thập hành vi: mục tiêu (`/courses/{id}/goal`), sự kiện và tiến độ bài học (`/lessons/{id}/events`, `/lessons/{id}/progress`), phiên làm bài (`/practice/sessions`: mở phiên, trả lời, ghi thao tác, nộp/bỏ dở; trả lời dưới 3 giây bị đánh dấu đoán mò). Học viên tự được ghi danh khi bắt đầu học một khóa.
+  - Hồ sơ người học (`/profile?course_id=`, giảng viên xem qua `/courses/{id}/learners/{user_id}/profile`): số liệu đã tính sẵn để AI đọc ở bước sau. Script `scripts/simulate_learners.py` tạo 9 học viên mẫu với các kiểu học khác nhau.
+  - Các phần AI (phân tích hành vi, đánh giá năng lực, lộ trình) sẽ xây ở bước sau.
+- **Frontend**: giao diện luma: đăng nhập, tạo tài khoản, dashboard; trang Thư viện và Bài học tạm (Bài học đã ghi hành vi xem video, rời tab, treo màn hình, hoàn thành bài).
 - **CI**: chưa bật.
 
 ## Yêu cầu môi trường
@@ -75,6 +78,13 @@ python -m scripts.reset_db --yes
 
 Tài khoản mẫu sau khi nạp: giảng viên `giangvien@example.com` / `giangvien123`, học viên
 `hocvien@example.com` / `hocvien123` (cả hai đã ghi danh vào mọi khóa).
+
+Tạo học viên mẫu có dữ liệu học 2–3 tuần (đoán mò, hay bỏ dở, sai khái niệm, tiến bộ nhanh…),
+mật khẩu `sim12345`; `--dump` ghi hồ sơ từng người ra file JSON để làm bộ ca thử cho AI:
+
+```bash
+python -m scripts.simulate_learners --dump ../data/sim_profiles
+```
 
 API mặc định chạy tại `http://localhost:8000` (Swagger UI tại `http://localhost:8000/docs`, kiểm tra trạng thái tại `http://localhost:8000/health`).
 

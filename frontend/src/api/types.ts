@@ -100,3 +100,32 @@ export interface LessonOut {
   video: VideoOut | null;
   skill_ids: number[];
 }
+
+export type LessonEventType =
+  | "open"
+  | "play"
+  | "pause"
+  | "seek"
+  | "ended"
+  | "complete"
+  | "idle_start"
+  | "idle_end"
+  | "focus_lost"
+  | "focus_back";
+
+export interface LessonEventIn {
+  type: LessonEventType;
+  position_sec?: number;
+  /** Thời điểm xảy ra trên máy người học (ISO), vì sự kiện được gửi theo lô */
+  at?: string;
+  payload?: Record<string, unknown>;
+}
+
+export interface LessonProgressOut {
+  lesson_id: number;
+  watched_sec: number;
+  last_position_sec: number;
+  duration_sec: number | null;
+  completed_at: string | null;
+  completed_via: "video" | "manual" | null;
+}
