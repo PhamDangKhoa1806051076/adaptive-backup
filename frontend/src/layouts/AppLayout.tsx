@@ -1,226 +1,259 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { NavLink, Outlet, useLocation } from "react-router-dom";
-import type { UserRole } from "../api/types";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { flattenLessons, useCourseDetails } from "../api/content";
 import { useAuth } from "../auth/useAuth";
+import { Avatar } from "../components/Avatar";
+import {
+  IconBell,
+  IconBook,
+  IconChevronRight,
+  IconClock,
+  IconClose,
+  IconGrid,
+  IconLogout,
+  IconMail,
+  IconMenu,
+  IconRoute,
+  IconSearch,
+  IconSettings,
+  IconTrend,
+  IconUsers,
+} from "../components/Icons";
+import { Logo } from "../components/Logo";
 
-const ROLE_LABELS: Record<UserRole, string> = {
-  learner: "Học viên",
-  admin: "Quản trị viên",
-};
-
-interface NavMenuItem {
-  to: string;
-  label: string;
-  end?: boolean;
-  /** Các đường dẫn khác cũng tính là đang ở mục này. */
-  also?: ReadonlyArray<string>;
-}
-
-const NAV_MENU_ITEMS: ReadonlyArray<NavMenuItem> = [
-  { to: "/", label: "Trang chủ", end: true },
-  { to: "/courses", label: "Khóa học", also: ["/learn/", "/lessons/", "/practice/"] },
+const NAV = [
+  { to: "/", label: "Dashboard", icon: IconGrid, end: true },
+  { to: "/lo-trinh", label: "Lộ trình học", icon: IconRoute },
+  { to: "/nang-luc", label: "Năng lực", icon: IconTrend },
+  { to: "/hanh-vi", label: "Hành vi học tập", icon: IconClock },
+  { to: "/thu-vien", label: "Thư viện học liệu", icon: IconBook },
+  { to: "/nhom", label: "Nhóm học tập", icon: IconUsers },
 ];
 
-function navClass(item: NavMenuItem, pathname: string) {
-  const extra = item.also?.some((p) => pathname.startsWith(p)) ?? false;
-  return ({ isActive }: { isActive: boolean }) => navLinkClassName({ isActive: isActive || extra });
-}
-
-function navLinkClassName({ isActive }: { isActive: boolean }): string {
-  return `relative whitespace-nowrap py-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.12em] transition-colors after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:bg-accent after:transition-transform after:origin-left ${
-    isActive
-      ? "text-ink after:scale-x-100"
-      : "text-ink-2 hover:text-ink after:scale-x-0"
+function navClass({ isActive }: { isActive: boolean }) {
+  return `flex h-11 items-center gap-3.5 rounded-[12px] px-4 text-[15px] transition ${
+    isActive ? "bg-brand-soft font-medium text-brand-ink" : "text-ink hover:bg-page"
   }`;
 }
 
-function initialsOf(fullName: string): string {
-  const parts = fullName.trim().split(/\s+/);
-  const last = parts[parts.length - 1] ?? "";
-  return (last[0] ?? "?").toUpperCase();
+function SectionLabel({ children }: { children: ReactNode }) {
+  return <p className="eyebrow px-4 text-[11px] text-muted">{children}</p>;
 }
 
-function AccountMenu({ up = false }: { up?: boolean }) {
-  const { user, logout } = useAuth();
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-
-  if (!user) return null;
-
+function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
+  const { logout } = useAuth();
   return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-label="Tài khoản"
-        className="relative grid h-[34px] w-[34px] cursor-pointer place-items-center rounded-full border-[1.5px] border-accent/30 bg-accent-soft text-[13px] font-semibold text-accent"
-      >
-        {initialsOf(user.full_name)}
-        <span className="absolute -right-px -bottom-px h-2 w-2 rounded-full border-2 border-paper-2 bg-sage" />
-      </button>
-      {open ? (
-        <div
-          role="menu"
-          className={`panel absolute z-50 w-60 p-2 shadow-lg ${
-            up ? "bottom-0 left-[calc(100%+10px)]" : "right-0 mt-2"
-          }`}
-        >
-          <div className="border-b border-line-soft px-3 pt-2 pb-3">
-            <p className="text-sm font-semibold text-ink">{user.full_name}</p>
-            <p className="truncate text-xs text-ink-3">{user.email}</p>
-            <p className="mono-label mt-2 !text-[10px]">
-              {ROLE_LABELS[user.role]}
-            </p>
-          </div>
+    <div className="flex h-full flex-col px-4 pb-6 pt-7">
+      <Link to="/" onClick={onNavigate} className="px-3" aria-label="luma, về Dashboard">
+        <Logo />
+      </Link>
+
+      <nav aria-label="Tổng quan" className="mt-12 space-y-1.5">
+        <SectionLabel>Tổng quan</SectionLabel>
+        <div className="space-y-1.5 pt-3">
+          {NAV.map(({ to, label, icon: Icon, end }) => (
+            <NavLink key={to} to={to} end={end} onClick={onNavigate} className={navClass}>
+              <Icon size={20} />
+              {label}
+            </NavLink>
+          ))}
+        </div>
+      </nav>
+
+      <div className="mt-14">
+        <SectionLabel>Vòng học tập của bạn</SectionLabel>
+        <p className="mt-3 px-4 text-[13px] leading-relaxed text-muted">
+          Chưa có người học cùng hay người hướng dẫn.
+        </p>
+      </div>
+
+      <div className="mt-auto space-y-1.5 pt-10">
+        <SectionLabel>Cài đặt</SectionLabel>
+        <div className="space-y-1.5 pt-3">
+          <NavLink to="/cai-dat" onClick={onNavigate} className={navClass}>
+            <IconSettings size={20} />
+            Cài đặt
+          </NavLink>
           <button
             type="button"
-            role="menuitem"
-            onClick={() => {
-              setOpen(false);
-              logout();
-            }}
-            className="mt-1 w-full cursor-pointer rounded-lg px-3 py-2 text-left text-sm text-ink-2 hover:bg-paper-3 hover:text-ink"
+            onClick={logout}
+            className="flex h-11 w-full items-center gap-3.5 rounded-[12px] px-4 text-[15px] text-warn transition hover:bg-[#FCF1EB]"
           >
+            <IconLogout size={20} />
             Đăng xuất
           </button>
         </div>
-      ) : null}
+      </div>
     </div>
   );
 }
 
-const RAIL_ICONS: Record<string, ReactNode> = {
-  "/": (
-    <>
-      <path d="M3 10.5 12 3l9 7.5" />
-      <path d="M5 9.5V20h14V9.5" />
-      <path d="M10 20v-6h4v6" />
-    </>
-  ),
-  "/courses": (
-    <>
-      <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z" />
-      <path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z" />
-    </>
-  ),
-  "/bat-dau": (
-    <>
-      <circle cx="12" cy="12" r="8" />
-      <circle cx="12" cy="12" r="4" />
-      <circle cx="12" cy="12" r="0.8" fill="currentColor" />
-    </>
-  ),
-};
+/** Ô tìm kiếm: lọc tên bài và chương trong các khóa đang có. */
+function SearchBox() {
+  const navigate = useNavigate();
+  const { data } = useCourseDetails();
+  const lessons = useMemo(() => flattenLessons(data), [data]);
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+  const boxRef = useRef<HTMLDivElement>(null);
 
-const RAIL_ITEMS: ReadonlyArray<NavMenuItem> = [
-  ...NAV_MENU_ITEMS,
-  { to: "/bat-dau", label: "Mục tiêu" },
-];
+  const q = query.trim().toLocaleLowerCase("vi");
+  const results = q
+    ? lessons
+        .filter((l) =>
+          `${l.title} ${l.unitTitle} ${l.courseTitle}`.toLocaleLowerCase("vi").includes(q)
+        )
+        .slice(0, 6)
+    : [];
 
-function railClass(item: NavMenuItem, pathname: string) {
-  return ({ isActive }: { isActive: boolean }) => {
-    const on = isActive || (item.also?.some((p) => pathname.startsWith(p)) ?? false);
-    return `group relative grid h-[42px] w-[42px] place-items-center rounded-[10px] transition-colors ${
-      on ? "bg-accent-soft text-accent" : "text-ink-3 hover:bg-paper-3 hover:text-ink"
-    }`;
+  useEffect(() => {
+    const close = (e: MouseEvent) => {
+      if (!boxRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, []);
+
+  const go = (id: number) => {
+    setQuery("");
+    setOpen(false);
+    navigate(`/bai-hoc/${id}`);
   };
+
+  return (
+    <div ref={boxRef} className="relative min-w-0 flex-1">
+      <IconSearch
+        size={20}
+        className="pointer-events-none absolute left-5 top-1/2 -translate-y-1/2 text-ink-2"
+      />
+      <input
+        type="search"
+        value={query}
+        onChange={(e) => {
+          setQuery(e.target.value);
+          setOpen(true);
+        }}
+        onFocus={() => setOpen(true)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && results[0]) go(results[0].lessonId);
+          if (e.key === "Escape") setOpen(false);
+        }}
+        placeholder="Tìm bài học, chương hoặc khóa học"
+        aria-label="Tìm kiếm"
+        className="h-[50px] w-full rounded-full border border-field bg-white pl-[52px] pr-5 text-[15px] text-ink placeholder:text-muted focus:border-brand focus:outline-none"
+      />
+      {open && q && (
+        <div className="absolute left-0 right-0 top-[58px] z-30 overflow-hidden rounded-[18px] border border-line bg-white py-2 shadow-[0_12px_32px_rgb(24_23_31/0.10)]">
+          {results.length === 0 ? (
+            <p className="px-5 py-3 text-[14px] text-muted">Không tìm thấy bài nào.</p>
+          ) : (
+            results.map((l) => (
+              <button
+                key={l.lessonId}
+                type="button"
+                onClick={() => go(l.lessonId)}
+                className="block w-full px-5 py-2.5 text-left hover:bg-page"
+              >
+                <span className="block text-[14px] font-medium text-ink">{l.title}</span>
+                <span className="block text-[12px] text-muted">
+                  {l.courseTitle} · {l.unitTitle}
+                </span>
+              </button>
+            ))
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function RoundIconButton({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      disabled
+      title={`${label}: chưa có`}
+      aria-label={label}
+      className="hidden h-[50px] w-[50px] shrink-0 items-center justify-center rounded-full border border-field bg-white text-ink sm:flex"
+    >
+      {children}
+    </button>
+  );
 }
 
 export function AppLayout() {
-  const { pathname } = useLocation();
-  const isWide =
-    ["/", "/courses", "/mastery", "/practice", "/tests"].includes(pathname) ||
-    pathname.startsWith("/learn/") ||
-    pathname.startsWith("/courses/");
+  const { user } = useAuth();
+  const [drawer, setDrawer] = useState(false);
+  const location = useLocation();
+
+  useEffect(() => {
+    document.body.style.overflow = drawer ? "hidden" : "";
+  }, [drawer]);
+
+  const name = user?.full_name ?? "";
+
   return (
-    <div className="min-h-screen text-ink">
-      {/* Thanh dọc bên trái (màn rộng) */}
-      <nav
-        aria-label="Điều hướng chính"
-        className="fixed inset-y-0 left-0 z-40 hidden w-[62px] flex-col items-center border-r border-line bg-paper-2 py-4 md:flex"
-      >
-        <NavLink to="/" className="pb-5 font-serif text-[17px] font-bold text-ink">
-          a<span className="text-accent">.</span>
-        </NavLink>
-        <div className="flex flex-col gap-1.5">
-          {RAIL_ITEMS.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              aria-label={item.label}
-              className={railClass(item, pathname)}
+    <div className="flex min-h-screen bg-page">
+      <aside className="sticky top-0 hidden h-screen w-[224px] shrink-0 overflow-y-auto bg-white lg:block">
+        <Sidebar />
+      </aside>
+
+      {drawer && (
+        <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true">
+          <button
+            type="button"
+            aria-label="Đóng menu"
+            onClick={() => setDrawer(false)}
+            className="absolute inset-0 bg-ink/30"
+          />
+          <div className="relative h-full w-[260px] overflow-y-auto bg-white">
+            <button
+              type="button"
+              onClick={() => setDrawer(false)}
+              aria-label="Đóng menu"
+              className="absolute right-3 top-6 flex h-9 w-9 items-center justify-center rounded-full text-ink"
             >
-              <svg
-                viewBox="0 0 24 24"
-                width={18}
-                height={18}
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={1.7}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                {RAIL_ICONS[item.to]}
-              </svg>
-              <span className="pointer-events-none absolute top-1/2 left-[calc(100%+12px)] z-10 -translate-y-1/2 rounded-md bg-ink px-2.5 py-1 font-mono text-[10.5px] whitespace-nowrap text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100">
-                {item.label}
+              <IconClose size={20} />
+            </button>
+            <Sidebar onNavigate={() => setDrawer(false)} />
+          </div>
+        </div>
+      )}
+
+      <div className="min-w-0 flex-1 px-4 pb-8 pt-4 sm:px-7 sm:pt-8">
+        <header className="flex items-center gap-3 sm:gap-5">
+          <button
+            type="button"
+            onClick={() => setDrawer(true)}
+            aria-label="Mở menu"
+            className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-full border border-field bg-white lg:hidden"
+          >
+            <IconMenu size={20} />
+          </button>
+          <div className="max-w-[754px] min-w-0 flex-1">
+            <SearchBox key={location.pathname} />
+          </div>
+          <div className="ml-auto flex items-center gap-4">
+            <RoundIconButton label="Tin nhắn">
+              <IconMail size={20} />
+            </RoundIconButton>
+            <RoundIconButton label="Thông báo">
+              <IconBell size={20} />
+            </RoundIconButton>
+            <span className="hidden h-10 w-px bg-line sm:block" />
+            <Link to="/cai-dat" className="flex items-center gap-3 rounded-full pr-1">
+              <Avatar name={name} size={42} />
+              <span className="hidden max-w-[160px] truncate text-[17px] font-medium text-ink md:block">
+                {name}
               </span>
-            </NavLink>
-          ))}
-        </div>
-        <div className="flex-1" />
-        <AccountMenu up />
-      </nav>
-      {/* Thanh trên (điện thoại) */}
-      <nav
-        aria-label="Điều hướng"
-        className="sticky top-0 z-40 flex h-[54px] items-center gap-5 border-b border-line bg-paper/90 px-4 backdrop-blur md:hidden"
-      >
-        <NavLink to="/" className="font-serif text-lg font-bold text-ink">
-          adaptive<span className="text-accent">.</span>
-        </NavLink>
-        {NAV_MENU_ITEMS.map((item) => (
-          <NavLink key={item.to} to={item.to} end={item.end} className={navClass(item, pathname)}>
-            {item.label}
-          </NavLink>
-        ))}
-        <div className="ml-auto">
-          <AccountMenu />
-        </div>
-      </nav>
-      <main className="md:ml-[62px]">
-        <div
-          className={
-            isWide
-              ? "mx-auto max-w-[1180px] px-5 pb-16 sm:px-8"
-              : "mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:py-10"
-          }
-        >
+              <IconChevronRight size={18} className="hidden text-muted md:block" />
+            </Link>
+          </div>
+        </header>
+        <main className="mt-7">
           <Outlet />
-        </div>
-      </main>
+        </main>
+      </div>
     </div>
   );
 }

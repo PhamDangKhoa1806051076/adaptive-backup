@@ -49,28 +49,53 @@ function notifyUnauthorized(): void {
   }
 }
 
-export function getAccessToken(): string | null {
+function storages(): Storage[] {
   try {
-    return window.localStorage.getItem(ACCESS_TOKEN_KEY);
+    return [window.localStorage, window.sessionStorage];
   } catch {
-    return null;
+    return [];
   }
 }
 
-export function setAccessToken(token: string): void {
+export function getAccessToken(): string | null {
+  for (const store of storages()) {
+    try {
+      const token = store.getItem(ACCESS_TOKEN_KEY);
+      if (token) {
+        return token;
+      }
+    } catch {
+      // Bỏ qua storage bị chặn
+    }
+  }
+  return null;
+}
+
+/**
+ * Lưu token. remember=true: giữ qua lần mở trình duyệt sau (localStorage);
+ * false: chỉ trong tab hiện tại (sessionStorage).
+ * Nếu trình duyệt chặn storage, phiên không được lưu, /auth/me trả 401 và
+ * người dùng quay về trang đăng nhập thay vì ứng dụng bị crash.
+ */
+export function setAccessToken(token: string, remember = true): void {
+  clearAccessToken();
   try {
-    window.localStorage.setItem(ACCESS_TOKEN_KEY, token);
+    (remember ? window.localStorage : window.sessionStorage).setItem(
+      ACCESS_TOKEN_KEY,
+      token
+    );
   } catch {
-    // Trình duyệt chặn storage: phiên sẽ không được lưu, request /auth/me trả 401 và
-    // người dùng được đưa về trang đăng nhập thay vì ứng dụng bị crash.
+    // Bỏ qua storage bị chặn
   }
 }
 
 export function clearAccessToken(): void {
-  try {
-    window.localStorage.removeItem(ACCESS_TOKEN_KEY);
-  } catch {
-    // Ignore storage access errors when clearing stale tokens
+  for (const store of storages()) {
+    try {
+      store.removeItem(ACCESS_TOKEN_KEY);
+    } catch {
+      // Bỏ qua storage bị chặn
+    }
   }
 }
 
