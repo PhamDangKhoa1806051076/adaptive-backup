@@ -53,8 +53,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [resetSession]);
 
   const completeLogin = useCallback(
-    (token: string) => {
-      setAccessToken(token);
+    (token: string, remember = true) => {
+      setAccessToken(token, remember);
       setSessionEndReason(null);
       setHasToken(true);
       void queryClient.invalidateQueries({ queryKey: AUTH_ME_QUERY_KEY });

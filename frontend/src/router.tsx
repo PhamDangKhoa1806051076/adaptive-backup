@@ -1,89 +1,61 @@
 import { createBrowserRouter } from "react-router-dom";
 import { ProtectedRoute } from "./auth/ProtectedRoute";
 import { AppLayout } from "./layouts/AppLayout";
-import { CourseLessons } from "./pages/CourseDetail";
-import { CourseLayout, FirstCourseRedirect } from "./pages/CourseLayout";
-import { CoursePractice } from "./pages/CoursePractice";
-import { Courses } from "./pages/Courses";
-import { Home } from "./pages/Home";
-import { Learn, LessonRedirect } from "./pages/Learn";
-import { Login } from "./pages/Login";
-import { Mastery } from "./pages/Mastery";
-import { MockTest } from "./pages/MockTest";
-import { NotFound } from "./pages/NotFound";
-import { Onboarding } from "./pages/Onboarding";
-import { Progress } from "./pages/Progress";
-import { PracticeSession } from "./pages/PracticeSession";
-import { Register } from "./pages/Register";
+import { ComingSoonPage } from "./pages/ComingSoonPage";
+import { DashboardPage } from "./pages/DashboardPage";
+import { LessonPage } from "./pages/LessonPage";
+import { LibraryPage } from "./pages/LibraryPage";
+import { LoginPage } from "./pages/LoginPage";
+import { NotFoundPage } from "./pages/NotFoundPage";
+import { RegisterPage } from "./pages/RegisterPage";
+
+const SOON = [
+  {
+    path: "/lo-trinh",
+    title: "Lộ trình học",
+    description: "Lộ trình cá nhân sẽ được đề xuất sau khi hệ thống thu thập đủ dữ liệu học của bạn.",
+  },
+  {
+    path: "/nang-luc",
+    title: "Năng lực",
+    description: "Đánh giá năng lực theo từng kỹ năng sẽ có khi bạn bắt đầu luyện tập.",
+  },
+  {
+    path: "/hanh-vi",
+    title: "Hành vi học tập",
+    description: "Thời gian học, nhịp học và thói quen làm bài sẽ hiện ở đây khi có dữ liệu.",
+  },
+  {
+    path: "/nhom",
+    title: "Nhóm học tập",
+    description: "Chưa có nhóm học tập.",
+  },
+  {
+    path: "/cai-dat",
+    title: "Cài đặt",
+    description: "Chưa có mục cài đặt nào.",
+  },
+];
 
 export const router = createBrowserRouter([
-  {
-    path: "/login",
-    element: <Login />,
-  },
-  {
-    path: "/register",
-    element: <Register />,
-  },
+  { path: "/login", element: <LoginPage /> },
+  { path: "/register", element: <RegisterPage /> },
   {
     element: <ProtectedRoute />,
     children: [
       {
         element: <AppLayout />,
         children: [
-          {
-            path: "/",
-            element: <Home />,
-          },
-          {
-            path: "/courses",
-            element: <Courses />,
-          },
-          {
-            path: "/bat-dau",
-            element: <Onboarding />,
-          },
-          {
-            path: "/courses/:subjectId",
-            element: <CourseLayout />,
-            children: [
-              { index: true, element: <CourseLessons /> },
-              { path: "luyen-tap", element: <CoursePractice /> },
-              { path: "kiem-tra", element: <MockTest /> },
-              { path: "nang-luc", element: <Mastery /> },
-              { path: "tien-do", element: <Progress /> },
-            ],
-          },
-          {
-            path: "/lessons/:id",
-            element: <LessonRedirect />,
-          },
-          {
-            path: "/learn/:subjectId/:skillId/:step/:sessionId?",
-            element: <Learn />,
-          },
-          {
-            path: "/practice",
-            element: <FirstCourseRedirect tab="luyen-tap" />,
-          },
-          {
-            path: "/practice/sessions/:id",
-            element: <PracticeSession />,
-          },
-          {
-            path: "/tests",
-            element: <FirstCourseRedirect tab="kiem-tra" />,
-          },
-          {
-            path: "/mastery",
-            element: <FirstCourseRedirect tab="nang-luc" />,
-          },
+          { path: "/", element: <DashboardPage /> },
+          { path: "/thu-vien", element: <LibraryPage /> },
+          { path: "/bai-hoc/:id", element: <LessonPage /> },
+          ...SOON.map(({ path, title, description }) => ({
+            path,
+            element: <ComingSoonPage title={title} description={description} />,
+          })),
         ],
       },
     ],
   },
-  {
-    path: "*",
-    element: <NotFound />,
-  },
+  { path: "*", element: <NotFoundPage /> },
 ]);

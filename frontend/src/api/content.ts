@@ -1,21 +1,71 @@
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { apiClient } from "./client";
-import type { SkillOut, SubjectOut, UnitOut } from "./types";
+import type { CourseDetailOut, CourseOut, LessonOut } from "./types";
 
-export async function getSubjects(): Promise<SubjectOut[]> {
-  const response = await apiClient.get<SubjectOut[]>("/subjects");
-  return response.data;
+export async function listCourses(): Promise<CourseOut[]> {
+  return (await apiClient.get<CourseOut[]>("/courses")).data;
 }
 
-export async function getSkills(subjectId: number): Promise<SkillOut[]> {
-  const response = await apiClient.get<SkillOut[]>(
-    `/subjects/${subjectId}/skills`
-  );
-  return response.data;
+export async function getCourse(id: number): Promise<CourseDetailOut> {
+  return (await apiClient.get<CourseDetailOut>(`/courses/${id}`)).data;
 }
 
-export async function getUnits(subjectId: number): Promise<UnitOut[]> {
-  const response = await apiClient.get<UnitOut[]>(
-    `/subjects/${subjectId}/units`
+export async function getLesson(id: number): Promise<LessonOut> {
+  return (await apiClient.get<LessonOut>(`/lessons/${id}`)).data;
+}
+
+export function useCourses() {
+  return useQuery({ queryKey: ["courses"], queryFn: listCourses, staleTime: 60_000 });
+}
+
+/** Danh sách khóa kèm chi tiết (chương, bài) của từng khóa. */
+export function useCourseDetails() {
+  const courses = useCourses();
+  const details = useQueries({
+    queries: (courses.data ?? []).map((c) => ({
+      queryKey: ["course", c.id],
+      queryFn: () => getCourse(c.id),
+      staleTime: 60_000,
+    })),
+  });
+  return {
+    isPending: courses.isPending || details.some((d) => d.isPending),
+    error: courses.error ?? details.find((d) => d.error)?.error ?? null,
+    data: details.flatMap((d) => (d.data ? [d.data] : [])),
+  };
+}
+
+export function useLesson(id: number) {
+  return useQuery({
+    queryKey: ["lesson", id],
+    queryFn: () => getLesson(id),
+    enabled: Number.isFinite(id),
+  });
+}
+
+export interface LessonEntry {
+  courseId: number;
+  courseTitle: string;
+  unitTitle: string;
+  lessonId: number;
+  title: string;
+  estMinutes: number;
+  hasVideo: boolean;
+}
+
+/** Trải phẳng khóa → chương → bài theo đúng thứ tự. */
+export function flattenLessons(courses: CourseDetailOut[]): LessonEntry[] {
+  return courses.flatMap((c) =>
+    c.units.flatMap((u) =>
+      u.lessons.map((l) => ({
+        courseId: c.id,
+        courseTitle: c.title,
+        unitTitle: u.title,
+        lessonId: l.id,
+        title: l.title,
+        estMinutes: l.est_minutes,
+        hasVideo: l.has_video,
+      }))
+    )
   );
-  return response.data;
 }

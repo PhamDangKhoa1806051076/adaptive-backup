@@ -16,7 +16,7 @@ export interface AuthContextValue {
    */
   sessionEndReason: SessionEndReason | null;
   refetchUser: () => Promise<void>;
-  completeLogin: (token: string) => void;
+  completeLogin: (token: string, remember?: boolean) => void;
   logout: () => void;
 }
 

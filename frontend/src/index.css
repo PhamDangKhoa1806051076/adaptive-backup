@@ -1,138 +1,77 @@
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 
-/*
- * Bộ màu và chữ của giao diện (concept "giấy" màu xanh ngọc).
- * slate/indigo/emerald/amber được ánh xạ lại để các trang cũ dùng chung bộ màu mới.
- */
+/* Bộ màu và chữ theo thiết kế luma. */
 @theme {
-  --font-sans: "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
-  /* font-serif giữ tên cũ nhưng dùng chữ tiêu đề Space Grotesk */
-  --font-serif: "Space Grotesk", "Be Vietnam Pro", ui-sans-serif, sans-serif;
-  --font-mono: "Space Mono", ui-monospace, monospace;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
 
-  --color-paper: #f6f8fc;
-  --color-paper-2: #ffffff;
-  --color-paper-3: #edf2f8;
-  --color-ink: #162338;
-  --color-ink-2: #495870;
-  --color-ink-3: #5e6d85;
-  --color-line: rgb(22 42 75 / 0.11);
-  --color-line-soft: rgb(22 42 75 / 0.06);
-  --color-accent: #2b62e0;
-  --color-accent-deep: #1d47b0;
-  --color-accent-soft: #e9effc;
-  --color-gold: #a85c08;
-  --color-gold-bright: #d98218;
-  --color-gold-soft: #fbf1e2;
-  --color-sage: #12805e;
-  --color-sage-soft: #e3f2ec;
+  --color-brand: #7561e7;
+  --color-brand-deep: #5f4bd8;
+  --color-brand-ink: #5b47d6;
+  --color-brand-soft: #f1edff;
+  --color-brand-tint: #f0ebfd;
+  --color-brand-bar: #d3caf6;
+  --color-brand-glow: #8877ea;
 
-  --color-slate-50: #f6f8fc;
-  --color-slate-100: #edf2f8;
-  --color-slate-200: #dde4ef;
-  --color-slate-300: #c3cddc;
-  --color-slate-400: #8e9ab0;
-  --color-slate-500: #5e6d85;
-  --color-slate-600: #495870;
-  --color-slate-700: #34425a;
-  --color-slate-800: #222f45;
-  --color-slate-900: #162338;
-  --color-slate-950: #0c1526;
+  --color-page: #f7f6fb;
+  --color-ink: #18171f;
+  --color-ink-2: #3a3944;
+  --color-muted: #6f6c7c;
+  --color-faint: #918b9b;
+  --color-line: #e7e4ef;
+  --color-field: #dcd8e7;
+  --color-track: #f0eef5;
 
-  --color-indigo-50: #e9effc;
-  --color-indigo-100: #d3dff9;
-  --color-indigo-200: #a9c0f2;
-  --color-indigo-300: #7c9eea;
-  --color-indigo-400: #517fe4;
-  --color-indigo-500: #3a6fe2;
-  --color-indigo-600: #2b62e0;
-  --color-indigo-700: #1d47b0;
-  --color-indigo-800: #183a8c;
-  --color-indigo-900: #132d6b;
-  --color-indigo-950: #0c1d47;
-
-  --color-emerald-50: #e3f2ec;
-  --color-emerald-100: #c8e6da;
-  --color-emerald-200: #95cfb7;
-  --color-emerald-500: #179a72;
-  --color-emerald-600: #12805e;
-  --color-emerald-700: #0e664b;
-  --color-emerald-800: #0b4f3a;
-
-  --color-amber-50: #fbf1e2;
-  --color-amber-100: #f7e2c3;
-  --color-amber-200: #efc488;
-  --color-amber-500: #d98218;
-  --color-amber-600: #a85c08;
-  --color-amber-700: #864907;
-  --color-amber-800: #6a3a06;
+  --color-ok: #27836b;
+  --color-warn: #d07440;
+  --color-pink: #b9659f;
+  --color-pink-soft: #f9ebfa;
+  --color-sky: #3f8fb4;
+  --color-sky-soft: #eaf5fa;
 }
 
 @layer base {
+  html,
   body {
-    background-color: var(--color-paper);
-    background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="26" height="26"><circle cx="1.5" cy="1.5" r="1" fill="rgba(22,42,75,.06)"/></svg>');
+    background: #ffffff;
     color: var(--color-ink);
     -webkit-font-smoothing: antialiased;
   }
-
   ::selection {
-    background: var(--color-accent);
+    background: var(--color-brand);
     color: #fff;
   }
   :focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 3px;
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
   }
 }
 
-/* Chữ tiêu đề (Space Grotesk) không nghiêng: phần nhấn chỉ đổi màu.
-   Đặt ngoài @layer để thắng tiện ích "italic" của Tailwind. */
-.font-serif em,
-.font-serif.italic,
-em.font-serif {
-  font-style: normal;
-}
-h1.font-serif,
-h2.font-serif {
-  letter-spacing: -0.02em;
-}
-
-/* Nhãn nhỏ chữ mono, có gạch màu phía trước. */
-@utility kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  font-family: var(--font-mono);
-  font-weight: 500;
-  font-size: 10.5px;
-  line-height: 1;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--color-ink-2);
-  &::before {
-    content: "";
-    width: 22px;
-    height: 1px;
-    background: var(--color-accent);
-  }
-}
-
-@utility mono-label {
-  font-family: var(--font-mono);
-  font-weight: 500;
-  font-size: 10.5px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--color-ink-2);
-}
-
-@utility panel {
-  background: var(--color-paper-2);
-  border: 1px solid var(--color-line);
+/* Ô nhập liệu dùng chung cho trang đăng nhập / tạo tài khoản. */
+@utility field {
+  width: 100%;
+  height: 54px;
   border-radius: 14px;
-  box-shadow:
-    0 1px 3px rgb(22 42 75 / 0.035),
-    0 8px 24px rgb(22 42 75 / 0.025);
+  border: 1px solid var(--color-field);
+  background: #fff;
+  padding: 0 18px;
+  font-size: 15px;
+  color: var(--color-ink);
+  transition: border-color 0.15s, box-shadow 0.15s;
+  &::placeholder {
+    color: var(--color-faint);
+  }
+  &:focus {
+    outline: none;
+    border-color: var(--color-brand);
+    box-shadow: 0 0 0 3px rgb(117 97 231 / 0.15);
+  }
+}
+
+/* Nhãn nhỏ viết hoa (OVERVIEW, WELCOME BACK…). */
+@utility eyebrow {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
