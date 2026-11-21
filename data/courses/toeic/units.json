@@ -1,0 +1,56 @@
+[
+  {
+    "code": "word_forms",
+    "title": "Từ loại",
+    "lessons": [
+      {
+        "code": "pos_noun_01",
+        "title": "Danh từ: vị trí trong câu và hậu tố nhận biết",
+        "est_minutes": 29,
+        "skills": [
+          "pos_noun"
+        ],
+        "video": {
+          "provider": "youtube",
+          "id": "WaQQG-f6gzo",
+          "source": "engVid – ENGLISH with James",
+          "duration_sec": 1105
+        }
+      },
+      {
+        "code": "pos_adverb_01",
+        "title": "Trạng từ: vị trí và những bẫy hay gặp",
+        "est_minutes": 15,
+        "skills": [
+          "pos_adverb"
+        ],
+        "video": {
+          "provider": "youtube",
+          "id": "VGYmavJYvA4",
+          "source": "engVid – Learn English with Rebecca",
+          "duration_sec": 266
+        }
+      }
+    ]
+  },
+  {
+    "code": "verbs",
+    "title": "Động từ",
+    "lessons": [
+      {
+        "code": "verb_tense_basic_01",
+        "title": "Bốn thì cơ bản và dấu hiệu thời gian",
+        "est_minutes": 22,
+        "skills": [
+          "verb_tense_basic"
+        ],
+        "video": {
+          "provider": "youtube",
+          "id": "aUJO_0phvbw",
+          "source": "engVid – Learn English with Rebecca",
+          "duration_sec": 675
+        }
+      }
+    ]
+  }
+]

@@ -1,0 +1,20 @@
+[
+  {
+    "code": "pos_noun",
+    "name": "Danh từ: vị trí và hậu tố",
+    "description": "Nhận ra chỗ cần danh từ: sau mạo từ (a, an, the), sau tính từ sở hữu (its, his, our), sau giới từ, và trước 'of'. Hậu tố danh từ thường gặp: -tion, -ment, -ance, -ity, -er/-or (chỉ người). Khi có hai danh từ, chọn theo nghĩa: vật/việc hay người.",
+    "prerequisites": []
+  },
+  {
+    "code": "pos_adverb",
+    "name": "Trạng từ",
+    "description": "Trạng từ bổ nghĩa cho động từ, tính từ, trạng từ khác hoặc cả câu; thường có đuôi -ly. Vị trí hay gặp: sau tân ngữ, giữa trợ động từ và động từ chính (was carefully designed), trước tính từ hoặc dạng so sánh (significantly faster).",
+    "prerequisites": []
+  },
+  {
+    "code": "verb_tense_basic",
+    "name": "Thì cơ bản",
+    "description": "Hiện tại đơn cho thói quen, lịch trình (every day, usually); hiện tại tiếp diễn cho việc đang diễn ra (now, right now, this week); quá khứ đơn cho việc đã xong (yesterday, last week, ago); tương lai đơn cho việc sắp tới (next month, tomorrow). Nhìn dấu hiệu thời gian để chọn thì.",
+    "prerequisites": []
+  }
+]

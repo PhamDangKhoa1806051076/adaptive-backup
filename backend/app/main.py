@@ -7,14 +7,8 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.db import get_db
-from app.modules.analytics.router import router as analytics_router
 from app.modules.auth.router import router as auth_router
-from app.modules.bkt.router import router as bkt_router
 from app.modules.content.router import router as content_router
-from app.modules.goals.router import router as goals_router
-from app.modules.lessons.router import router as lessons_router
-from app.modules.path.router import router as path_router
-from app.modules.practice.router import router as practice_router
 
 app = FastAPI(title="Adaptive Edu API")
 app.add_middleware(
@@ -26,12 +20,6 @@ app.add_middleware(
 )
 app.include_router(auth_router)
 app.include_router(content_router)
-app.include_router(lessons_router)
-app.include_router(practice_router)
-app.include_router(bkt_router)
-app.include_router(path_router)
-app.include_router(analytics_router)
-app.include_router(goals_router)
 
 
 @app.get("/health")

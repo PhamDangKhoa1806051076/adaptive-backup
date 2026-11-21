@@ -1,0 +1,17 @@
+[
+  {
+    "code": "single_table",
+    "title": "Truy vấn một bảng",
+    "lessons": [
+      {"code": "sql_select_01", "title": "SELECT: lấy cột, sắp xếp và giới hạn kết quả", "est_minutes": 20, "skills": ["sql_select"], "video": null},
+      {"code": "sql_where_01", "title": "WHERE: lọc dòng theo điều kiện", "est_minutes": 25, "skills": ["sql_where"], "video": null}
+    ]
+  },
+  {
+    "code": "aggregation",
+    "title": "Gộp nhóm và thống kê",
+    "lessons": [
+      {"code": "sql_aggregate_01", "title": "Hàm tổng hợp, GROUP BY và HAVING", "est_minutes": 25, "skills": ["sql_aggregate"], "video": null}
+    ]
+  }
+]

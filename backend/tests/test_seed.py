@@ -1,0 +1,165 @@
+"""Dữ liệu khóa học trong data/courses và script nạp scripts/seed.py."""
+
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+from sqlalchemy import func, select
+
+from app.models.content import (
+    Course,
+    Lesson,
+    LessonSkill,
+    Question,
+    QuestionOption,
+    Skill,
+    SkillPrerequisite,
+    Unit,
+)
+from app.models.user import Enrollment, User
+from scripts import seed
+
+
+def test_data_files_are_valid():
+    courses = seed.load_all()
+    codes = {c.course["code"]: c for c in courses}
+    assert set(codes) == {"toeic", "sql"}
+    for c in courses:
+        assert len(c.questions) == 50
+        assert len(c.units) == 2
+        assert sum(len(u["lessons"]) for u in c.units) == 3
+        # Mỗi bài có bài tập trong bài, mỗi kỹ năng có câu ở đủ 3 mức độ khó
+        lesson_codes = {lesson["code"] for u in c.units for lesson in u["lessons"]}
+        assert {q["lesson"] for q in c.questions if q.get("lesson")} == lesson_codes
+        for s in c.skills:
+            levels = {q["difficulty"] for q in c.questions if q["skill"] == s["code"]}
+            assert levels == {1, 2, 3}, s["code"]
+
+
+def test_seed_writes_courses_and_demo_users(db):
+    seed.seed(db)
+
+    assert db.scalar(select(func.count()).select_from(Course)) == 2
+    assert db.scalar(select(func.count()).select_from(Unit)) == 4
+    assert db.scalar(select(func.count()).select_from(Lesson)) == 6
+    assert db.scalar(select(func.count()).select_from(Question)) == 100
+    assert db.scalar(select(func.count()).select_from(QuestionOption)) == 400
+    assert db.scalar(select(func.count()).select_from(LessonSkill)) == 6
+    # Mỗi câu đúng một phương án đúng, phương án nào cũng có lý do
+    per_question = db.execute(
+        select(QuestionOption.question_id, func.count())
+        .where(QuestionOption.is_correct)
+        .group_by(QuestionOption.question_id)
+    ).all()
+    assert len(per_question) == 100 and all(n == 1 for _, n in per_question)
+    assert db.scalar(select(func.count()).where(QuestionOption.rationale == "")) == 0
+
+    sql = db.scalar(select(Course).where(Course.code == "sql"))
+    prereqs = db.execute(
+        select(Skill.code, SkillPrerequisite.prerequisite_id)
+        .join(SkillPrerequisite, SkillPrerequisite.skill_id == Skill.id)
+        .where(Skill.course_id == sql.id)
+    ).all()
+    assert len(prereqs) == 2
+
+    users = {u.email: u for u in db.scalars(select(User)).all()}
+    assert users["giangvien@example.com"].role == "teacher"
+    assert users["hocvien@example.com"].role == "learner"
+    roles = db.execute(
+        select(User.email, Enrollment.role).join(Enrollment, Enrollment.user_id == User.id)
+    ).all()
+    assert sorted(roles) == [
+        ("giangvien@example.com", "teacher"),
+        ("giangvien@example.com", "teacher"),
+        ("hocvien@example.com", "learner"),
+        ("hocvien@example.com", "learner"),
+    ]
+
+
+def test_seed_twice_creates_no_duplicates(db):
+    seed.seed(db)
+    first = {
+        m.__tablename__: db.scalar(select(func.count()).select_from(m))
+        for m in (Course, Unit, Lesson, Question, QuestionOption, User, Enrollment)
+    }
+    seed.seed(db)
+    second = {
+        m.__tablename__: db.scalar(select(func.count()).select_from(m))
+        for m in (Course, Unit, Lesson, Question, QuestionOption, User, Enrollment)
+    }
+    assert first == second
+
+
+@pytest.fixture
+def data_copy(tmp_path: Path) -> Path:
+    target = tmp_path / "courses"
+    shutil.copytree(seed.DATA_DIR, target)
+    return target
+
+
+def _edit(path: Path, fn) -> None:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    path.write_text(json.dumps(fn(data), ensure_ascii=False), encoding="utf-8")
+
+
+def test_removed_question_and_lesson_are_hidden_not_deleted(db, data_copy):
+    seed.seed(db, data_copy, demo_users=False)
+    sql_dir = data_copy / "sql"
+
+    def drop_where_lesson(units):
+        units[0]["lessons"] = units[0]["lessons"][:1]
+        return units
+
+    _edit(sql_dir / "units.json", drop_where_lesson)
+    _edit(
+        sql_dir / "questions.json",
+        lambda qs: [
+            q for q in qs if q["code"] != "sql_sel_017" and q.get("lesson") != "sql_where_01"
+        ],
+    )
+    seed.seed(db, data_copy, demo_users=False)
+
+    assert db.scalar(select(Lesson.status).where(Lesson.code == "sql_where_01")) == "hidden"
+    assert db.scalar(select(Question.status).where(Question.code == "sql_sel_017")) == "hidden"
+    assert db.scalar(select(Question.status).where(Question.code == "sql_sel_016")) == "active"
+
+
+@pytest.mark.parametrize(
+    ("file", "change", "message"),
+    [
+        (
+            "questions.json",
+            lambda qs: [{**qs[0], "options": qs[0]["options"][:3]}, *qs[1:]],
+            "đúng 4 phương án",
+        ),
+        (
+            "questions.json",
+            lambda qs: [
+                {**qs[0], "options": [{**o, "correct": True} for o in qs[0]["options"]]},
+                *qs[1:],
+            ],
+            "đúng một phương án đúng",
+        ),
+        (
+            "questions.json",
+            lambda qs: [
+                {**qs[0], "options": [{**o, "rationale": ""} for o in qs[0]["options"]]},
+                *qs[1:],
+            ],
+            "thiếu nội dung hoặc lý do",
+        ),
+        ("questions.json", lambda qs: [{**qs[0], "skill": "khong_co"}, *qs[1:]], "kỹ năng lạ"),
+        ("questions.json", lambda qs: [*qs, qs[0]], "trùng mã"),
+        (
+            "skills.json",
+            lambda ss: [{**ss[0], "prerequisites": ["sql_aggregate"]}, *ss[1:]],
+            "vòng",
+        ),
+    ],
+)
+def test_invalid_data_is_rejected_before_writing(db, data_copy, file, change, message):
+    _edit(data_copy / "sql" / file, change)
+    with pytest.raises(ValueError, match=message):
+        seed.seed(db, data_copy)
+    assert db.scalar(select(func.count()).select_from(Course)) == 0

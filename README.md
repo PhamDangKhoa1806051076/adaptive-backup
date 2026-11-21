@@ -1,23 +1,26 @@
 # Nền tảng học tập tích hợp AI
 
-Nền tảng học trực tuyến có khóa học, bài giảng video, bài tập và bài kiểm tra, với ba phần AI:
-phân tích hành vi học, dự đoán năng lực (BKT) và cá nhân hóa lộ trình.
-Khóa đầu tiên: TOEIC Reading Part 5–6. Mô hình nội dung dùng chung cho mọi môn.
+Nền tảng học trực tuyến có khóa học, bài giảng, bài tập và bài kiểm tra, lấy một LLM chạy local
+làm trung tâm cho ba phần AI: phân tích hành vi học, dự đoán năng lực và cá nhân hóa lộ trình.
+Hiện có hai khóa mô phỏng: TOEIC (ngữ pháp Part 5) và SQL cơ bản. Mô hình nội dung dùng chung cho mọi môn.
+
+> Nhánh `version2` đang xây lại theo hướng AI làm chủ đạo. Database đã chuyển sang bản mới
+> (26 bảng); backend tạm chỉ còn đăng nhập và đọc nội dung khóa học. Giao diện cũ chưa chạy với
+> backend mới, sẽ làm lại.
 
 ## Cấu trúc
 
 - `backend/`: FastAPI, SQLAlchemy, Alembic, PostgreSQL. Code xếp theo module trong `app/modules/`, migrations ở `migrations/`, script seed ở `scripts/`, kiểm thử ở `tests/`.
 - `frontend/`: React, TypeScript, Vite, Tailwind CSS v4, React Router, TanStack Query, axios (xem thêm `frontend/README.md`).
-- `data/courses/`: nội dung khóa học dạng JSON, mỗi khóa một thư mục (hiện có dữ liệu `toeic-p56/`).
-- `data/model/`: tham số mô hình do notebook sinh ra (hiện chưa có dữ liệu, chỉ có `.gitkeep`).
-- `notebooks/`: xử lý EdNet, ước lượng và so sánh mô hình, mô phỏng lộ trình (hiện chưa có notebook, chỉ có `.gitkeep`).
+- `data/courses/`: nội dung khóa học dạng JSON + markdown, mỗi khóa một thư mục (`toeic/`, `sql/`; xem `data/courses/README.md`).
+- `notebooks/`: phân tích số liệu thực nghiệm (hiện chưa có notebook, chỉ có `.gitkeep`).
 - `docs/`: thiết kế, từ điển dữ liệu, hướng dẫn chạy (hiện chưa có tài liệu, chỉ có `.gitkeep`).
 - `.github/workflows/`: pipeline CI GitHub Actions (`ci.yml`).
 
 ## Trạng thái
 
-- **Backend**: đã có các module/endpoint `/health`, xác thực JWT (`/auth`), nội dung học (`/subjects`), bài giảng & tiến độ học (`/subjects/{id}/lessons`, `/lessons`, cài đặt trong `app/modules/lessons/`), luyện tập (`/practice`, hai chế độ: `practice` người học tự chọn kỹ năng, `adaptive` hệ thống tự chọn câu theo lộ trình), theo dõi làm chủ kỹ năng BKT (`/mastery`, cài đặt trong `app/modules/bkt/`), lộ trình học cá nhân hóa (`/recommendations`: gợi ý việc nên học tiếp, lịch ôn ngắt quãng, chọn câu cho phiên thích ứng; cài đặt trong `app/modules/path/`), Alembic migrations (`migrations/`), script seed TOEIC Part 5–6 (`scripts/seed_toeic.py`), và bộ kiểm thử `pytest`. Module `analytics/` hiện vẫn là khung rỗng chưa triển khai.
-- **Frontend**: đã có giao diện xác thực (đăng nhập, đăng ký), trang chủ hồ sơ người dùng và lộ trình học (khối "Nên học tiếp", nút "Luyện thông minh"), bố cục điều hướng, khóa học và bài giảng (video YouTube, theo dõi tiến độ xem), luyện tập theo kỹ năng và luyện thông minh (`/practice`), năng lực kỹ năng (`/mastery`).
+- **Backend**: `/health`, xác thực JWT (`/auth`), đọc nội dung khóa học (`/courses`, `/courses/{id}`, `/lessons/{id}`). Database bản v2: 26 bảng trong 5 nhóm (người dùng, nội dung, kho tri thức, hoạt động, kết quả AI), một migration nền `0001_v2_base`. Script `scripts/seed.py` nạp các khóa trong `data/courses/` và tài khoản mẫu; `scripts/reset_db.py` xoá sạch database rồi tạo lại và nạp. Luyện tập, tiến độ, hồ sơ người học và các phần AI sẽ xây lại trên database mới.
+- **Frontend**: giao diện bản cũ, chưa chạy với backend mới; sẽ làm lại.
 - **CI**: chưa bật.
 
 ## Yêu cầu môi trường
@@ -55,13 +58,23 @@ Mở `backend/.env` và cập nhật:
 - `TEST_DATABASE_URL`: chuỗi kết nối tới `edu_test` (ví dụ `postgresql+psycopg://edu_app:<mat-khau>@localhost:5432/edu_test`)
 - `JWT_SECRET`: chuỗi bí mật tối thiểu 32 ký tự (có thể tạo bằng `python -c "import secrets; print(secrets.token_urlsafe(32))"`)
 
-Sau đó chạy migration, nạp dữ liệu TOEIC Part 5–6 và khởi động API server:
+Sau đó tạo bảng, nạp dữ liệu và khởi động API server:
 
 ```bash
 alembic upgrade head
-python -m scripts.seed_toeic
+python -m scripts.seed
 uvicorn app.main:app --reload
 ```
+
+Database đang chứa dữ liệu của bản cũ (migration cũ) thì xoá sạch và nạp lại bằng một lệnh. Lệnh xoá
+mọi bảng của `edu_dev`, kể cả tài khoản, và không hoàn tác được:
+
+```bash
+python -m scripts.reset_db --yes
+```
+
+Tài khoản mẫu sau khi nạp: giảng viên `giangvien@example.com` / `giangvien123`, học viên
+`hocvien@example.com` / `hocvien123` (cả hai đã ghi danh vào mọi khóa).
 
 API mặc định chạy tại `http://localhost:8000` (Swagger UI tại `http://localhost:8000/docs`, kiểm tra trạng thái tại `http://localhost:8000/health`).
 

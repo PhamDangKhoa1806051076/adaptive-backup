@@ -1,0 +1,6 @@
+{
+  "code": "sql",
+  "title": "SQL cơ bản",
+  "description": "Truy vấn dữ liệu với SQL (PostgreSQL): chọn cột, lọc dòng, gộp nhóm và thống kê. Bản mô phỏng: 2 chương, 3 bài, 50 câu.",
+  "status": "published"
+}

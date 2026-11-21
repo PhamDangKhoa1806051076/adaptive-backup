@@ -2,8 +2,6 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
-from app.models.user import UserRole
-
 
 class RegisterIn(BaseModel):
     """Input payload for user registration."""
@@ -37,7 +35,7 @@ class UserOut(BaseModel):
     id: int
     email: EmailStr
     full_name: str
-    role: UserRole
+    role: str
     created_at: datetime
 
 
