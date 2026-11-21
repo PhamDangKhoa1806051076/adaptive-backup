@@ -1,0 +1,20 @@
+[
+  {
+    "code": "sql_select",
+    "name": "SELECT: chọn cột, sắp xếp, giới hạn",
+    "description": "Viết SELECT ... FROM để lấy cột (dấu *, danh sách cột, biểu thức tính, bí danh AS), bỏ dòng trùng bằng DISTINCT (xét cả tổ hợp cột), sắp xếp bằng ORDER BY (mặc định ASC, mỗi cột có chiều riêng), lấy một phần bằng LIMIT/OFFSET. Hiểu thứ tự xử lý FROM → SELECT → ORDER BY → LIMIT và việc không có ORDER BY thì thứ tự không được bảo đảm.",
+    "prerequisites": []
+  },
+  {
+    "code": "sql_where",
+    "name": "WHERE: lọc dòng theo điều kiện",
+    "description": "Lọc dòng bằng WHERE: toán tử so sánh (=, <>, <, >, <=, >=), chuỗi và ngày trong nháy đơn, nối điều kiện bằng AND/OR/NOT và thứ tự ưu tiên (AND trước OR, dùng ngoặc), IN, BETWEEN (gồm hai đầu), LIKE/ILIKE với % và _, xử lý NULL bằng IS NULL / IS NOT NULL. WHERE chạy trước SELECT nên không dùng được bí danh.",
+    "prerequisites": ["sql_select"]
+  },
+  {
+    "code": "sql_aggregate",
+    "name": "Hàm tổng hợp và GROUP BY",
+    "description": "Dùng COUNT, SUM, AVG, MIN, MAX; phân biệt COUNT(*), COUNT(cột) (bỏ NULL) và COUNT(DISTINCT cột); AVG bỏ qua NULL. Gộp nhóm bằng GROUP BY: mỗi cột trong SELECT phải nằm trong GROUP BY hoặc trong hàm tổng hợp. Lọc nhóm bằng HAVING, phân biệt với WHERE (lọc dòng trước khi gộp). Thứ tự xử lý FROM → WHERE → GROUP BY → HAVING → SELECT → ORDER BY → LIMIT.",
+    "prerequisites": ["sql_where"]
+  }
+]

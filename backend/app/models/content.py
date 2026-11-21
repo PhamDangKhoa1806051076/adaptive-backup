@@ -1,17 +1,15 @@
-"""Nội dung học: môn học, kỹ năng, câu hỏi và phương án trả lời.
+"""Nhóm 2: nội dung khóa học.
 
-Không chứa logic riêng của TOEIC: mỗi môn (subject) tự khai báo kỹ năng và câu hỏi của mình.
+Cấu trúc: khóa → chương → bài. Kỹ năng thuộc khóa (không thuộc chương); bài gắn kỹ năng qua
+lesson_skills, câu hỏi gắn một kỹ năng. Nội dung đã có người học thì ẩn (status) thay vì xóa.
+Không có logic riêng của môn nào: mỗi khóa tự khai báo kỹ năng, bài và câu hỏi của mình.
 """
 
-import enum
 from datetime import datetime
 
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
-    DateTime,
-    Enum,
-    Float,
     ForeignKey,
     Index,
     Integer,
@@ -19,123 +17,209 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
-    func,
     text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db import Base
+from app.models.base import check_in, created_at_column, updated_at_column
+
+COURSE_STATUSES = ("draft", "published", "hidden")
+CONTENT_STATUSES = ("draft", "active", "hidden")
+QUESTION_TYPES = ("single_choice",)  # sau thêm sql_query, code…
+QUESTION_SOURCES = ("manual", "ai_generated")
+VIDEO_PROVIDERS = ("youtube",)
+OPTION_LABELS = ("A", "B", "C", "D")
 
 
-class QuestionType(enum.StrEnum):
-    SINGLE_CHOICE = "single_choice"
-
-
-class Subject(Base):
-    __tablename__ = "subjects"
+class Course(Base):
+    __tablename__ = "courses"
+    __table_args__ = (check_in("status", COURSE_STATUSES, "ck_courses_status"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     code: Mapped[str] = mapped_column(String(50), unique=True)
-    name: Mapped[str] = mapped_column(String(200))
+    title: Mapped[str] = mapped_column(String(200))
     description: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, default="draft", server_default=text("'draft'"))
+    created_at: Mapped[datetime] = created_at_column()
 
-    skills: Mapped[list["Skill"]] = relationship(back_populates="subject", order_by="Skill.id")
-    units: Mapped[list["Unit"]] = relationship(back_populates="subject", order_by="Unit.position")
+    units: Mapped[list["Unit"]] = relationship(back_populates="course", order_by="Unit.position")
+    skills: Mapped[list["Skill"]] = relationship(back_populates="course", order_by="Skill.position")
 
 
 class Unit(Base):
-    """Chương của một môn: gom các kỹ năng theo thứ tự học, có bài kiểm tra chương."""
+    """Chương của khóa."""
 
     __tablename__ = "units"
     __table_args__ = (
-        UniqueConstraint("subject_id", "code", name="uq_units_subject_id_code"),
+        UniqueConstraint("course_id", "code", name="uq_units_course_id_code"),
+        UniqueConstraint("course_id", "position", name="uq_units_course_id_position"),
         CheckConstraint("position >= 1", name="ck_units_position"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    subject_id: Mapped[int] = mapped_column(ForeignKey("subjects.id", ondelete="CASCADE"))
+    course_id: Mapped[int] = mapped_column(ForeignKey("courses.id", ondelete="CASCADE"))
     code: Mapped[str] = mapped_column(String(50))
     title: Mapped[str] = mapped_column(String(200))
-    short_title: Mapped[str] = mapped_column(String(100))
     position: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = created_at_column()
 
-    subject: Mapped[Subject] = relationship(back_populates="units")
-    skills: Mapped[list["Skill"]] = relationship(back_populates="unit", order_by="Skill.position")
+    course: Mapped[Course] = relationship(back_populates="units")
+    lessons: Mapped[list["Lesson"]] = relationship(
+        back_populates="unit", order_by="Lesson.position"
+    )
 
 
 class Skill(Base):
-    """Kỹ năng con của một môn, kèm 4 tham số BKT khởi tạo."""
+    """Kỹ năng của khóa. description là phần AI đọc để hiểu kỹ năng này là gì."""
 
     __tablename__ = "skills"
     __table_args__ = (
-        UniqueConstraint("subject_id", "code", name="uq_skills_subject_id_code"),
+        UniqueConstraint("course_id", "code", name="uq_skills_course_id_code"),
+        CheckConstraint("position >= 1", name="ck_skills_position"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    course_id: Mapped[int] = mapped_column(ForeignKey("courses.id", ondelete="CASCADE"))
+    code: Mapped[str] = mapped_column(String(50))
+    name: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str | None] = mapped_column(Text)
+    position: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = created_at_column()
+
+    course: Mapped[Course] = relationship(back_populates="skills")
+
+
+class SkillPrerequisite(Base):
+    """skill_id cần học sau prerequisite_id. Hai kỹ năng cùng khóa (script nạp kiểm tra)."""
+
+    __tablename__ = "skill_prerequisites"
+    __table_args__ = (
+        CheckConstraint("skill_id <> prerequisite_id", name="ck_skill_prerequisites_not_self"),
+        Index("ix_skill_prerequisites_prerequisite_id", "prerequisite_id"),
+    )
+
+    skill_id: Mapped[int] = mapped_column(
+        ForeignKey("skills.id", ondelete="CASCADE"), primary_key=True
+    )
+    prerequisite_id: Mapped[int] = mapped_column(
+        ForeignKey("skills.id", ondelete="CASCADE"), primary_key=True
+    )
+
+
+class Lesson(Base):
+    """Bài học thuộc một chương: văn bản markdown, có thể kèm một video nhúng.
+
+    Bốn cột video cùng NULL (bài chỉ có chữ) hoặc cùng có giá trị.
+    """
+
+    __tablename__ = "lessons"
+    __table_args__ = (
+        CheckConstraint("position >= 1", name="ck_lessons_position"),
+        CheckConstraint("est_minutes > 0", name="ck_lessons_est_minutes"),
+        check_in("status", CONTENT_STATUSES, "ck_lessons_status"),
+        check_in("video_provider", VIDEO_PROVIDERS, "ck_lessons_video_provider", nullable=True),
         CheckConstraint(
-            "p_init BETWEEN 0 AND 1 AND p_learn BETWEEN 0 AND 1 "
-            "AND p_guess BETWEEN 0 AND 1 AND p_slip BETWEEN 0 AND 1",
-            name="ck_skills_bkt_probabilities",
+            "(video_provider IS NULL AND video_id IS NULL AND video_source IS NULL "
+            "AND duration_sec IS NULL) OR (video_provider IS NOT NULL AND video_id IS NOT NULL "
+            "AND video_source IS NOT NULL AND duration_sec > 0)",
+            name="ck_lessons_video",
+        ),
+        # Chỉ bài đang dùng giữ chỗ thứ tự; bài đã ẩn không chặn vị trí của bài mới
+        Index(
+            "uq_lessons_unit_id_position_active",
+            "unit_id",
+            "position",
+            unique=True,
+            postgresql_where=text("status <> 'hidden'"),
         ),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    subject_id: Mapped[int] = mapped_column(ForeignKey("subjects.id", ondelete="CASCADE"))
-    code: Mapped[str] = mapped_column(String(50))
-    name: Mapped[str] = mapped_column(String(200))
-    description: Mapped[str | None] = mapped_column(Text)
-    p_init: Mapped[float] = mapped_column(Float, default=0.2, server_default=text("0.2"))
-    p_learn: Mapped[float] = mapped_column(Float, default=0.15, server_default=text("0.15"))
-    p_guess: Mapped[float] = mapped_column(Float, default=0.2, server_default=text("0.2"))
-    p_slip: Mapped[float] = mapped_column(Float, default=0.1, server_default=text("0.1"))
-    # Chương chứa kỹ năng và thứ tự trong chương (null = chưa xếp chương)
-    unit_id: Mapped[int | None] = mapped_column(
-        ForeignKey("units.id", ondelete="SET NULL"), index=True
-    )
-    position: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
+    unit_id: Mapped[int] = mapped_column(ForeignKey("units.id", ondelete="RESTRICT"))
+    # Mã ổn định để script nạp cập nhật, vd "toeic_pos_noun_01"
+    code: Mapped[str] = mapped_column(String(50), unique=True)
+    title: Mapped[str] = mapped_column(String(200))
+    position: Mapped[int] = mapped_column(SmallInteger)
+    body: Mapped[str] = mapped_column(Text)
+    video_provider: Mapped[str | None] = mapped_column(Text)
+    video_id: Mapped[str | None] = mapped_column(String(100))
+    video_source: Mapped[str | None] = mapped_column(String(300))
+    duration_sec: Mapped[int | None] = mapped_column(Integer)
+    # Thời lượng học dự kiến (phút), AI dùng để xếp kế hoạch vừa quỹ thời gian
+    est_minutes: Mapped[int] = mapped_column(SmallInteger)
+    status: Mapped[str] = mapped_column(Text, default="active", server_default=text("'active'"))
+    created_at: Mapped[datetime] = created_at_column()
+    updated_at: Mapped[datetime] = updated_at_column()
 
-    subject: Mapped[Subject] = relationship(back_populates="skills")
-    unit: Mapped["Unit | None"] = relationship(back_populates="skills")
-    questions: Mapped[list["Question"]] = relationship(back_populates="skill")
+    unit: Mapped[Unit] = relationship(back_populates="lessons")
+    skills: Mapped[list[Skill]] = relationship(secondary="lesson_skills", order_by="Skill.position")
+
+
+class LessonSkill(Base):
+    """Bài dạy kỹ năng nào (một bài có thể dạy nhiều kỹ năng)."""
+
+    __tablename__ = "lesson_skills"
+    __table_args__ = (Index("ix_lesson_skills_skill_id", "skill_id"),)
+
+    lesson_id: Mapped[int] = mapped_column(
+        ForeignKey("lessons.id", ondelete="CASCADE"), primary_key=True
+    )
+    skill_id: Mapped[int] = mapped_column(
+        ForeignKey("skills.id", ondelete="RESTRICT"), primary_key=True
+    )
 
 
 class Passage(Base):
     """Đoạn văn dùng chung cho nhiều câu hỏi (vd TOEIC Part 6)."""
 
     __tablename__ = "passages"
+    __table_args__ = (UniqueConstraint("course_id", "code", name="uq_passages_course_id_code"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    code: Mapped[str] = mapped_column(String(50), unique=True)
+    course_id: Mapped[int] = mapped_column(ForeignKey("courses.id", ondelete="RESTRICT"))
+    code: Mapped[str] = mapped_column(String(50))
     content: Mapped[str] = mapped_column(Text)
-
-    questions: Mapped[list["Question"]] = relationship(back_populates="passage")
+    created_at: Mapped[datetime] = created_at_column()
 
 
 class Question(Base):
     __tablename__ = "questions"
     __table_args__ = (
         CheckConstraint("difficulty BETWEEN 1 AND 3", name="ck_questions_difficulty"),
-        Index("ix_questions_skill_id_is_active", "skill_id", "is_active"),
+        check_in("type", QUESTION_TYPES, "ck_questions_type"),
+        check_in("source", QUESTION_SOURCES, "ck_questions_source"),
+        check_in("status", CONTENT_STATUSES, "ck_questions_status"),
+        Index("ix_questions_skill_id_status", "skill_id", "status"),
+        Index("ix_questions_course_id", "course_id"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    # Mã ổn định để script seed upsert, vd "p5_noun_001"
-    code: Mapped[str] = mapped_column(String(50), unique=True)
+    course_id: Mapped[int] = mapped_column(ForeignKey("courses.id", ondelete="RESTRICT"))
     skill_id: Mapped[int] = mapped_column(ForeignKey("skills.id", ondelete="RESTRICT"))
-    # Đoạn văn dùng chung cho nhiều câu (vd TOEIC Part 6); null với câu đứng riêng
+    # Câu thuộc bài tập trong bài nào; null với câu chỉ dùng khi luyện tập, kiểm tra
+    lesson_id: Mapped[int | None] = mapped_column(
+        ForeignKey("lessons.id", ondelete="RESTRICT"), index=True
+    )
     passage_id: Mapped[int | None] = mapped_column(
         ForeignKey("passages.id", ondelete="RESTRICT"), index=True
     )
-    type: Mapped[QuestionType] = mapped_column(
-        Enum(QuestionType, name="question_type", values_callable=lambda e: [m.value for m in e]),
-        default=QuestionType.SINGLE_CHOICE,
-        server_default=QuestionType.SINGLE_CHOICE.value,
+    # Mã ổn định để script nạp cập nhật, vd "p5_noun_001"
+    code: Mapped[str] = mapped_column(String(50), unique=True)
+    type: Mapped[str] = mapped_column(
+        Text, default="single_choice", server_default=text("'single_choice'")
     )
     content: Mapped[str] = mapped_column(Text)
     difficulty: Mapped[int] = mapped_column(SmallInteger)
+    # Lời giải chuẩn
     explanation: Mapped[str] = mapped_column(Text)
-    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    source: Mapped[str] = mapped_column(Text, default="manual", server_default=text("'manual'"))
+    # Câu AI sinh vào draft, giảng viên duyệt mới active
+    status: Mapped[str] = mapped_column(Text, default="active", server_default=text("'active'"))
+    created_at: Mapped[datetime] = created_at_column()
 
-    skill: Mapped[Skill] = relationship(back_populates="questions")
-    passage: Mapped[Passage | None] = relationship(back_populates="questions")
+    skill: Mapped[Skill] = relationship()
+    passage: Mapped[Passage | None] = relationship()
     options: Mapped[list["QuestionOption"]] = relationship(
         back_populates="question",
         order_by="QuestionOption.label",
@@ -148,7 +232,7 @@ class QuestionOption(Base):
     __tablename__ = "question_options"
     __table_args__ = (
         UniqueConstraint("question_id", "label", name="uq_question_options_question_id_label"),
-        CheckConstraint("label IN ('A', 'B', 'C', 'D')", name="ck_question_options_label"),
+        check_in("label", OPTION_LABELS, "ck_question_options_label"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -156,7 +240,7 @@ class QuestionOption(Base):
     label: Mapped[str] = mapped_column(String(1))
     content: Mapped[str] = mapped_column(Text)
     is_correct: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
-    # Giải thích ngắn vì sao phương án này đúng/sai (hiển thị khi người học chọn nó)
-    rationale: Mapped[str | None] = mapped_column(Text)
+    # Vì sao đúng hoặc sai; với phương án nhiễu là lỗi tư duy khiến người học chọn nó
+    rationale: Mapped[str] = mapped_column(Text)
 
     question: Mapped[Question] = relationship(back_populates="options")

@@ -1,7 +1,0 @@
-[
-  {"code": "word_forms", "title": "Từ loại", "short_title": "Từ loại", "skills": ["pos_noun", "pos_adverb", "comparative"]},
-  {"code": "verbs", "title": "Động từ", "short_title": "Động từ", "skills": ["verb_tense_basic", "verb_passive"]},
-  {"code": "pronouns_clauses", "title": "Đại từ và mệnh đề quan hệ", "short_title": "Đại từ", "skills": ["pronoun", "relative_clause"]},
-  {"code": "linking_vocab", "title": "Liên từ và từ vựng", "short_title": "Liên từ, từ vựng", "skills": ["conj_vs_prep", "vocab_collocation"]},
-  {"code": "part6", "title": "Part 6: Hoàn thành đoạn văn", "short_title": "Part 6", "skills": ["p6_text_completion"]}
-]

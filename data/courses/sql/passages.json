@@ -1,0 +1,6 @@
+[
+  {
+    "code": "sql_employees",
+    "content": "Bảng **employees** (lương và thưởng tính theo triệu đồng; ô trống là NULL):\n\n| id | name | department | salary | city | hire_date | bonus |\n|---|---|---|---|---|---|---|\n| 1 | An | Sales | 12 | Hà Nội | 2021-03-01 | 2 |\n| 2 | Bình | Sales | 15 | Đà Nẵng | 2019-07-15 | 3 |\n| 3 | Chi | IT | 20 | Hà Nội | 2020-01-10 | |\n| 4 | Dũng | IT | 25 | TP.HCM | 2018-05-20 | 5 |\n| 5 | Hà | IT | 9 | Hà Nội | 2023-02-01 | |\n| 6 | Lan | HR | 10 | TP.HCM | 2022-09-12 | 1 |\n| 7 | Minh | Sales | 18 | TP.HCM | 2020-11-30 | |\n| 8 | Nga | HR | 11 | Hà Nội | 2021-06-05 | 2 |"
+  }
+]

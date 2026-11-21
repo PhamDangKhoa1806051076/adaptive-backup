@@ -1,0 +1,1464 @@
+[
+  {
+    "code": "p5_noun_001",
+    "skill": "pos_noun",
+    "difficulty": 1,
+    "content": "The marketing team will present its ------- for the new product line at Friday's meeting.",
+    "options": [
+      {
+        "text": "propose",
+        "correct": false,
+        "rationale": "Động từ, không đứng sau tính từ sở hữu"
+      },
+      {
+        "text": "proposal",
+        "correct": true,
+        "rationale": "Danh từ (bản đề xuất), đứng sau tính từ sở hữu 'its'"
+      },
+      {
+        "text": "proposed",
+        "correct": false,
+        "rationale": "Quá khứ/phân từ của động từ, không làm danh từ ở đây"
+      },
+      {
+        "text": "proposing",
+        "correct": false,
+        "rationale": "Dạng V-ing, không dùng sau 'its' trong câu này"
+      }
+    ],
+    "explanation": "Sau tính từ sở hữu 'its' cần một danh từ. 'proposal' (bản đề xuất) là danh từ.",
+    "lesson": "pos_noun_01"
+  },
+  {
+    "code": "p5_noun_002",
+    "skill": "pos_noun",
+    "difficulty": 1,
+    "content": "Please contact the front desk for ------- about parking in the building.",
+    "options": [
+      {
+        "text": "inform",
+        "correct": false,
+        "rationale": "Động từ, không đứng sau giới từ"
+      },
+      {
+        "text": "informative",
+        "correct": false,
+        "rationale": "Tính từ (giàu thông tin), không có danh từ đi kèm"
+      },
+      {
+        "text": "information",
+        "correct": true,
+        "rationale": "Danh từ (thông tin), đứng sau giới từ 'for'"
+      },
+      {
+        "text": "informed",
+        "correct": false,
+        "rationale": "Tính từ/phân từ, không làm tân ngữ của 'for'"
+      }
+    ],
+    "explanation": "Sau giới từ 'for' cần danh từ. 'information' (thông tin) là danh từ; hậu tố -tion là dấu hiệu danh từ.",
+    "lesson": "pos_noun_01"
+  },
+  {
+    "code": "p5_noun_006",
+    "skill": "pos_noun",
+    "difficulty": 1,
+    "content": "The ------- of the annual sales conference has been changed to Hall C.",
+    "options": [
+      {
+        "text": "locate",
+        "correct": false,
+        "rationale": "Động từ, không đứng sau 'The'"
+      },
+      {
+        "text": "location",
+        "correct": true,
+        "rationale": "Danh từ (địa điểm), đứng sau 'The' và trước 'of'"
+      },
+      {
+        "text": "locally",
+        "correct": false,
+        "rationale": "Trạng từ"
+      },
+      {
+        "text": "located",
+        "correct": false,
+        "rationale": "Phân từ, không làm chủ ngữ"
+      }
+    ],
+    "explanation": "Giữa 'The' và 'of' cần danh từ: 'the location of the conference' (địa điểm hội nghị).",
+    "lesson": "pos_noun_01"
+  },
+  {
+    "code": "p5_noun_007",
+    "skill": "pos_noun",
+    "difficulty": 1,
+    "content": "Ms. Ortiz received an ------- to speak at the regional business forum.",
+    "options": [
+      {
+        "text": "invite",
+        "correct": false,
+        "rationale": "Động từ"
+      },
+      {
+        "text": "invited",
+        "correct": false,
+        "rationale": "Phân từ"
+      },
+      {
+        "text": "invitation",
+        "correct": true,
+        "rationale": "Danh từ số ít, đứng sau 'an'"
+      },
+      {
+        "text": "inviting",
+        "correct": false,
+        "rationale": "Tính từ/V-ing, không đứng một mình sau 'an'"
+      }
+    ],
+    "explanation": "Sau mạo từ 'an' cần danh từ: 'an invitation to speak' (lời mời phát biểu).",
+    "lesson": "pos_noun_01"
+  },
+  {
+    "code": "p5_noun_011",
+    "skill": "pos_noun",
+    "difficulty": 1,
+    "content": "Customers can request a full ------- within 30 days of purchase.",
+    "options": [
+      {
+        "text": "refund",
+        "correct": true,
+        "rationale": "Danh từ (khoản hoàn tiền), đứng sau 'a full'"
+      },
+      {
+        "text": "refundable",
+        "correct": false,
+        "rationale": "Tính từ"
+      },
+      {
+        "text": "refunded",
+        "correct": false,
+        "rationale": "Phân từ"
+      },
+      {
+        "text": "refunding",
+        "correct": false,
+        "rationale": "V-ing, không đứng sau 'a full' ở đây"
+      }
+    ],
+    "explanation": "Sau 'a full' (mạo từ + tính từ) cần danh từ: 'a full refund' (hoàn tiền toàn bộ)."
+  },
+  {
+    "code": "p5_noun_016",
+    "skill": "pos_noun",
+    "difficulty": 1,
+    "content": "Please read the safety ------- before using the new equipment.",
+    "options": [
+      {
+        "text": "instructions",
+        "correct": true,
+        "rationale": "Danh từ, tạo cụm 'safety instructions'"
+      },
+      {
+        "text": "instruct",
+        "correct": false,
+        "rationale": "Động từ"
+      },
+      {
+        "text": "instructive",
+        "correct": false,
+        "rationale": "Tính từ"
+      },
+      {
+        "text": "instructed",
+        "correct": false,
+        "rationale": "Phân từ"
+      }
+    ],
+    "explanation": "'the safety -------' là cụm danh từ ghép: 'safety instructions' (hướng dẫn an toàn)."
+  },
+  {
+    "code": "p5_noun_003",
+    "skill": "pos_noun",
+    "difficulty": 2,
+    "content": "The ------- of the new warehouse took nearly two years to complete.",
+    "options": [
+      {
+        "text": "construction",
+        "correct": true,
+        "rationale": "Danh từ (việc xây dựng), đứng giữa 'The' và 'of'"
+      },
+      {
+        "text": "construct",
+        "correct": false,
+        "rationale": "Động từ, không đứng sau mạo từ 'The'"
+      },
+      {
+        "text": "constructive",
+        "correct": false,
+        "rationale": "Tính từ (mang tính xây dựng), sai nghĩa và thiếu danh từ"
+      },
+      {
+        "text": "constructed",
+        "correct": false,
+        "rationale": "Quá khứ/phân từ, không làm chủ ngữ ở đây"
+      }
+    ],
+    "explanation": "Cấu trúc 'The + ------- + of' cần một danh từ làm chủ ngữ. 'construction' (việc xây dựng) là danh từ."
+  },
+  {
+    "code": "p5_noun_005",
+    "skill": "pos_noun",
+    "difficulty": 2,
+    "content": "Applicants must submit two letters of ------- along with their résumé.",
+    "options": [
+      {
+        "text": "recommend",
+        "correct": false,
+        "rationale": "Động từ, không đứng sau giới từ 'of'"
+      },
+      {
+        "text": "recommended",
+        "correct": false,
+        "rationale": "Quá khứ/phân từ, không làm danh từ"
+      },
+      {
+        "text": "recommendation",
+        "correct": true,
+        "rationale": "Danh từ (sự giới thiệu), đứng sau giới từ 'of'"
+      },
+      {
+        "text": "recommends",
+        "correct": false,
+        "rationale": "Động từ chia ngôi thứ ba, không đứng sau 'of'"
+      }
+    ],
+    "explanation": "Sau giới từ 'of' cần một danh từ. 'letters of recommendation' là thư giới thiệu."
+  },
+  {
+    "code": "p5_noun_008",
+    "skill": "pos_noun",
+    "difficulty": 2,
+    "content": "All visitors must show valid ------- at the security desk.",
+    "options": [
+      {
+        "text": "identify",
+        "correct": false,
+        "rationale": "Động từ"
+      },
+      {
+        "text": "identifiable",
+        "correct": false,
+        "rationale": "Tính từ"
+      },
+      {
+        "text": "identified",
+        "correct": false,
+        "rationale": "Phân từ"
+      },
+      {
+        "text": "identification",
+        "correct": true,
+        "rationale": "Danh từ (giấy tờ tùy thân), đứng sau tính từ 'valid'"
+      }
+    ],
+    "explanation": "Sau tính từ 'valid' cần danh từ làm tân ngữ của 'show': 'valid identification'."
+  },
+  {
+    "code": "p5_noun_009",
+    "skill": "pos_noun",
+    "difficulty": 2,
+    "content": "The company hired three new ------- to handle customer inquiries.",
+    "options": [
+      {
+        "text": "assistants",
+        "correct": true,
+        "rationale": "Danh từ số nhiều chỉ người, hợp với 'three'"
+      },
+      {
+        "text": "assistance",
+        "correct": false,
+        "rationale": "Danh từ không đếm được (sự hỗ trợ), không đi với 'three'"
+      },
+      {
+        "text": "assist",
+        "correct": false,
+        "rationale": "Động từ"
+      },
+      {
+        "text": "assisted",
+        "correct": false,
+        "rationale": "Quá khứ/phân từ"
+      }
+    ],
+    "explanation": "'three new' cần danh từ đếm được số nhiều; người được tuyển là 'assistants', không phải 'assistance'."
+  },
+  {
+    "code": "p5_noun_010",
+    "skill": "pos_noun",
+    "difficulty": 2,
+    "content": "Thank you for your ------- during the system upgrade last weekend.",
+    "options": [
+      {
+        "text": "patient",
+        "correct": false,
+        "rationale": "Tính từ, hoặc danh từ nghĩa 'bệnh nhân'"
+      },
+      {
+        "text": "patiently",
+        "correct": false,
+        "rationale": "Trạng từ"
+      },
+      {
+        "text": "patients",
+        "correct": false,
+        "rationale": "Danh từ nghĩa 'các bệnh nhân', sai nghĩa"
+      },
+      {
+        "text": "patience",
+        "correct": true,
+        "rationale": "Danh từ (sự kiên nhẫn)"
+      }
+    ],
+    "explanation": "Sau 'your' cần danh từ; về nghĩa là cảm ơn 'sự kiên nhẫn' (patience). 'patients' là bẫy cùng cách đọc."
+  },
+  {
+    "code": "p5_noun_013",
+    "skill": "pos_noun",
+    "difficulty": 2,
+    "content": "Mr. Chen has extensive ------- in international marketing.",
+    "options": [
+      {
+        "text": "experienced",
+        "correct": false,
+        "rationale": "Tính từ"
+      },
+      {
+        "text": "experience",
+        "correct": true,
+        "rationale": "Danh từ (kinh nghiệm), đứng sau tính từ 'extensive'"
+      },
+      {
+        "text": "experiencing",
+        "correct": false,
+        "rationale": "V-ing"
+      },
+      {
+        "text": "experiential",
+        "correct": false,
+        "rationale": "Tính từ"
+      }
+    ],
+    "explanation": "Sau tính từ 'extensive' cần danh từ: 'extensive experience in' (nhiều kinh nghiệm về)."
+  },
+  {
+    "code": "p5_noun_014",
+    "skill": "pos_noun",
+    "difficulty": 2,
+    "content": "The ------- of the two companies is expected to be completed by the end of the year.",
+    "options": [
+      {
+        "text": "merge",
+        "correct": false,
+        "rationale": "Động từ"
+      },
+      {
+        "text": "merged",
+        "correct": false,
+        "rationale": "Phân từ"
+      },
+      {
+        "text": "merger",
+        "correct": true,
+        "rationale": "Danh từ (vụ sáp nhập)"
+      },
+      {
+        "text": "merging",
+        "correct": false,
+        "rationale": "V-ing; có danh từ thật thì ưu tiên danh từ"
+      }
+    ],
+    "explanation": "Giữa 'The' và 'of' cần danh từ; 'merger' là danh từ chỉ vụ sáp nhập."
+  },
+  {
+    "code": "p5_noun_004",
+    "skill": "pos_noun",
+    "difficulty": 3,
+    "content": "Mr. Patel was praised for his ------- to the company's charity program.",
+    "options": [
+      {
+        "text": "contributor",
+        "correct": false,
+        "rationale": "Cũng là danh từ nhưng chỉ người (người đóng góp), sai nghĩa"
+      },
+      {
+        "text": "contribute",
+        "correct": false,
+        "rationale": "Động từ, không đứng sau 'his'"
+      },
+      {
+        "text": "contributed",
+        "correct": false,
+        "rationale": "Quá khứ của động từ, không đứng sau 'his'"
+      },
+      {
+        "text": "contribution",
+        "correct": true,
+        "rationale": "Danh từ chỉ việc (sự đóng góp), hợp nghĩa với 'was praised for'"
+      }
+    ],
+    "explanation": "Sau 'his' cần danh từ. Có hai danh từ: 'contributor' chỉ người, 'contribution' chỉ việc. Ông Patel được khen vì sự đóng góp, nên chọn 'contribution'."
+  },
+  {
+    "code": "p5_noun_012",
+    "skill": "pos_noun",
+    "difficulty": 3,
+    "content": "The hiring committee will interview each ------- who passed the written test.",
+    "options": [
+      {
+        "text": "apply",
+        "correct": false,
+        "rationale": "Động từ"
+      },
+      {
+        "text": "applicable",
+        "correct": false,
+        "rationale": "Tính từ (có thể áp dụng)"
+      },
+      {
+        "text": "application",
+        "correct": false,
+        "rationale": "Danh từ chỉ vật (đơn), không đi với 'who' và 'interview'"
+      },
+      {
+        "text": "applicant",
+        "correct": true,
+        "rationale": "Danh từ chỉ người (ứng viên)"
+      }
+    ],
+    "explanation": "Sau 'each' cần danh từ số ít. Người được phỏng vấn và đi với 'who' là 'applicant', không phải 'application'."
+  },
+  {
+    "code": "p5_noun_015",
+    "skill": "pos_noun",
+    "difficulty": 3,
+    "content": "Due to a lack of -------, the community garden project was postponed until spring.",
+    "options": [
+      {
+        "text": "fund",
+        "correct": false,
+        "rationale": "Danh từ đếm được số ít, cần mạo từ; sai ở đây"
+      },
+      {
+        "text": "funded",
+        "correct": false,
+        "rationale": "Phân từ"
+      },
+      {
+        "text": "fundable",
+        "correct": false,
+        "rationale": "Tính từ"
+      },
+      {
+        "text": "funding",
+        "correct": true,
+        "rationale": "Danh từ không đếm được (nguồn kinh phí)"
+      }
+    ],
+    "explanation": "Sau giới từ 'of' cần danh từ. 'fund' số ít phải có mạo từ; 'funding' không đếm được nên đứng một mình được."
+  },
+  {
+    "code": "p5_noun_018",
+    "skill": "pos_noun",
+    "difficulty": 3,
+    "content": "Our ------- will be in the lobby to answer any questions about the tour.",
+    "options": [
+      {
+        "text": "represent",
+        "correct": false,
+        "rationale": "Động từ"
+      },
+      {
+        "text": "representation",
+        "correct": false,
+        "rationale": "Danh từ chỉ việc đại diện, không đứng ở sảnh trả lời câu hỏi"
+      },
+      {
+        "text": "representing",
+        "correct": false,
+        "rationale": "V-ing"
+      },
+      {
+        "text": "representative",
+        "correct": true,
+        "rationale": "Danh từ chỉ người (người đại diện)"
+      }
+    ],
+    "explanation": "Sau 'Our' cần danh từ; người đứng ở sảnh trả lời câu hỏi là 'representative' (đuôi -ive nhưng là danh từ chỉ người)."
+  },
+  {
+    "code": "p5_adverb_001",
+    "skill": "pos_adverb",
+    "difficulty": 1,
+    "content": "Ms. Tanaka reviewed the contract ------- before signing it.",
+    "options": [
+      {
+        "text": "careful",
+        "correct": false,
+        "rationale": "Tính từ, không bổ nghĩa cho động từ"
+      },
+      {
+        "text": "carefully",
+        "correct": true,
+        "rationale": "Trạng từ, bổ nghĩa cho động từ 'reviewed'"
+      },
+      {
+        "text": "care",
+        "correct": false,
+        "rationale": "Danh từ/động từ, không đứng ở vị trí này"
+      },
+      {
+        "text": "cared",
+        "correct": false,
+        "rationale": "Quá khứ của động từ, câu đã có động từ chính"
+      }
+    ],
+    "explanation": "Câu đã đủ chủ ngữ, động từ và tân ngữ (reviewed the contract). Chỗ trống bổ nghĩa cho động từ 'reviewed' nên cần trạng từ 'carefully'.",
+    "lesson": "pos_adverb_01"
+  },
+  {
+    "code": "p5_adverb_006",
+    "skill": "pos_adverb",
+    "difficulty": 1,
+    "content": "Please drive ------- in the parking area, as many pedestrians use it.",
+    "options": [
+      {
+        "text": "slowly",
+        "correct": true,
+        "rationale": "Trạng từ bổ nghĩa cho 'drive'"
+      },
+      {
+        "text": "slow",
+        "correct": false,
+        "rationale": "Tính từ"
+      },
+      {
+        "text": "slower",
+        "correct": false,
+        "rationale": "Tính từ so sánh"
+      },
+      {
+        "text": "slowness",
+        "correct": false,
+        "rationale": "Danh từ"
+      }
+    ],
+    "explanation": "Bổ nghĩa cho động từ 'drive' cần trạng từ: 'drive slowly'.",
+    "lesson": "pos_adverb_01"
+  },
+  {
+    "code": "p5_adverb_007",
+    "skill": "pos_adverb",
+    "difficulty": 1,
+    "content": "The renovation was ------- completed ahead of schedule.",
+    "options": [
+      {
+        "text": "success",
+        "correct": false,
+        "rationale": "Danh từ"
+      },
+      {
+        "text": "successful",
+        "correct": false,
+        "rationale": "Tính từ"
+      },
+      {
+        "text": "successfully",
+        "correct": true,
+        "rationale": "Trạng từ, đứng giữa 'was' và V3"
+      },
+      {
+        "text": "succeed",
+        "correct": false,
+        "rationale": "Động từ"
+      }
+    ],
+    "explanation": "Giữa trợ động từ 'was' và phân từ 'completed' cần trạng từ: 'was successfully completed'.",
+    "lesson": "pos_adverb_01"
+  },
+  {
+    "code": "p5_adverb_013",
+    "skill": "pos_adverb",
+    "difficulty": 1,
+    "content": "Mr. Lopez answered every question ------- during the interview.",
+    "options": [
+      {
+        "text": "confident",
+        "correct": false,
+        "rationale": "Tính từ"
+      },
+      {
+        "text": "confidence",
+        "correct": false,
+        "rationale": "Danh từ"
+      },
+      {
+        "text": "confidently",
+        "correct": true,
+        "rationale": "Trạng từ bổ nghĩa cho 'answered'"
+      },
+      {
+        "text": "confide",
+        "correct": false,
+        "rationale": "Động từ"
+      }
+    ],
+    "explanation": "Câu đã đủ chủ ngữ, động từ, tân ngữ; chỗ trống sau tân ngữ cần trạng từ: 'answered every question confidently'.",
+    "lesson": "pos_adverb_01"
+  },
+  {
+    "code": "p5_adverb_017",
+    "skill": "pos_adverb",
+    "difficulty": 1,
+    "content": "The manager spoke ------- so that everyone in the hall could hear her.",
+    "options": [
+      {
+        "text": "clearly",
+        "correct": true,
+        "rationale": "Trạng từ bổ nghĩa cho 'spoke'"
+      },
+      {
+        "text": "clear",
+        "correct": false,
+        "rationale": "Tính từ"
+      },
+      {
+        "text": "clearance",
+        "correct": false,
+        "rationale": "Danh từ"
+      },
+      {
+        "text": "clarity",
+        "correct": false,
+        "rationale": "Danh từ"
+      }
+    ],
+    "explanation": "Bổ nghĩa cho động từ 'spoke' cần trạng từ: 'spoke clearly'."
+  },
+  {
+    "code": "p5_adverb_002",
+    "skill": "pos_adverb",
+    "difficulty": 2,
+    "content": "The new printer works ------- faster than the old one.",
+    "options": [
+      {
+        "text": "significant",
+        "correct": false,
+        "rationale": "Tính từ, không bổ nghĩa cho 'faster'"
+      },
+      {
+        "text": "significance",
+        "correct": false,
+        "rationale": "Danh từ, không đứng ở vị trí này"
+      },
+      {
+        "text": "significantly",
+        "correct": true,
+        "rationale": "Trạng từ, bổ nghĩa cho dạng so sánh 'faster'"
+      },
+      {
+        "text": "signify",
+        "correct": false,
+        "rationale": "Động từ, câu đã có động từ 'works'"
+      }
+    ],
+    "explanation": "Đứng trước dạng so sánh 'faster' để nói 'nhanh hơn đáng kể' cần trạng từ. 'significantly' là trạng từ."
+  },
+  {
+    "code": "p5_adverb_003",
+    "skill": "pos_adverb",
+    "difficulty": 2,
+    "content": "The museum's new exhibit was ------- designed to attract younger visitors.",
+    "options": [
+      {
+        "text": "specially",
+        "correct": true,
+        "rationale": "Trạng từ, đứng giữa 'was' và 'designed'"
+      },
+      {
+        "text": "special",
+        "correct": false,
+        "rationale": "Tính từ, không đứng giữa trợ động từ và động từ chính"
+      },
+      {
+        "text": "specialty",
+        "correct": false,
+        "rationale": "Danh từ (đặc sản, chuyên môn), sai vị trí"
+      },
+      {
+        "text": "specialize",
+        "correct": false,
+        "rationale": "Động từ, câu đã có 'was designed'"
+      }
+    ],
+    "explanation": "Giữa 'was' và phân từ 'designed' là vị trí của trạng từ. 'specially' (một cách đặc biệt) là trạng từ."
+  },
+  {
+    "code": "p5_adverb_005",
+    "skill": "pos_adverb",
+    "difficulty": 2,
+    "content": "Sales have increased ------- since the new advertising campaign began.",
+    "options": [
+      {
+        "text": "steady",
+        "correct": false,
+        "rationale": "Tính từ, không bổ nghĩa cho động từ 'increased'"
+      },
+      {
+        "text": "steadiness",
+        "correct": false,
+        "rationale": "Danh từ, không đứng sau động từ nội động 'increase'"
+      },
+      {
+        "text": "steadily",
+        "correct": true,
+        "rationale": "Trạng từ, bổ nghĩa cho động từ 'have increased'"
+      },
+      {
+        "text": "steadied",
+        "correct": false,
+        "rationale": "Động từ dạng quá khứ, câu đã có động từ chính"
+      }
+    ],
+    "explanation": "'increase' ở đây là nội động từ, không có tân ngữ. Sau nó cần trạng từ để bổ nghĩa: 'increased steadily' (tăng đều đặn)."
+  },
+  {
+    "code": "p5_adverb_008",
+    "skill": "pos_adverb",
+    "difficulty": 2,
+    "content": "The prices at the new café are ------- reasonable for the downtown area.",
+    "options": [
+      {
+        "text": "surprise",
+        "correct": false,
+        "rationale": "Danh từ/động từ"
+      },
+      {
+        "text": "surprised",
+        "correct": false,
+        "rationale": "Tính từ chỉ cảm xúc của người"
+      },
+      {
+        "text": "surprising",
+        "correct": false,
+        "rationale": "Tính từ, không đứng trước tính từ khác ở đây"
+      },
+      {
+        "text": "surprisingly",
+        "correct": true,
+        "rationale": "Trạng từ bổ nghĩa cho tính từ 'reasonable'"
+      }
+    ],
+    "explanation": "Trước tính từ 'reasonable' cần trạng từ: 'surprisingly reasonable' (rẻ hợp lý đến bất ngờ)."
+  },
+  {
+    "code": "p5_adverb_009",
+    "skill": "pos_adverb",
+    "difficulty": 2,
+    "content": "Ms. Novak ------- checks her e-mail before the morning meeting.",
+    "options": [
+      {
+        "text": "usual",
+        "correct": false,
+        "rationale": "Tính từ"
+      },
+      {
+        "text": "usually",
+        "correct": true,
+        "rationale": "Trạng từ tần suất, đứng trước động từ thường"
+      },
+      {
+        "text": "usage",
+        "correct": false,
+        "rationale": "Danh từ"
+      },
+      {
+        "text": "used",
+        "correct": false,
+        "rationale": "Phân từ"
+      }
+    ],
+    "explanation": "Trạng từ tần suất đứng trước động từ thường: 'usually checks'."
+  },
+  {
+    "code": "p5_adverb_010",
+    "skill": "pos_adverb",
+    "difficulty": 2,
+    "content": "The quarterly report must be reviewed ------- before it is sent to the board.",
+    "options": [
+      {
+        "text": "through",
+        "correct": false,
+        "rationale": "Giới từ"
+      },
+      {
+        "text": "thorough",
+        "correct": false,
+        "rationale": "Tính từ"
+      },
+      {
+        "text": "thoroughly",
+        "correct": true,
+        "rationale": "Trạng từ bổ nghĩa cho 'be reviewed'"
+      },
+      {
+        "text": "thoroughness",
+        "correct": false,
+        "rationale": "Danh từ"
+      }
+    ],
+    "explanation": "Sau động từ bị động 'be reviewed' cần trạng từ chỉ cách thức: 'reviewed thoroughly' (xem kỹ)."
+  },
+  {
+    "code": "p5_adverb_014",
+    "skill": "pos_adverb",
+    "difficulty": 2,
+    "content": "The store is ------- located near the subway station.",
+    "options": [
+      {
+        "text": "convenient",
+        "correct": false,
+        "rationale": "Tính từ"
+      },
+      {
+        "text": "conveniently",
+        "correct": true,
+        "rationale": "Trạng từ bổ nghĩa cho 'located'"
+      },
+      {
+        "text": "convenience",
+        "correct": false,
+        "rationale": "Danh từ"
+      },
+      {
+        "text": "convene",
+        "correct": false,
+        "rationale": "Động từ"
+      }
+    ],
+    "explanation": "Giữa 'is' và phân từ 'located' cần trạng từ: 'conveniently located' (nằm ở vị trí thuận tiện)."
+  },
+  {
+    "code": "p5_adverb_016",
+    "skill": "pos_adverb",
+    "difficulty": 2,
+    "content": "The new model sells ------- well in Asian markets.",
+    "options": [
+      {
+        "text": "particular",
+        "correct": false,
+        "rationale": "Tính từ"
+      },
+      {
+        "text": "particulars",
+        "correct": false,
+        "rationale": "Danh từ (chi tiết)"
+      },
+      {
+        "text": "particularity",
+        "correct": false,
+        "rationale": "Danh từ"
+      },
+      {
+        "text": "particularly",
+        "correct": true,
+        "rationale": "Trạng từ bổ nghĩa cho trạng từ 'well'"
+      }
+    ],
+    "explanation": "Trước trạng từ 'well' cần một trạng từ khác: 'particularly well' (đặc biệt tốt)."
+  },
+  {
+    "code": "p5_adverb_004",
+    "skill": "pos_adverb",
+    "difficulty": 3,
+    "content": "The board ------- approved the merger after a long discussion.",
+    "options": [
+      {
+        "text": "unanimous",
+        "correct": false,
+        "rationale": "Tính từ, không đứng trước động từ để bổ nghĩa"
+      },
+      {
+        "text": "unanimity",
+        "correct": false,
+        "rationale": "Danh từ (sự nhất trí), sai vị trí"
+      },
+      {
+        "text": "unanimously",
+        "correct": true,
+        "rationale": "Trạng từ (một cách nhất trí), bổ nghĩa cho 'approved'"
+      },
+      {
+        "text": "unanimousness",
+        "correct": false,
+        "rationale": "Danh từ, sai vị trí và hiếm dùng"
+      }
+    ],
+    "explanation": "Giữa chủ ngữ 'The board' và động từ 'approved' là vị trí của trạng từ. 'unanimously' (nhất trí) có đuôi -ly là trạng từ."
+  },
+  {
+    "code": "p5_adverb_011",
+    "skill": "pos_adverb",
+    "difficulty": 3,
+    "content": "The training manual has been ------- revised to reflect the new procedures.",
+    "options": [
+      {
+        "text": "extend",
+        "correct": false,
+        "rationale": "Động từ"
+      },
+      {
+        "text": "extensive",
+        "correct": false,
+        "rationale": "Tính từ"
+      },
+      {
+        "text": "extension",
+        "correct": false,
+        "rationale": "Danh từ"
+      },
+      {
+        "text": "extensively",
+        "correct": true,
+        "rationale": "Trạng từ, đứng giữa 'has been' và V3"
+      }
+    ],
+    "explanation": "Giữa 'has been' và 'revised' cần trạng từ: 'has been extensively revised' (được sửa nhiều)."
+  },
+  {
+    "code": "p5_adverb_012",
+    "skill": "pos_adverb",
+    "difficulty": 3,
+    "content": "The team worked ------- to finish the project on time.",
+    "options": [
+      {
+        "text": "hard",
+        "correct": true,
+        "rationale": "Trạng từ (chăm chỉ), cùng dạng với tính từ"
+      },
+      {
+        "text": "hardly",
+        "correct": false,
+        "rationale": "Trạng từ nghĩa 'hầu như không', sai nghĩa"
+      },
+      {
+        "text": "hardness",
+        "correct": false,
+        "rationale": "Danh từ"
+      },
+      {
+        "text": "harden",
+        "correct": false,
+        "rationale": "Động từ"
+      }
+    ],
+    "explanation": "'hard' vừa là tính từ vừa là trạng từ. 'hardly' nghĩa là 'hầu như không', trái nghĩa với việc kịp tiến độ."
+  },
+  {
+    "code": "p5_adverb_015",
+    "skill": "pos_adverb",
+    "difficulty": 3,
+    "content": "-------, the shipment arrived one day earlier than expected.",
+    "options": [
+      {
+        "text": "Fortune",
+        "correct": false,
+        "rationale": "Danh từ"
+      },
+      {
+        "text": "Fortunate",
+        "correct": false,
+        "rationale": "Tính từ"
+      },
+      {
+        "text": "Fortunately",
+        "correct": true,
+        "rationale": "Trạng từ bổ nghĩa cho cả câu"
+      },
+      {
+        "text": "Fortunes",
+        "correct": false,
+        "rationale": "Danh từ số nhiều"
+      }
+    ],
+    "explanation": "Đầu câu, trước dấu phẩy, cần trạng từ bổ nghĩa cho cả câu: 'Fortunately, ...' (May mắn là...)."
+  },
+  {
+    "code": "p5_tense_001",
+    "skill": "verb_tense_basic",
+    "difficulty": 1,
+    "content": "Ms. Lee ------- the quarterly report to the manager yesterday afternoon.",
+    "options": [
+      {
+        "text": "send",
+        "correct": false,
+        "rationale": "Hiện tại đơn, sai thì và sai chia theo chủ ngữ số ít"
+      },
+      {
+        "text": "sends",
+        "correct": false,
+        "rationale": "Hiện tại đơn, không hợp với 'yesterday'"
+      },
+      {
+        "text": "sent",
+        "correct": true,
+        "rationale": "Quá khứ đơn, hợp với 'yesterday afternoon'"
+      },
+      {
+        "text": "will send",
+        "correct": false,
+        "rationale": "Tương lai, mâu thuẫn với 'yesterday'"
+      }
+    ],
+    "explanation": "Dấu hiệu 'yesterday afternoon' chỉ việc đã xong trong quá khứ, nên dùng quá khứ đơn 'sent'.",
+    "lesson": "verb_tense_basic_01"
+  },
+  {
+    "code": "p5_tense_002",
+    "skill": "verb_tense_basic",
+    "difficulty": 1,
+    "content": "The bus to the airport ------- every 30 minutes from the main entrance.",
+    "options": [
+      {
+        "text": "leave",
+        "correct": false,
+        "rationale": "Thiếu -s với chủ ngữ số ít 'The bus'"
+      },
+      {
+        "text": "leaves",
+        "correct": true,
+        "rationale": "Hiện tại đơn, chủ ngữ số ít, diễn tả lịch trình lặp lại"
+      },
+      {
+        "text": "left",
+        "correct": false,
+        "rationale": "Quá khứ, không hợp với lịch trình lặp lại"
+      },
+      {
+        "text": "is leaving",
+        "correct": false,
+        "rationale": "Tiếp diễn chỉ việc đang xảy ra, không hợp với 'every 30 minutes'"
+      }
+    ],
+    "explanation": "'every 30 minutes' là lịch trình lặp lại, dùng hiện tại đơn. Chủ ngữ 'The bus' số ít nên động từ thêm -s: 'leaves'.",
+    "lesson": "verb_tense_basic_01"
+  },
+  {
+    "code": "p5_tense_006",
+    "skill": "verb_tense_basic",
+    "difficulty": 1,
+    "content": "The store ------- at 9 A.M. from Monday to Saturday.",
+    "options": [
+      {
+        "text": "opened",
+        "correct": false,
+        "rationale": "Quá khứ, không hợp lịch cố định"
+      },
+      {
+        "text": "opens",
+        "correct": true,
+        "rationale": "Hiện tại đơn cho lịch cố định"
+      },
+      {
+        "text": "is opening",
+        "correct": false,
+        "rationale": "Tiếp diễn, không dùng cho lịch lặp lại"
+      },
+      {
+        "text": "opening",
+        "correct": false,
+        "rationale": "Thiếu trợ động từ"
+      }
+    ],
+    "explanation": "Lịch mở cửa lặp lại hằng tuần dùng hiện tại đơn: 'opens'.",
+    "lesson": "verb_tense_basic_01"
+  },
+  {
+    "code": "p5_tense_007",
+    "skill": "verb_tense_basic",
+    "difficulty": 1,
+    "content": "Mr. Davis ------- the Tokyo office last month.",
+    "options": [
+      {
+        "text": "visits",
+        "correct": false,
+        "rationale": "Hiện tại đơn"
+      },
+      {
+        "text": "is visiting",
+        "correct": false,
+        "rationale": "Hiện tại tiếp diễn"
+      },
+      {
+        "text": "will visit",
+        "correct": false,
+        "rationale": "Tương lai"
+      },
+      {
+        "text": "visited",
+        "correct": true,
+        "rationale": "Quá khứ đơn, hợp 'last month'"
+      }
+    ],
+    "explanation": "'last month' là dấu hiệu quá khứ đơn: 'visited'.",
+    "lesson": "verb_tense_basic_01"
+  },
+  {
+    "code": "p5_tense_008",
+    "skill": "verb_tense_basic",
+    "difficulty": 1,
+    "content": "Our team ------- the new product at the trade fair next week, so the booth must be ready by Monday.",
+    "options": [
+      {
+        "text": "presented",
+        "correct": false,
+        "rationale": "Quá khứ"
+      },
+      {
+        "text": "presenting",
+        "correct": false,
+        "rationale": "Thiếu trợ động từ"
+      },
+      {
+        "text": "will present",
+        "correct": true,
+        "rationale": "Tương lai đơn, hợp 'next week'"
+      },
+      {
+        "text": "has presented",
+        "correct": false,
+        "rationale": "Hiện tại hoàn thành"
+      }
+    ],
+    "explanation": "'next week' là dấu hiệu tương lai: 'will present'."
+  },
+  {
+    "code": "p5_tense_003",
+    "skill": "verb_tense_basic",
+    "difficulty": 2,
+    "content": "The technicians ------- the network system right now, so the Internet may be slow.",
+    "options": [
+      {
+        "text": "check",
+        "correct": false,
+        "rationale": "Hiện tại đơn chỉ thói quen, không hợp với 'right now'"
+      },
+      {
+        "text": "checked",
+        "correct": false,
+        "rationale": "Quá khứ, mâu thuẫn với 'right now'"
+      },
+      {
+        "text": "will have checked",
+        "correct": false,
+        "rationale": "Tương lai hoàn thành, không hợp ngữ cảnh"
+      },
+      {
+        "text": "are checking",
+        "correct": true,
+        "rationale": "Hiện tại tiếp diễn, hợp với 'right now'"
+      }
+    ],
+    "explanation": "'right now' chỉ việc đang diễn ra lúc nói, nên dùng hiện tại tiếp diễn 'are checking' (chủ ngữ số nhiều)."
+  },
+  {
+    "code": "p5_tense_005",
+    "skill": "verb_tense_basic",
+    "difficulty": 2,
+    "content": "The company ------- a new branch in Da Nang next month.",
+    "options": [
+      {
+        "text": "opened",
+        "correct": false,
+        "rationale": "Quá khứ đơn, mâu thuẫn với 'next month'"
+      },
+      {
+        "text": "will open",
+        "correct": true,
+        "rationale": "Tương lai đơn, khớp với dấu hiệu 'next month'"
+      },
+      {
+        "text": "has opened",
+        "correct": false,
+        "rationale": "Hiện tại hoàn thành, dùng cho việc đã xảy ra"
+      },
+      {
+        "text": "was opening",
+        "correct": false,
+        "rationale": "Quá khứ tiếp diễn, mâu thuẫn với 'next month'"
+      }
+    ],
+    "explanation": "Dấu hiệu 'next month' chỉ tương lai, nên chọn 'will open'."
+  },
+  {
+    "code": "p5_tense_009",
+    "skill": "verb_tense_basic",
+    "difficulty": 2,
+    "content": "Please be quiet. The director ------- a phone interview in the next room right now.",
+    "options": [
+      {
+        "text": "holds",
+        "correct": false,
+        "rationale": "Hiện tại đơn"
+      },
+      {
+        "text": "held",
+        "correct": false,
+        "rationale": "Quá khứ"
+      },
+      {
+        "text": "will hold",
+        "correct": false,
+        "rationale": "Tương lai"
+      },
+      {
+        "text": "is holding",
+        "correct": true,
+        "rationale": "Hiện tại tiếp diễn, hợp 'right now'"
+      }
+    ],
+    "explanation": "'right now' và 'Please be quiet' cho biết việc đang diễn ra: 'is holding'."
+  },
+  {
+    "code": "p5_tense_010",
+    "skill": "verb_tense_basic",
+    "difficulty": 2,
+    "content": "Last year, the company ------- more than 200 new employees.",
+    "options": [
+      {
+        "text": "hired",
+        "correct": true,
+        "rationale": "Quá khứ đơn, hợp 'Last year'"
+      },
+      {
+        "text": "hires",
+        "correct": false,
+        "rationale": "Hiện tại đơn"
+      },
+      {
+        "text": "is hiring",
+        "correct": false,
+        "rationale": "Tiếp diễn"
+      },
+      {
+        "text": "will hire",
+        "correct": false,
+        "rationale": "Tương lai"
+      }
+    ],
+    "explanation": "'Last year' là dấu hiệu quá khứ đơn: 'hired'."
+  },
+  {
+    "code": "p5_tense_011",
+    "skill": "verb_tense_basic",
+    "difficulty": 2,
+    "content": "Employees usually ------- their timesheets every Friday afternoon.",
+    "options": [
+      {
+        "text": "submitted",
+        "correct": false,
+        "rationale": "Quá khứ"
+      },
+      {
+        "text": "submit",
+        "correct": true,
+        "rationale": "Hiện tại đơn, chủ ngữ số nhiều"
+      },
+      {
+        "text": "are submitting",
+        "correct": false,
+        "rationale": "Tiếp diễn"
+      },
+      {
+        "text": "will submit",
+        "correct": false,
+        "rationale": "Tương lai"
+      }
+    ],
+    "explanation": "'usually' và 'every Friday' chỉ thói quen: hiện tại đơn 'submit' (chủ ngữ số nhiều)."
+  },
+  {
+    "code": "p5_tense_012",
+    "skill": "verb_tense_basic",
+    "difficulty": 2,
+    "content": "The heating system ------- down two days ago, but it has been repaired.",
+    "options": [
+      {
+        "text": "breaks",
+        "correct": false,
+        "rationale": "Hiện tại đơn"
+      },
+      {
+        "text": "is breaking",
+        "correct": false,
+        "rationale": "Tiếp diễn"
+      },
+      {
+        "text": "broke",
+        "correct": true,
+        "rationale": "Quá khứ đơn, hợp 'two days ago'"
+      },
+      {
+        "text": "will break",
+        "correct": false,
+        "rationale": "Tương lai"
+      }
+    ],
+    "explanation": "'two days ago' là dấu hiệu quá khứ đơn: 'broke down'."
+  },
+  {
+    "code": "p5_tense_015",
+    "skill": "verb_tense_basic",
+    "difficulty": 2,
+    "content": "Ms. Harper ------- the accounting firm three years ago and started her own business.",
+    "options": [
+      {
+        "text": "leaves",
+        "correct": false,
+        "rationale": "Hiện tại đơn"
+      },
+      {
+        "text": "left",
+        "correct": true,
+        "rationale": "Quá khứ đơn, hợp 'three years ago' và 'started'"
+      },
+      {
+        "text": "is leaving",
+        "correct": false,
+        "rationale": "Tiếp diễn"
+      },
+      {
+        "text": "will leave",
+        "correct": false,
+        "rationale": "Tương lai"
+      }
+    ],
+    "explanation": "'three years ago' và động từ song song 'started' đều ở quá khứ: 'left'."
+  },
+  {
+    "code": "p5_tense_004",
+    "skill": "verb_tense_basic",
+    "difficulty": 3,
+    "content": "Mr. Kim usually ------- to work by train, but this week he is driving because of the strike.",
+    "options": [
+      {
+        "text": "commutes",
+        "correct": true,
+        "rationale": "Hiện tại đơn, hợp với 'usually' (thói quen)"
+      },
+      {
+        "text": "is commuting",
+        "correct": false,
+        "rationale": "Tiếp diễn, nhưng vế này nói thói quen thường ngày, không phải tuần này"
+      },
+      {
+        "text": "commuted",
+        "correct": false,
+        "rationale": "Quá khứ, không hợp với 'usually' ở hiện tại"
+      },
+      {
+        "text": "will commute",
+        "correct": false,
+        "rationale": "Tương lai, không diễn tả thói quen"
+      }
+    ],
+    "explanation": "Vế đầu nói thói quen ('usually') nên dùng hiện tại đơn 'commutes'. Vế sau mới là việc tạm thời trong tuần này ('is driving'). Đừng bị 'this week' ở vế sau đánh lừa."
+  },
+  {
+    "code": "p5_tense_013",
+    "skill": "verb_tense_basic",
+    "difficulty": 3,
+    "content": "Currently, the marketing department ------- a campaign for the holiday season.",
+    "options": [
+      {
+        "text": "prepares",
+        "correct": false,
+        "rationale": "Hiện tại đơn, dùng cho thói quen"
+      },
+      {
+        "text": "prepared",
+        "correct": false,
+        "rationale": "Quá khứ"
+      },
+      {
+        "text": "is preparing",
+        "correct": true,
+        "rationale": "Hiện tại tiếp diễn, hợp 'Currently'"
+      },
+      {
+        "text": "will prepare",
+        "correct": false,
+        "rationale": "Tương lai"
+      }
+    ],
+    "explanation": "'Currently' chỉ việc đang diễn ra trong giai đoạn này: 'is preparing'."
+  },
+  {
+    "code": "p5_tense_014",
+    "skill": "verb_tense_basic",
+    "difficulty": 3,
+    "content": "The CEO ------- the new headquarters when it opens next spring.",
+    "options": [
+      {
+        "text": "visits",
+        "correct": false,
+        "rationale": "Hiện tại đơn"
+      },
+      {
+        "text": "visited",
+        "correct": false,
+        "rationale": "Quá khứ"
+      },
+      {
+        "text": "is visiting",
+        "correct": false,
+        "rationale": "Tiếp diễn"
+      },
+      {
+        "text": "will visit",
+        "correct": true,
+        "rationale": "Tương lai đơn ở mệnh đề chính"
+      }
+    ],
+    "explanation": "Việc xảy ra 'next spring' nên mệnh đề chính dùng tương lai 'will visit'; mệnh đề 'when' giữ hiện tại 'opens'."
+  },
+  {
+    "code": "p5_tense_018",
+    "skill": "verb_tense_basic",
+    "difficulty": 3,
+    "content": "Look at the line outside! Many customers ------- for the store to open.",
+    "options": [
+      {
+        "text": "wait",
+        "correct": false,
+        "rationale": "Hiện tại đơn"
+      },
+      {
+        "text": "waited",
+        "correct": false,
+        "rationale": "Quá khứ"
+      },
+      {
+        "text": "are waiting",
+        "correct": true,
+        "rationale": "Hiện tại tiếp diễn, việc đang diễn ra"
+      },
+      {
+        "text": "will wait",
+        "correct": false,
+        "rationale": "Tương lai"
+      }
+    ],
+    "explanation": "'Look at...!' cho thấy việc đang diễn ra trước mắt: 'are waiting'."
+  }
+]

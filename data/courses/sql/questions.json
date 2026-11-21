@@ -1,0 +1,1479 @@
+[
+  {
+    "code": "sql_sel_001",
+    "skill": "sql_select",
+    "difficulty": 1,
+    "content": "Câu lệnh nào lấy tất cả các cột của bảng employees?",
+    "options": [
+      {
+        "text": "SELECT * FROM employees;",
+        "correct": true,
+        "rationale": "Dấu * nghĩa là mọi cột; FROM chỉ ra bảng cần đọc."
+      },
+      {
+        "text": "SELECT ALL employees;",
+        "correct": false,
+        "rationale": "ALL không có nghĩa là 'mọi cột', và câu lệnh thiếu FROM."
+      },
+      {
+        "text": "GET * FROM employees;",
+        "correct": false,
+        "rationale": "SQL không có lệnh GET; đọc dữ liệu luôn dùng SELECT."
+      },
+      {
+        "text": "SELECT employees.*;",
+        "correct": false,
+        "rationale": "Thiếu FROM employees nên cơ sở dữ liệu không biết employees là bảng nào."
+      }
+    ],
+    "explanation": "Cú pháp cơ bản: SELECT <danh sách cột> FROM <bảng>. Dấu * thay cho toàn bộ cột.",
+    "lesson": "sql_select_01"
+  },
+  {
+    "code": "sql_sel_002",
+    "skill": "sql_select",
+    "difficulty": 1,
+    "content": "Câu lệnh nào lấy tên (name) và lương (salary) của mọi nhân viên?",
+    "options": [
+      {
+        "text": "SELECT name salary FROM employees;",
+        "correct": false,
+        "rationale": "Thiếu dấu phẩy: salary bị hiểu là bí danh của name, kết quả chỉ có một cột."
+      },
+      {
+        "text": "SELECT name, salary FROM employees;",
+        "correct": true,
+        "rationale": "Các cột cần lấy viết sau SELECT, ngăn cách bằng dấu phẩy."
+      },
+      {
+        "text": "SELECT name AND salary FROM employees;",
+        "correct": false,
+        "rationale": "AND là toán tử logic dùng trong điều kiện, không dùng để liệt kê cột."
+      },
+      {
+        "text": "SELECT name, salary WHERE employees;",
+        "correct": false,
+        "rationale": "Tên bảng đặt sau FROM; WHERE dùng để viết điều kiện lọc dòng."
+      }
+    ],
+    "explanation": "Liệt kê nhiều cột sau SELECT bằng dấu phẩy, tên bảng đặt sau FROM.",
+    "lesson": "sql_select_01"
+  },
+  {
+    "code": "sql_sel_003",
+    "skill": "sql_select",
+    "difficulty": 1,
+    "content": "Trong câu SELECT name AS ho_ten FROM employees; từ khóa AS có tác dụng gì?",
+    "options": [
+      {
+        "text": "Đổi tên cột name trong bảng thành ho_ten",
+        "correct": false,
+        "rationale": "AS không sửa bảng; đổi tên cột thật phải dùng ALTER TABLE ... RENAME COLUMN."
+      },
+      {
+        "text": "Lọc các dòng có name bằng 'ho_ten'",
+        "correct": false,
+        "rationale": "Lọc dòng là việc của WHERE; AS chỉ đặt tên."
+      },
+      {
+        "text": "Đặt tên hiển thị (bí danh) cho cột trong kết quả",
+        "correct": true,
+        "rationale": "Bí danh chỉ tồn tại trong kết quả của câu truy vấn này."
+      },
+      {
+        "text": "Tạo thêm cột ho_ten trong bảng employees",
+        "correct": false,
+        "rationale": "SELECT không bao giờ thêm cột vào bảng; chỉ tạo ra bảng kết quả tạm."
+      }
+    ],
+    "explanation": "AS đặt bí danh cho cột (hoặc bảng) trong kết quả truy vấn; dữ liệu và cấu trúc bảng không đổi.",
+    "lesson": "sql_select_01"
+  },
+  {
+    "code": "sql_sel_004",
+    "skill": "sql_select",
+    "difficulty": 1,
+    "content": "Từ khóa nào bỏ các dòng trùng nhau trong kết quả của SELECT?",
+    "options": [
+      {
+        "text": "UNIQUE",
+        "correct": false,
+        "rationale": "UNIQUE là ràng buộc khi tạo bảng, không dùng trong SELECT để bỏ dòng trùng."
+      },
+      {
+        "text": "GROUP",
+        "correct": false,
+        "rationale": "Không có từ khóa GROUP đứng riêng; GROUP BY dùng để gộp nhóm và tính tổng hợp."
+      },
+      {
+        "text": "DISTINCT",
+        "correct": true,
+        "rationale": "SELECT DISTINCT giữ lại một bản cho mỗi tổ hợp giá trị giống nhau."
+      },
+      {
+        "text": "DIFFERENT",
+        "correct": false,
+        "rationale": "DIFFERENT không phải từ khóa của SQL."
+      }
+    ],
+    "explanation": "SELECT DISTINCT <cột> trả về các giá trị khác nhau, mỗi giá trị một dòng.",
+    "lesson": "sql_select_01"
+  },
+  {
+    "code": "sql_sel_005",
+    "skill": "sql_select",
+    "difficulty": 1,
+    "content": "Mệnh đề nào dùng để sắp xếp kết quả truy vấn?",
+    "options": [
+      {
+        "text": "SORT BY",
+        "correct": false,
+        "rationale": "SQL chuẩn và PostgreSQL không có SORT BY."
+      },
+      {
+        "text": "ORDER BY",
+        "correct": true,
+        "rationale": "ORDER BY <cột> [ASC|DESC] sắp xếp các dòng kết quả."
+      },
+      {
+        "text": "GROUP BY",
+        "correct": false,
+        "rationale": "GROUP BY gộp các dòng thành nhóm, không dùng để sắp xếp."
+      },
+      {
+        "text": "ARRANGE BY",
+        "correct": false,
+        "rationale": "ARRANGE BY không có trong SQL."
+      }
+    ],
+    "explanation": "Sắp xếp dùng ORDER BY, đặt gần cuối câu lệnh (trước LIMIT)."
+  },
+  {
+    "code": "sql_sel_006",
+    "skill": "sql_select",
+    "difficulty": 1,
+    "content": "ORDER BY salary (không ghi ASC hay DESC) sắp theo chiều nào?",
+    "options": [
+      {
+        "text": "Giảm dần",
+        "correct": false,
+        "rationale": "Muốn giảm dần phải ghi rõ DESC."
+      },
+      {
+        "text": "Theo thứ tự các dòng được thêm vào bảng",
+        "correct": false,
+        "rationale": "Thứ tự thêm vào không được bảo đảm; có ORDER BY thì sắp theo giá trị cột."
+      },
+      {
+        "text": "Ngẫu nhiên",
+        "correct": false,
+        "rationale": "ORDER BY luôn sắp theo giá trị; không ghi chiều thì dùng mặc định."
+      },
+      {
+        "text": "Tăng dần (ASC)",
+        "correct": true,
+        "rationale": "ASC là chiều mặc định của ORDER BY."
+      }
+    ],
+    "explanation": "Không ghi chiều thì ORDER BY sắp tăng dần (ASC); ghi DESC để sắp giảm dần."
+  },
+  {
+    "code": "sql_sel_007",
+    "skill": "sql_select",
+    "difficulty": 2,
+    "content": "Câu lệnh nào lấy 3 nhân viên có lương cao nhất (PostgreSQL)?",
+    "options": [
+      {
+        "text": "SELECT name, salary FROM employees ORDER BY salary DESC LIMIT 3;",
+        "correct": true,
+        "rationale": "Sắp lương giảm dần rồi lấy 3 dòng đầu."
+      },
+      {
+        "text": "SELECT name, salary FROM employees ORDER BY salary LIMIT 3;",
+        "correct": false,
+        "rationale": "Không có DESC thì sắp tăng dần, kết quả là 3 người lương thấp nhất."
+      },
+      {
+        "text": "SELECT name, salary FROM employees LIMIT 3 ORDER BY salary DESC;",
+        "correct": false,
+        "rationale": "Sai thứ tự mệnh đề: LIMIT phải đứng sau ORDER BY, câu này báo lỗi cú pháp."
+      },
+      {
+        "text": "SELECT TOP 3 name, salary FROM employees ORDER BY salary DESC;",
+        "correct": false,
+        "rationale": "TOP là cú pháp của SQL Server; PostgreSQL dùng LIMIT."
+      }
+    ],
+    "explanation": "Lấy N dòng lớn nhất: ORDER BY <cột> DESC rồi LIMIT N. LIMIT luôn đứng sau ORDER BY."
+  },
+  {
+    "code": "sql_sel_008",
+    "skill": "sql_select",
+    "difficulty": 2,
+    "content": "Dựa vào bảng employees ở trên, SELECT DISTINCT department FROM employees; trả về bao nhiêu dòng?",
+    "options": [
+      {
+        "text": "8",
+        "correct": false,
+        "rationale": "8 là số dòng của bảng; DISTINCT đã bỏ các phòng lặp lại."
+      },
+      {
+        "text": "3",
+        "correct": true,
+        "rationale": "Chỉ có 3 phòng khác nhau: Sales, IT, HR."
+      },
+      {
+        "text": "1",
+        "correct": false,
+        "rationale": "DISTINCT không gộp tất cả thành một dòng; nó giữ mỗi giá trị khác nhau một dòng."
+      },
+      {
+        "text": "7",
+        "correct": false,
+        "rationale": "7 là số cặp (department, city) khác nhau; ở đây DISTINCT chỉ xét department."
+      }
+    ],
+    "explanation": "DISTINCT department giữ mỗi phòng một dòng: Sales, IT, HR.",
+    "passage": "sql_employees"
+  },
+  {
+    "code": "sql_sel_009",
+    "skill": "sql_select",
+    "difficulty": 2,
+    "content": "Trong SELECT DISTINCT department, city FROM employees; DISTINCT áp dụng cho phần nào?",
+    "options": [
+      {
+        "text": "Chỉ cột department",
+        "correct": false,
+        "rationale": "DISTINCT không gắn với cột đứng ngay sau nó; nó áp dụng cho cả dòng kết quả."
+      },
+      {
+        "text": "Cả cặp (department, city)",
+        "correct": true,
+        "rationale": "Hai dòng chỉ bị coi là trùng khi giống nhau ở mọi cột được chọn."
+      },
+      {
+        "text": "Chỉ cột city",
+        "correct": false,
+        "rationale": "DISTINCT xét toàn bộ danh sách cột sau nó, không chỉ cột cuối."
+      },
+      {
+        "text": "Câu lệnh lỗi vì DISTINCT chỉ dùng với một cột",
+        "correct": false,
+        "rationale": "DISTINCT dùng được với nhiều cột."
+      }
+    ],
+    "explanation": "DISTINCT xét tổ hợp giá trị của tất cả các cột trong SELECT."
+  },
+  {
+    "code": "sql_sel_010",
+    "skill": "sql_select",
+    "difficulty": 2,
+    "content": "Điều gì đúng khi chạy SELECT name, salary * 12 AS luong_nam FROM employees;",
+    "options": [
+      {
+        "text": "Cột salary trong bảng bị nhân lên 12 lần",
+        "correct": false,
+        "rationale": "SELECT chỉ đọc; muốn sửa dữ liệu phải dùng UPDATE."
+      },
+      {
+        "text": "Lỗi vì bảng không có cột luong_nam",
+        "correct": false,
+        "rationale": "luong_nam là bí danh của một biểu thức tính, không cần có sẵn trong bảng."
+      },
+      {
+        "text": "Bảng không đổi; kết quả có thêm cột tính luong_nam",
+        "correct": true,
+        "rationale": "SELECT tính biểu thức cho từng dòng và trả về trong kết quả."
+      },
+      {
+        "text": "Chỉ trả về các dòng có luong_nam lớn hơn 0",
+        "correct": false,
+        "rationale": "Không có WHERE nên mọi dòng đều được trả về."
+      }
+    ],
+    "explanation": "Trong SELECT có thể viết biểu thức tính toán; kết quả là cột mới trong bảng kết quả, dữ liệu gốc giữ nguyên."
+  },
+  {
+    "code": "sql_sel_011",
+    "skill": "sql_select",
+    "difficulty": 2,
+    "content": "ORDER BY department, salary DESC sắp xếp kết quả thế nào?",
+    "options": [
+      {
+        "text": "Cả department và salary đều giảm dần",
+        "correct": false,
+        "rationale": "DESC chỉ áp dụng cho cột đứng ngay trước nó (salary); department vẫn tăng dần."
+      },
+      {
+        "text": "Theo department tăng dần; trong cùng phòng, salary giảm dần",
+        "correct": true,
+        "rationale": "Sắp theo cột thứ nhất trước, cột thứ hai chỉ dùng khi cột thứ nhất bằng nhau."
+      },
+      {
+        "text": "Theo salary giảm dần trước, rồi mới đến department",
+        "correct": false,
+        "rationale": "Thứ tự ưu tiên theo thứ tự viết: department trước, salary sau."
+      },
+      {
+        "text": "Chỉ sắp theo salary, bỏ qua department",
+        "correct": false,
+        "rationale": "Mọi cột trong ORDER BY đều được dùng."
+      }
+    ],
+    "explanation": "Mỗi cột trong ORDER BY có chiều riêng (mặc định ASC); cột viết trước được ưu tiên."
+  },
+  {
+    "code": "sql_sel_012",
+    "skill": "sql_select",
+    "difficulty": 2,
+    "content": "Câu lệnh nào bị lỗi cú pháp?",
+    "options": [
+      {
+        "text": "SELECT name FROM employees ORDER BY salary;",
+        "correct": false,
+        "rationale": "Hợp lệ: ORDER BY được dùng cột không có trong SELECT."
+      },
+      {
+        "text": "SELECT name, salary FROM employees ORDER BY 2;",
+        "correct": false,
+        "rationale": "Hợp lệ: ORDER BY 2 nghĩa là sắp theo cột thứ hai của SELECT."
+      },
+      {
+        "text": "SELECT name FROM employees LIMIT 2;",
+        "correct": false,
+        "rationale": "Hợp lệ: LIMIT dùng được khi không có ORDER BY (dù thứ tự khi đó không bảo đảm)."
+      },
+      {
+        "text": "SELECT name, FROM employees;",
+        "correct": true,
+        "rationale": "Dấu phẩy thừa trước FROM làm câu lệnh lỗi."
+      }
+    ],
+    "explanation": "Dấu phẩy chỉ đặt giữa các cột; dấu phẩy thừa trước FROM là lỗi cú pháp."
+  },
+  {
+    "code": "sql_sel_013",
+    "skill": "sql_select",
+    "difficulty": 2,
+    "content": "Dựa vào bảng employees ở trên, SELECT name FROM employees ORDER BY hire_date LIMIT 1; trả về ai?",
+    "options": [
+      {
+        "text": "Dũng",
+        "correct": true,
+        "rationale": "Sắp ngày vào làm tăng dần, người sớm nhất là Dũng (2018-05-20)."
+      },
+      {
+        "text": "Hà",
+        "correct": false,
+        "rationale": "Hà vào làm muộn nhất (2023-02-01); đó là kết quả khi sắp DESC."
+      },
+      {
+        "text": "An",
+        "correct": false,
+        "rationale": "An có id 1 nhưng câu lệnh sắp theo hire_date, không theo id."
+      },
+      {
+        "text": "Báo lỗi vì không sắp xếp được theo ngày",
+        "correct": false,
+        "rationale": "Kiểu date so sánh và sắp xếp được, ngày sớm hơn là nhỏ hơn."
+      }
+    ],
+    "explanation": "ORDER BY hire_date tăng dần đưa người vào làm sớm nhất lên đầu, LIMIT 1 lấy người đó: Dũng.",
+    "passage": "sql_employees"
+  },
+  {
+    "code": "sql_sel_014",
+    "skill": "sql_select",
+    "difficulty": 3,
+    "content": "Dựa vào bảng employees ở trên, SELECT name FROM employees ORDER BY salary DESC LIMIT 2 OFFSET 1; trả về ai?",
+    "options": [
+      {
+        "text": "Dũng, Chi",
+        "correct": false,
+        "rationale": "Đây là 2 dòng đầu khi bỏ quên OFFSET 1."
+      },
+      {
+        "text": "Chi, Minh",
+        "correct": true,
+        "rationale": "Sắp giảm dần: Dũng 25, Chi 20, Minh 18…; OFFSET 1 bỏ Dũng, LIMIT 2 lấy Chi và Minh."
+      },
+      {
+        "text": "Lan, Nga",
+        "correct": false,
+        "rationale": "Đây là kết quả khi sắp tăng dần (bỏ quên DESC)."
+      },
+      {
+        "text": "Minh, Bình",
+        "correct": false,
+        "rationale": "OFFSET 1 chỉ bỏ 1 dòng đầu, không phải 2."
+      }
+    ],
+    "explanation": "OFFSET n bỏ n dòng đầu, sau đó LIMIT lấy số dòng tiếp theo. Thứ tự áp dụng: ORDER BY → OFFSET → LIMIT.",
+    "passage": "sql_employees"
+  },
+  {
+    "code": "sql_sel_015",
+    "skill": "sql_select",
+    "difficulty": 3,
+    "content": "Vì sao không nên dựa vào thứ tự dòng khi câu truy vấn không có ORDER BY?",
+    "options": [
+      {
+        "text": "Vì khi đó kết quả luôn sắp giảm dần theo id",
+        "correct": false,
+        "rationale": "Không có quy tắc mặc định nào như vậy."
+      },
+      {
+        "text": "Vì khi đó kết quả luôn sắp theo cột đầu tiên",
+        "correct": false,
+        "rationale": "Không có ORDER BY thì không có sắp xếp nào được bảo đảm."
+      },
+      {
+        "text": "Vì cơ sở dữ liệu không bảo đảm thứ tự nếu không có ORDER BY",
+        "correct": true,
+        "rationale": "Thứ tự có thể đổi khi dữ liệu thay đổi hoặc cách thực thi thay đổi."
+      },
+      {
+        "text": "Vì mỗi lần chạy kết quả chắc chắn ra thứ tự khác nhau",
+        "correct": false,
+        "rationale": "Thường thứ tự giữ nguyên giữa các lần chạy, nhưng không được bảo đảm; đó mới là vấn đề."
+      }
+    ],
+    "explanation": "Bảng trong SQL là tập hợp không có thứ tự. Cần thứ tự nào thì phải ghi ORDER BY."
+  },
+  {
+    "code": "sql_sel_016",
+    "skill": "sql_select",
+    "difficulty": 3,
+    "content": "Trong PostgreSQL, câu SELECT name AS ten FROM employees ORDER BY ten; thì sao?",
+    "options": [
+      {
+        "text": "Hợp lệ: ORDER BY dùng được bí danh đặt trong SELECT",
+        "correct": true,
+        "rationale": "ORDER BY được xử lý sau SELECT nên đã biết bí danh ten."
+      },
+      {
+        "text": "Lỗi: bí danh chỉ dùng được trong WHERE",
+        "correct": false,
+        "rationale": "Ngược lại: WHERE chạy trước SELECT nên không dùng được bí danh."
+      },
+      {
+        "text": "Lỗi: phải viết ORDER BY name",
+        "correct": false,
+        "rationale": "Viết ORDER BY name cũng được, nhưng ORDER BY ten không lỗi."
+      },
+      {
+        "text": "Chạy được nhưng không sắp xếp",
+        "correct": false,
+        "rationale": "Bí danh trỏ tới cột name, kết quả vẫn sắp theo tên."
+      }
+    ],
+    "explanation": "Thứ tự xử lý: FROM → WHERE → SELECT → ORDER BY → LIMIT. Vì ORDER BY đứng sau SELECT nên dùng được bí danh."
+  },
+  {
+    "code": "sql_sel_017",
+    "skill": "sql_select",
+    "difficulty": 3,
+    "content": "Câu lệnh SELECT … FROM … ORDER BY … LIMIT … được xử lý theo thứ tự logic nào?",
+    "options": [
+      {
+        "text": "SELECT → FROM → ORDER BY → LIMIT",
+        "correct": false,
+        "rationale": "Đây là thứ tự viết, không phải thứ tự xử lý: phải biết bảng (FROM) trước mới chọn cột được."
+      },
+      {
+        "text": "FROM → LIMIT → ORDER BY → SELECT",
+        "correct": false,
+        "rationale": "Nếu LIMIT chạy trước ORDER BY thì sẽ cắt dòng trước khi sắp, kết quả sai."
+      },
+      {
+        "text": "FROM → SELECT → ORDER BY → LIMIT",
+        "correct": true,
+        "rationale": "Đọc bảng, tính các cột, sắp xếp, rồi mới cắt số dòng."
+      },
+      {
+        "text": "ORDER BY → FROM → SELECT → LIMIT",
+        "correct": false,
+        "rationale": "Không thể sắp xếp khi chưa đọc bảng."
+      }
+    ],
+    "explanation": "Thứ tự logic: FROM → (WHERE) → SELECT → ORDER BY → LIMIT. Hiểu thứ tự này giải thích vì sao ORDER BY dùng được bí danh còn WHERE thì không."
+  },
+  {
+    "code": "sql_whe_001",
+    "skill": "sql_where",
+    "difficulty": 1,
+    "content": "Câu nào lấy các nhân viên thuộc phòng IT?",
+    "options": [
+      {
+        "text": "SELECT * FROM employees WHERE department == 'IT';",
+        "correct": false,
+        "rationale": "SQL so sánh bằng dùng một dấu =, không dùng ==."
+      },
+      {
+        "text": "SELECT * FROM employees WHERE department = IT;",
+        "correct": false,
+        "rationale": "Thiếu nháy đơn: IT bị hiểu là tên cột, câu lệnh báo lỗi."
+      },
+      {
+        "text": "SELECT * FROM employees WHERE department = 'IT';",
+        "correct": true,
+        "rationale": "Chuỗi đặt trong nháy đơn, so sánh bằng dùng =."
+      },
+      {
+        "text": "SELECT * FROM employees WHERE department = \"IT\";",
+        "correct": false,
+        "rationale": "Trong PostgreSQL, nháy kép dùng cho tên cột hoặc bảng, không dùng cho chuỗi."
+      }
+    ],
+    "explanation": "Giá trị chuỗi luôn đặt trong nháy đơn: WHERE department = 'IT'.",
+    "lesson": "sql_where_01"
+  },
+  {
+    "code": "sql_whe_002",
+    "skill": "sql_where",
+    "difficulty": 1,
+    "content": "Câu nào lấy nhân viên có lương lớn hơn 15?",
+    "options": [
+      {
+        "text": "WHERE salary >= 15",
+        "correct": false,
+        "rationale": ">= lấy cả người có lương đúng bằng 15."
+      },
+      {
+        "text": "WHERE salary > 15",
+        "correct": true,
+        "rationale": "> là lớn hơn hẳn, không gồm 15."
+      },
+      {
+        "text": "WHERE salary => 15",
+        "correct": false,
+        "rationale": "SQL không có ký hiệu =>; lớn hơn hoặc bằng viết là >=."
+      },
+      {
+        "text": "HAVING salary > 15",
+        "correct": false,
+        "rationale": "HAVING lọc nhóm sau GROUP BY; lọc từng dòng dùng WHERE."
+      }
+    ],
+    "explanation": "Các toán tử so sánh: =, <>, <, >, <=, >=. WHERE salary > 15 không gồm giá trị 15.",
+    "lesson": "sql_where_01"
+  },
+  {
+    "code": "sql_whe_003",
+    "skill": "sql_where",
+    "difficulty": 1,
+    "content": "Toán tử 'khác' (không bằng) chuẩn trong SQL là gì?",
+    "options": [
+      {
+        "text": "=!",
+        "correct": false,
+        "rationale": "=! không phải toán tử của SQL."
+      },
+      {
+        "text": "><",
+        "correct": false,
+        "rationale": ">< không phải toán tử của SQL."
+      },
+      {
+        "text": "NOT=",
+        "correct": false,
+        "rationale": "NOT= không hợp lệ; có thể viết NOT (a = b) nhưng không ghép NOT với = như vậy."
+      },
+      {
+        "text": "<>",
+        "correct": true,
+        "rationale": "<> là toán tử khác theo chuẩn SQL (PostgreSQL cũng nhận !=)."
+      }
+    ],
+    "explanation": "So sánh khác dùng <> (chuẩn SQL); PostgreSQL cũng chấp nhận !=.",
+    "lesson": "sql_where_01"
+  },
+  {
+    "code": "sql_whe_004",
+    "skill": "sql_where",
+    "difficulty": 1,
+    "content": "Câu nào lấy nhân viên phòng IT có lương trên 15?",
+    "options": [
+      {
+        "text": "WHERE department = 'IT' AND salary > 15",
+        "correct": true,
+        "rationale": "AND yêu cầu cả hai điều kiện cùng đúng."
+      },
+      {
+        "text": "WHERE department = 'IT' OR salary > 15",
+        "correct": false,
+        "rationale": "OR lấy cả người chỉ thỏa một điều kiện, ví dụ người phòng Sales lương 18."
+      },
+      {
+        "text": "WHERE department = 'IT', salary > 15",
+        "correct": false,
+        "rationale": "Dấu phẩy không nối được hai điều kiện; câu lệnh báo lỗi."
+      },
+      {
+        "text": "WHERE department = 'IT' WHERE salary > 15",
+        "correct": false,
+        "rationale": "Một câu SELECT chỉ có một WHERE; nối điều kiện bằng AND/OR."
+      }
+    ],
+    "explanation": "Nhiều điều kiện cùng đúng thì nối bằng AND trong một mệnh đề WHERE.",
+    "lesson": "sql_where_01"
+  },
+  {
+    "code": "sql_whe_005",
+    "skill": "sql_where",
+    "difficulty": 1,
+    "content": "Câu nào lấy các nhân viên chưa có thưởng (cột bonus không có giá trị)?",
+    "options": [
+      {
+        "text": "WHERE bonus = NULL",
+        "correct": false,
+        "rationale": "So sánh = với NULL không bao giờ đúng (kết quả là UNKNOWN), nên không trả dòng nào."
+      },
+      {
+        "text": "WHERE bonus = 0",
+        "correct": false,
+        "rationale": "0 là một giá trị cụ thể, khác với NULL (không có giá trị)."
+      },
+      {
+        "text": "WHERE bonus IS NULL",
+        "correct": true,
+        "rationale": "Kiểm tra NULL phải dùng IS NULL / IS NOT NULL."
+      },
+      {
+        "text": "WHERE bonus = ''",
+        "correct": false,
+        "rationale": "Chuỗi rỗng là một giá trị, khác NULL; với cột số còn gây lỗi kiểu."
+      }
+    ],
+    "explanation": "NULL nghĩa là không có giá trị, không so sánh bằng = được. Dùng IS NULL hoặc IS NOT NULL."
+  },
+  {
+    "code": "sql_whe_006",
+    "skill": "sql_where",
+    "difficulty": 1,
+    "content": "Câu nào lấy nhân viên ở Hà Nội hoặc Đà Nẵng?",
+    "options": [
+      {
+        "text": "WHERE city = 'Hà Nội' AND city = 'Đà Nẵng'",
+        "correct": false,
+        "rationale": "Một dòng không thể có hai giá trị city cùng lúc, kết quả rỗng."
+      },
+      {
+        "text": "WHERE city IN 'Hà Nội', 'Đà Nẵng'",
+        "correct": false,
+        "rationale": "Danh sách sau IN phải đặt trong ngoặc tròn."
+      },
+      {
+        "text": "WHERE city BETWEEN 'Hà Nội' AND 'Đà Nẵng'",
+        "correct": false,
+        "rationale": "BETWEEN chọn theo khoảng giá trị, không phải danh sách giá trị cụ thể."
+      },
+      {
+        "text": "WHERE city IN ('Hà Nội', 'Đà Nẵng')",
+        "correct": true,
+        "rationale": "IN (...) đúng khi giá trị nằm trong danh sách, tương đương nhiều điều kiện nối bằng OR."
+      }
+    ],
+    "explanation": "IN ('a', 'b') tương đương city = 'a' OR city = 'b'."
+  },
+  {
+    "code": "sql_whe_007",
+    "skill": "sql_where",
+    "difficulty": 2,
+    "content": "Dựa vào bảng employees ở trên, SELECT name FROM employees WHERE salary BETWEEN 10 AND 15; trả về bao nhiêu dòng?",
+    "options": [
+      {
+        "text": "2",
+        "correct": false,
+        "rationale": "Đây là kết quả khi bỏ hai đầu 10 và 15; BETWEEN gồm cả hai đầu."
+      },
+      {
+        "text": "3",
+        "correct": false,
+        "rationale": "Chỉ tính một đầu là chưa đủ; BETWEEN gồm cả 10 và 15."
+      },
+      {
+        "text": "4",
+        "correct": true,
+        "rationale": "An 12, Bình 15, Lan 10, Nga 11: BETWEEN gồm cả hai đầu."
+      },
+      {
+        "text": "Báo lỗi, phải viết salary >= 10 AND salary <= 15",
+        "correct": false,
+        "rationale": "BETWEEN hợp lệ và tương đương với cách viết đó."
+      }
+    ],
+    "explanation": "a BETWEEN x AND y tương đương a >= x AND a <= y, gồm cả hai đầu. Có 4 người: An, Bình, Lan, Nga.",
+    "passage": "sql_employees"
+  },
+  {
+    "code": "sql_whe_008",
+    "skill": "sql_where",
+    "difficulty": 2,
+    "content": "Câu nào lấy nhân viên có tên bắt đầu bằng 'Tr'?",
+    "options": [
+      {
+        "text": "WHERE name LIKE '%Tr'",
+        "correct": false,
+        "rationale": "'%Tr' là tên kết thúc bằng Tr."
+      },
+      {
+        "text": "WHERE name LIKE 'Tr_'",
+        "correct": false,
+        "rationale": "_ thay đúng một ký tự, nên chỉ khớp tên dài đúng 3 ký tự."
+      },
+      {
+        "text": "WHERE name = 'Tr%'",
+        "correct": false,
+        "rationale": "Dấu = so sánh nguyên chuỗi; % chỉ là ký tự đại diện khi dùng với LIKE."
+      },
+      {
+        "text": "WHERE name LIKE 'Tr%'",
+        "correct": true,
+        "rationale": "% thay cho không hoặc nhiều ký tự phía sau."
+      }
+    ],
+    "explanation": "LIKE dùng ký tự đại diện: % là không hoặc nhiều ký tự, _ là đúng một ký tự."
+  },
+  {
+    "code": "sql_whe_009",
+    "skill": "sql_where",
+    "difficulty": 2,
+    "content": "Trong mẫu của LIKE, ký tự _ có nghĩa là gì?",
+    "options": [
+      {
+        "text": "Đúng một ký tự bất kỳ",
+        "correct": true,
+        "rationale": "LIKE 'A_' khớp 'An' nhưng không khớp 'A' hay 'Anh'."
+      },
+      {
+        "text": "Không hoặc nhiều ký tự bất kỳ",
+        "correct": false,
+        "rationale": "Đó là ý nghĩa của %."
+      },
+      {
+        "text": "Ký tự gạch dưới thật",
+        "correct": false,
+        "rationale": "Muốn tìm gạch dưới thật phải thoát ký tự, ví dụ '\\_'."
+      },
+      {
+        "text": "Một khoảng trắng",
+        "correct": false,
+        "rationale": "_ khớp mọi ký tự, không riêng khoảng trắng."
+      }
+    ],
+    "explanation": "_ thay đúng một ký tự, % thay không hoặc nhiều ký tự."
+  },
+  {
+    "code": "sql_whe_010",
+    "skill": "sql_where",
+    "difficulty": 2,
+    "content": "WHERE department = 'Sales' OR department = 'IT' AND salary > 15 được hiểu thế nào?",
+    "options": [
+      {
+        "text": "(Sales hoặc IT) và lương > 15",
+        "correct": false,
+        "rationale": "SQL không đọc trái sang phải; AND được ưu tiên trước OR."
+      },
+      {
+        "text": "Sales, hoặc (IT và lương > 15)",
+        "correct": true,
+        "rationale": "AND ưu tiên hơn OR, nên salary > 15 chỉ gắn với điều kiện IT."
+      },
+      {
+        "text": "Lỗi cú pháp vì trộn AND và OR",
+        "correct": false,
+        "rationale": "Trộn AND và OR hợp lệ; chỉ cần nhớ thứ tự ưu tiên."
+      },
+      {
+        "text": "Chỉ lấy nhân viên IT",
+        "correct": false,
+        "rationale": "Mọi nhân viên Sales cũng được lấy nhờ OR."
+      }
+    ],
+    "explanation": "AND được ưu tiên trước OR. Muốn ý khác thì thêm ngoặc: (department = 'Sales' OR department = 'IT') AND salary > 15."
+  },
+  {
+    "code": "sql_whe_011",
+    "skill": "sql_where",
+    "difficulty": 2,
+    "content": "Câu nào lấy nhân viên không thuộc phòng HR?",
+    "options": [
+      {
+        "text": "WHERE department NOT 'HR'",
+        "correct": false,
+        "rationale": "NOT phải đi với một điều kiện; thiếu toán tử so sánh nên lỗi."
+      },
+      {
+        "text": "WHERE department <> 'HR'",
+        "correct": true,
+        "rationale": "<> là khác."
+      },
+      {
+        "text": "WHERE department IS NOT 'HR'",
+        "correct": false,
+        "rationale": "IS NOT dùng với NULL hoặc TRUE/FALSE, không so sánh với chuỗi."
+      },
+      {
+        "text": "WHERE department EXCEPT 'HR'",
+        "correct": false,
+        "rationale": "EXCEPT là phép trừ hai tập kết quả, không dùng trong WHERE."
+      }
+    ],
+    "explanation": "Loại một giá trị: WHERE cột <> 'giá trị' (hoặc NOT IN (...) cho nhiều giá trị)."
+  },
+  {
+    "code": "sql_whe_012",
+    "skill": "sql_where",
+    "difficulty": 2,
+    "content": "Dựa vào bảng employees ở trên, WHERE hire_date >= '2021-06-01' trả về bao nhiêu nhân viên?",
+    "options": [
+      {
+        "text": "3",
+        "correct": true,
+        "rationale": "Nga (2021-06-05), Lan (2022-09-12), Hà (2023-02-01)."
+      },
+      {
+        "text": "5",
+        "correct": false,
+        "rationale": "5 là số người vào làm trước ngày đó: đã đảo chiều so sánh."
+      },
+      {
+        "text": "4",
+        "correct": false,
+        "rationale": "An vào làm 2021-03-01, trước 2021-06-01; không thể chỉ nhìn năm."
+      },
+      {
+        "text": "Lỗi, ngày phải viết không có nháy",
+        "correct": false,
+        "rationale": "Bỏ nháy thì 2021-06-01 thành phép trừ số; ngày viết trong nháy đơn dạng 'YYYY-MM-DD'."
+      }
+    ],
+    "explanation": "So sánh ngày theo đầy đủ năm-tháng-ngày; ngày viết trong nháy đơn. Có 3 người vào làm từ 2021-06-01.",
+    "passage": "sql_employees"
+  },
+  {
+    "code": "sql_whe_013",
+    "skill": "sql_where",
+    "difficulty": 2,
+    "content": "Trong PostgreSQL, câu nào tìm tên chứa 'an' không phân biệt chữ hoa, chữ thường?",
+    "options": [
+      {
+        "text": "WHERE name LIKE '%an%'",
+        "correct": false,
+        "rationale": "LIKE phân biệt hoa thường trong PostgreSQL, nên bỏ sót 'An'."
+      },
+      {
+        "text": "WHERE name ILIKE '%an%'",
+        "correct": true,
+        "rationale": "ILIKE là LIKE không phân biệt hoa thường."
+      },
+      {
+        "text": "WHERE name = '%an%'",
+        "correct": false,
+        "rationale": "= so sánh nguyên chuỗi, % không phải ký tự đại diện."
+      },
+      {
+        "text": "WHERE name CONTAINS 'an'",
+        "correct": false,
+        "rationale": "CONTAINS không phải toán tử của PostgreSQL."
+      }
+    ],
+    "explanation": "PostgreSQL: LIKE phân biệt hoa thường, ILIKE thì không (hoặc dùng LOWER(name) LIKE '%an%')."
+  },
+  {
+    "code": "sql_whe_014",
+    "skill": "sql_where",
+    "difficulty": 3,
+    "content": "Dựa vào bảng employees ở trên, WHERE department = 'Sales' OR department = 'IT' AND salary > 15 trả về bao nhiêu dòng?",
+    "options": [
+      {
+        "text": "3",
+        "correct": false,
+        "rationale": "3 là kết quả của (Sales OR IT) AND salary > 15; AND được ưu tiên trước OR."
+      },
+      {
+        "text": "2",
+        "correct": false,
+        "rationale": "Đây chỉ là phần IT có lương > 15, quên các nhân viên Sales."
+      },
+      {
+        "text": "6",
+        "correct": false,
+        "rationale": "6 là toàn bộ Sales và IT, bỏ quên điều kiện lương."
+      },
+      {
+        "text": "5",
+        "correct": true,
+        "rationale": "Cả 3 người Sales (An, Bình, Minh) cộng 2 người IT lương > 15 (Chi, Dũng)."
+      }
+    ],
+    "explanation": "Điều kiện được hiểu là Sales OR (IT AND salary > 15): 3 người Sales + Chi, Dũng = 5.",
+    "passage": "sql_employees"
+  },
+  {
+    "code": "sql_whe_015",
+    "skill": "sql_where",
+    "difficulty": 3,
+    "content": "Dựa vào bảng employees ở trên, WHERE bonus <> 2 trả về bao nhiêu dòng?",
+    "options": [
+      {
+        "text": "6",
+        "correct": false,
+        "rationale": "Đã tính cả 3 dòng bonus NULL; NULL <> 2 cho UNKNOWN nên bị loại."
+      },
+      {
+        "text": "3",
+        "correct": true,
+        "rationale": "Bình 3, Dũng 5, Lan 1. Ba dòng NULL không thỏa điều kiện."
+      },
+      {
+        "text": "8",
+        "correct": false,
+        "rationale": "WHERE có lọc; hai dòng bonus = 2 và ba dòng NULL bị loại."
+      },
+      {
+        "text": "2",
+        "correct": false,
+        "rationale": "2 là số dòng có bonus bằng 2, điều ngược lại."
+      }
+    ],
+    "explanation": "So sánh với NULL cho UNKNOWN và WHERE chỉ giữ dòng TRUE. Còn 3 dòng: Bình, Dũng, Lan.",
+    "passage": "sql_employees"
+  },
+  {
+    "code": "sql_whe_016",
+    "skill": "sql_where",
+    "difficulty": 3,
+    "content": "Câu nào lấy nhân viên có thưởng khác 2, kể cả người chưa có thưởng (bonus NULL)?",
+    "options": [
+      {
+        "text": "WHERE bonus <> 2",
+        "correct": false,
+        "rationale": "Bỏ sót các dòng NULL vì NULL <> 2 không phải TRUE."
+      },
+      {
+        "text": "WHERE bonus <> 2 AND bonus IS NULL",
+        "correct": false,
+        "rationale": "Không dòng nào vừa là NULL vừa khác 2 theo nghĩa TRUE, kết quả rỗng."
+      },
+      {
+        "text": "WHERE bonus <> 2 OR bonus IS NULL",
+        "correct": true,
+        "rationale": "Lấy các dòng khác 2 và thêm riêng các dòng NULL."
+      },
+      {
+        "text": "WHERE bonus NOT IN (2, NULL)",
+        "correct": false,
+        "rationale": "Có NULL trong danh sách NOT IN thì điều kiện không bao giờ TRUE, kết quả rỗng."
+      }
+    ],
+    "explanation": "Muốn giữ dòng NULL phải thêm OR cột IS NULL. Tránh để NULL trong danh sách của NOT IN."
+  },
+  {
+    "code": "sql_whe_017",
+    "skill": "sql_where",
+    "difficulty": 3,
+    "content": "Câu SELECT name, salary * 12 AS luong_nam FROM employees WHERE luong_nam > 200; thì sao?",
+    "options": [
+      {
+        "text": "Chạy được, trả về người có lương năm trên 200",
+        "correct": false,
+        "rationale": "WHERE không thấy được bí danh của SELECT."
+      },
+      {
+        "text": "Lỗi vì thiếu GROUP BY",
+        "correct": false,
+        "rationale": "Không có hàm tổng hợp nên không cần GROUP BY; lỗi nằm ở bí danh."
+      },
+      {
+        "text": "Lỗi vì WHERE được xử lý trước SELECT nên chưa có luong_nam",
+        "correct": true,
+        "rationale": "Phải viết lại biểu thức: WHERE salary * 12 > 200."
+      },
+      {
+        "text": "Chạy được nhưng luôn trả rỗng",
+        "correct": false,
+        "rationale": "Câu lệnh không chạy được; PostgreSQL báo cột luong_nam không tồn tại."
+      }
+    ],
+    "explanation": "WHERE chạy trước SELECT, nên không dùng được bí danh. Viết lại: WHERE salary * 12 > 200."
+  },
+  {
+    "code": "sql_agg_001",
+    "skill": "sql_aggregate",
+    "difficulty": 1,
+    "content": "Câu nào đếm tổng số dòng của bảng employees?",
+    "options": [
+      {
+        "text": "SELECT SUM(*) FROM employees;",
+        "correct": false,
+        "rationale": "SUM cộng giá trị của một cột số, không nhận *."
+      },
+      {
+        "text": "SELECT COUNT(*) FROM employees;",
+        "correct": true,
+        "rationale": "COUNT(*) đếm mọi dòng."
+      },
+      {
+        "text": "SELECT LENGTH(employees);",
+        "correct": false,
+        "rationale": "LENGTH đo độ dài chuỗi, không đếm dòng của bảng."
+      },
+      {
+        "text": "SELECT COUNT FROM employees;",
+        "correct": false,
+        "rationale": "COUNT là hàm, phải có ngoặc và đối số: COUNT(*)."
+      }
+    ],
+    "explanation": "COUNT(*) đếm số dòng, kể cả dòng có giá trị NULL.",
+    "lesson": "sql_aggregate_01"
+  },
+  {
+    "code": "sql_agg_002",
+    "skill": "sql_aggregate",
+    "difficulty": 1,
+    "content": "Hàm nào tính lương trung bình?",
+    "options": [
+      {
+        "text": "MEAN(salary)",
+        "correct": false,
+        "rationale": "SQL không có hàm MEAN."
+      },
+      {
+        "text": "MEDIAN(salary)",
+        "correct": false,
+        "rationale": "Trung vị khác trung bình, và PostgreSQL không có hàm MEDIAN."
+      },
+      {
+        "text": "AVG(salary)",
+        "correct": true,
+        "rationale": "AVG tính trung bình cộng các giá trị khác NULL."
+      },
+      {
+        "text": "AVERAGE(salary)",
+        "correct": false,
+        "rationale": "Tên hàm đúng là AVG."
+      }
+    ],
+    "explanation": "Năm hàm tổng hợp cơ bản: COUNT, SUM, AVG, MIN, MAX.",
+    "lesson": "sql_aggregate_01"
+  },
+  {
+    "code": "sql_agg_003",
+    "skill": "sql_aggregate",
+    "difficulty": 1,
+    "content": "Dựa vào bảng employees ở trên, SELECT MAX(salary) FROM employees; trả về gì?",
+    "options": [
+      {
+        "text": "Dũng",
+        "correct": false,
+        "rationale": "MAX(salary) trả về giá trị lương lớn nhất, không trả tên người."
+      },
+      {
+        "text": "9",
+        "correct": false,
+        "rationale": "9 là lương nhỏ nhất, kết quả của MIN."
+      },
+      {
+        "text": "8",
+        "correct": false,
+        "rationale": "8 là số dòng, kết quả của COUNT(*)."
+      },
+      {
+        "text": "25",
+        "correct": true,
+        "rationale": "Lương cao nhất trong bảng là 25."
+      }
+    ],
+    "explanation": "MAX trả về giá trị lớn nhất của cột: 25.",
+    "passage": "sql_employees",
+    "lesson": "sql_aggregate_01"
+  },
+  {
+    "code": "sql_agg_004",
+    "skill": "sql_aggregate",
+    "difficulty": 1,
+    "content": "GROUP BY department dùng để làm gì?",
+    "options": [
+      {
+        "text": "Gộp các dòng cùng phòng thành một nhóm để tính hàm tổng hợp cho từng phòng",
+        "correct": true,
+        "rationale": "Mỗi phòng thành một dòng kết quả, kèm COUNT, SUM, AVG… của phòng đó."
+      },
+      {
+        "text": "Sắp xếp kết quả theo phòng",
+        "correct": false,
+        "rationale": "Sắp xếp là việc của ORDER BY; GROUP BY không bảo đảm thứ tự."
+      },
+      {
+        "text": "Lọc ra một phòng",
+        "correct": false,
+        "rationale": "Lọc dòng dùng WHERE, lọc nhóm dùng HAVING."
+      },
+      {
+        "text": "Chỉ để bỏ dòng trùng",
+        "correct": false,
+        "rationale": "Không có hàm tổng hợp thì kết quả trông giống DISTINCT, nhưng mục đích của GROUP BY là tính theo nhóm."
+      }
+    ],
+    "explanation": "GROUP BY chia dòng thành nhóm theo giá trị cột; hàm tổng hợp tính riêng cho từng nhóm.",
+    "lesson": "sql_aggregate_01"
+  },
+  {
+    "code": "sql_agg_005",
+    "skill": "sql_aggregate",
+    "difficulty": 1,
+    "content": "Câu nào đếm số nhân viên của mỗi phòng?",
+    "options": [
+      {
+        "text": "SELECT department, COUNT(*) FROM employees;",
+        "correct": false,
+        "rationale": "Thiếu GROUP BY department: PostgreSQL báo lỗi vì department không nằm trong hàm tổng hợp."
+      },
+      {
+        "text": "SELECT department, COUNT(*) FROM employees ORDER BY department;",
+        "correct": false,
+        "rationale": "ORDER BY chỉ sắp xếp, không gộp nhóm; vẫn lỗi như trên."
+      },
+      {
+        "text": "SELECT COUNT(department) FROM employees;",
+        "correct": false,
+        "rationale": "Đếm tổng số dòng có department cho cả bảng, không tách theo phòng."
+      },
+      {
+        "text": "SELECT department, COUNT(*) FROM employees GROUP BY department;",
+        "correct": true,
+        "rationale": "Gộp theo phòng rồi đếm số dòng trong mỗi nhóm."
+      }
+    ],
+    "explanation": "Đếm theo nhóm: SELECT cột_nhóm, COUNT(*) FROM bảng GROUP BY cột_nhóm."
+  },
+  {
+    "code": "sql_agg_006",
+    "skill": "sql_aggregate",
+    "difficulty": 2,
+    "content": "Dựa vào bảng employees ở trên, SELECT COUNT(bonus) FROM employees; trả về bao nhiêu?",
+    "options": [
+      {
+        "text": "8",
+        "correct": false,
+        "rationale": "COUNT(cột) bỏ qua NULL; chỉ COUNT(*) mới đếm mọi dòng."
+      },
+      {
+        "text": "5",
+        "correct": true,
+        "rationale": "Có 5 dòng bonus khác NULL."
+      },
+      {
+        "text": "3",
+        "correct": false,
+        "rationale": "3 là số dòng bonus NULL."
+      },
+      {
+        "text": "13",
+        "correct": false,
+        "rationale": "13 là tổng thưởng, kết quả của SUM(bonus)."
+      }
+    ],
+    "explanation": "COUNT(cột) chỉ đếm giá trị khác NULL. Bảng có 3 dòng bonus NULL nên kết quả là 5.",
+    "passage": "sql_employees"
+  },
+  {
+    "code": "sql_agg_007",
+    "skill": "sql_aggregate",
+    "difficulty": 2,
+    "content": "Dựa vào bảng employees ở trên, với SELECT department, AVG(salary) FROM employees GROUP BY department; phòng IT có giá trị bao nhiêu?",
+    "options": [
+      {
+        "text": "15",
+        "correct": false,
+        "rationale": "15 là lương trung bình cả công ty, như khi không có GROUP BY."
+      },
+      {
+        "text": "18",
+        "correct": true,
+        "rationale": "IT gồm Chi 20, Dũng 25, Hà 9: (20 + 25 + 9) / 3 = 18."
+      },
+      {
+        "text": "54",
+        "correct": false,
+        "rationale": "54 là tổng lương phòng IT (SUM), chưa chia số người."
+      },
+      {
+        "text": "3",
+        "correct": false,
+        "rationale": "3 là số nhân viên phòng IT (COUNT)."
+      }
+    ],
+    "explanation": "AVG tính trong từng nhóm: phòng IT (20 + 25 + 9) / 3 = 18.",
+    "passage": "sql_employees"
+  },
+  {
+    "code": "sql_agg_008",
+    "skill": "sql_aggregate",
+    "difficulty": 2,
+    "content": "Câu nào lấy các phòng có hơn 2 nhân viên?",
+    "options": [
+      {
+        "text": "SELECT department FROM employees WHERE COUNT(*) > 2 GROUP BY department;",
+        "correct": false,
+        "rationale": "WHERE chạy trước khi gộp nhóm nên không dùng được hàm tổng hợp."
+      },
+      {
+        "text": "SELECT department FROM employees GROUP BY department WHERE COUNT(*) > 2;",
+        "correct": false,
+        "rationale": "WHERE không được đặt sau GROUP BY; điều kiện trên nhóm viết bằng HAVING."
+      },
+      {
+        "text": "SELECT department FROM employees GROUP BY department HAVING COUNT(*) > 2;",
+        "correct": true,
+        "rationale": "HAVING lọc nhóm sau khi gộp và dùng được hàm tổng hợp."
+      },
+      {
+        "text": "SELECT department FROM employees HAVING COUNT(*) > 2 GROUP BY department;",
+        "correct": false,
+        "rationale": "HAVING phải đứng sau GROUP BY, viết ngược thứ tự là lỗi cú pháp."
+      }
+    ],
+    "explanation": "Điều kiện trên kết quả tổng hợp (COUNT, SUM…) đặt trong HAVING, sau GROUP BY."
+  },
+  {
+    "code": "sql_agg_009",
+    "skill": "sql_aggregate",
+    "difficulty": 2,
+    "content": "Dựa vào bảng employees ở trên, SELECT department FROM employees GROUP BY department HAVING COUNT(*) > 2; trả về gì?",
+    "options": [
+      {
+        "text": "Sales và IT",
+        "correct": true,
+        "rationale": "Sales 3 người, IT 3 người, HR 2 người; chỉ hai phòng đầu có hơn 2."
+      },
+      {
+        "text": "Cả ba phòng",
+        "correct": false,
+        "rationale": "HR có đúng 2 người; > 2 không gồm 2 (nhầm với >=)."
+      },
+      {
+        "text": "Chỉ HR",
+        "correct": false,
+        "rationale": "Đã đảo điều kiện: HR là phòng có ít người nhất."
+      },
+      {
+        "text": "Báo lỗi vì HAVING phải đi kèm WHERE",
+        "correct": false,
+        "rationale": "HAVING dùng được mà không cần WHERE."
+      }
+    ],
+    "explanation": "Đếm theo phòng: Sales 3, IT 3, HR 2. HAVING COUNT(*) > 2 giữ Sales và IT.",
+    "passage": "sql_employees"
+  },
+  {
+    "code": "sql_agg_010",
+    "skill": "sql_aggregate",
+    "difficulty": 2,
+    "content": "Câu nào bị lỗi trong PostgreSQL?",
+    "options": [
+      {
+        "text": "SELECT department, COUNT(*) FROM employees GROUP BY department;",
+        "correct": false,
+        "rationale": "Hợp lệ: department nằm trong GROUP BY."
+      },
+      {
+        "text": "SELECT department, name, COUNT(*) FROM employees GROUP BY department;",
+        "correct": true,
+        "rationale": "name không nằm trong GROUP BY và không nằm trong hàm tổng hợp: mỗi phòng có nhiều tên, không biết lấy tên nào."
+      },
+      {
+        "text": "SELECT COUNT(*) FROM employees;",
+        "correct": false,
+        "rationale": "Hợp lệ: không có cột thường nào nên không cần GROUP BY."
+      },
+      {
+        "text": "SELECT department, MAX(salary) FROM employees GROUP BY department;",
+        "correct": false,
+        "rationale": "Hợp lệ: salary nằm trong hàm MAX."
+      }
+    ],
+    "explanation": "Khi có GROUP BY, mỗi cột trong SELECT phải nằm trong GROUP BY hoặc trong một hàm tổng hợp."
+  },
+  {
+    "code": "sql_agg_011",
+    "skill": "sql_aggregate",
+    "difficulty": 2,
+    "content": "WHERE và HAVING khác nhau thế nào?",
+    "options": [
+      {
+        "text": "Giống nhau, dùng cái nào cũng được",
+        "correct": false,
+        "rationale": "Hai mệnh đề chạy ở hai thời điểm khác nhau nên không thay thế cho nhau."
+      },
+      {
+        "text": "HAVING lọc trước khi gộp, WHERE lọc sau khi gộp",
+        "correct": false,
+        "rationale": "Ngược lại."
+      },
+      {
+        "text": "WHERE chỉ dùng cho số, HAVING dùng cho chuỗi",
+        "correct": false,
+        "rationale": "Cả hai dùng được với mọi kiểu dữ liệu."
+      },
+      {
+        "text": "WHERE lọc dòng trước khi gộp nhóm; HAVING lọc nhóm sau khi gộp",
+        "correct": true,
+        "rationale": "Vì vậy hàm tổng hợp chỉ dùng được trong HAVING."
+      }
+    ],
+    "explanation": "Thứ tự xử lý: FROM → WHERE → GROUP BY → HAVING → SELECT → ORDER BY."
+  },
+  {
+    "code": "sql_agg_012",
+    "skill": "sql_aggregate",
+    "difficulty": 2,
+    "content": "Dựa vào bảng employees ở trên, SELECT city, COUNT(*) FROM employees GROUP BY city; trả về bao nhiêu dòng?",
+    "options": [
+      {
+        "text": "8",
+        "correct": false,
+        "rationale": "GROUP BY gộp các dòng cùng thành phố, không giữ mỗi nhân viên một dòng."
+      },
+      {
+        "text": "1",
+        "correct": false,
+        "rationale": "Có GROUP BY nên mỗi nhóm một dòng, không phải cả bảng một dòng."
+      },
+      {
+        "text": "4",
+        "correct": false,
+        "rationale": "4 là số người ở Hà Nội, giá trị COUNT của một dòng, không phải số dòng kết quả."
+      },
+      {
+        "text": "3",
+        "correct": true,
+        "rationale": "Có 3 thành phố: Hà Nội, Đà Nẵng, TP.HCM."
+      }
+    ],
+    "explanation": "Số dòng kết quả của GROUP BY bằng số nhóm khác nhau: 3 thành phố.",
+    "passage": "sql_employees"
+  },
+  {
+    "code": "sql_agg_013",
+    "skill": "sql_aggregate",
+    "difficulty": 3,
+    "content": "Dựa vào bảng employees ở trên, SELECT AVG(bonus) FROM employees; trả về bao nhiêu?",
+    "options": [
+      {
+        "text": "1,625",
+        "correct": false,
+        "rationale": "Đã chia cho 8 dòng như thể NULL bằng 0; AVG bỏ qua NULL."
+      },
+      {
+        "text": "2,6",
+        "correct": true,
+        "rationale": "Tổng 13 chia cho 5 giá trị khác NULL."
+      },
+      {
+        "text": "13",
+        "correct": false,
+        "rationale": "13 là SUM(bonus)."
+      },
+      {
+        "text": "5",
+        "correct": false,
+        "rationale": "5 là COUNT(bonus)."
+      }
+    ],
+    "explanation": "AVG chỉ tính trên các giá trị khác NULL: 13 / 5 = 2,6. Muốn coi NULL là 0 thì dùng AVG(COALESCE(bonus, 0)).",
+    "passage": "sql_employees"
+  },
+  {
+    "code": "sql_agg_014",
+    "skill": "sql_aggregate",
+    "difficulty": 3,
+    "content": "Câu nào lấy các phòng có lương trung bình trên 15, chỉ tính nhân viên vào làm từ năm 2020?",
+    "options": [
+      {
+        "text": "SELECT department, AVG(salary) FROM employees WHERE hire_date >= '2020-01-01' GROUP BY department HAVING AVG(salary) > 15;",
+        "correct": true,
+        "rationale": "Lọc nhân viên bằng WHERE trước khi gộp, lọc phòng bằng HAVING sau khi gộp."
+      },
+      {
+        "text": "SELECT department, AVG(salary) FROM employees GROUP BY department HAVING hire_date >= '2020-01-01' AND AVG(salary) > 15;",
+        "correct": false,
+        "rationale": "hire_date không phải cột gộp nhóm nên không dùng được trong HAVING; điều kiện theo từng dòng thuộc về WHERE."
+      },
+      {
+        "text": "SELECT department, AVG(salary) FROM employees WHERE hire_date >= '2020-01-01' AND AVG(salary) > 15 GROUP BY department;",
+        "correct": false,
+        "rationale": "WHERE không dùng được hàm tổng hợp AVG."
+      },
+      {
+        "text": "SELECT department, AVG(salary) FROM employees GROUP BY department, hire_date HAVING AVG(salary) > 15;",
+        "correct": false,
+        "rationale": "Gộp thêm theo hire_date làm mỗi ngày thành một nhóm riêng, và không còn lọc từ năm 2020."
+      }
+    ],
+    "explanation": "Điều kiện trên từng dòng → WHERE (trước GROUP BY). Điều kiện trên nhóm → HAVING (sau GROUP BY)."
+  },
+  {
+    "code": "sql_agg_015",
+    "skill": "sql_aggregate",
+    "difficulty": 3,
+    "content": "Dựa vào bảng employees ở trên, SELECT department, SUM(salary) FROM employees GROUP BY department ORDER BY SUM(salary) DESC LIMIT 1; trả về gì?",
+    "options": [
+      {
+        "text": "HR, 21",
+        "correct": false,
+        "rationale": "Đây là kết quả khi sắp tăng dần (bỏ quên DESC)."
+      },
+      {
+        "text": "IT, 54",
+        "correct": true,
+        "rationale": "Tổng lương: IT 54, Sales 45, HR 21. Sắp giảm dần lấy dòng đầu."
+      },
+      {
+        "text": "Dũng, 25",
+        "correct": false,
+        "rationale": "SUM theo phòng, không theo từng người; 25 là lương cao nhất của một người."
+      },
+      {
+        "text": "IT, 3",
+        "correct": false,
+        "rationale": "3 là số người (COUNT), không phải tổng lương."
+      }
+    ],
+    "explanation": "Tính SUM theo phòng (IT 54, Sales 45, HR 21), sắp giảm dần, LIMIT 1 lấy IT.",
+    "passage": "sql_employees"
+  },
+  {
+    "code": "sql_agg_016",
+    "skill": "sql_aggregate",
+    "difficulty": 3,
+    "content": "Dựa vào bảng employees ở trên, SELECT COUNT(*), COUNT(bonus), COUNT(DISTINCT bonus) FROM employees; trả về gì?",
+    "options": [
+      {
+        "text": "8, 8, 4",
+        "correct": false,
+        "rationale": "COUNT(bonus) bỏ qua NULL nên không thể là 8."
+      },
+      {
+        "text": "8, 5, 5",
+        "correct": false,
+        "rationale": "DISTINCT bỏ giá trị trùng: hai dòng bonus = 2 chỉ tính một lần."
+      },
+      {
+        "text": "5, 5, 4",
+        "correct": false,
+        "rationale": "COUNT(*) đếm mọi dòng, không bỏ dòng có NULL."
+      },
+      {
+        "text": "8, 5, 4",
+        "correct": true,
+        "rationale": "8 dòng; 5 giá trị bonus khác NULL; 4 giá trị khác nhau (1, 2, 3, 5)."
+      }
+    ],
+    "explanation": "COUNT(*) đếm dòng; COUNT(cột) bỏ NULL; COUNT(DISTINCT cột) bỏ NULL và bỏ trùng.",
+    "passage": "sql_employees"
+  }
+]

@@ -1,54 +1,72 @@
 from pydantic import BaseModel, ConfigDict
 
 
-class SubjectOut(BaseModel):
-    """Public subject summary returned by content endpoints."""
-
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    code: str
-    name: str
-    description: str | None = None
-    skill_count: int = 0
-    question_count: int = 0
-
-
-class SkillOut(BaseModel):
-    """Public skill summary for a subject (excludes internal BKT parameters)."""
-
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    subject_id: int
-    code: str
-    name: str
-    description: str | None = None
-    question_count: int = 0
-    unit_id: int | None = None
-    position: int = 0
-
-
-class UnitTestStatsOut(BaseModel):
-    """Kết quả kiểm tra chương của người học: lần gần nhất và lần cao nhất."""
-
-    attempts: int
-    best_correct: int
-    best_total: int
-    best_score: float
-    last_correct: int
-    last_total: int
-    last_finished_at: str
-    passed: bool
-
-
-class UnitOut(BaseModel):
-    """Chương của môn: kỹ năng theo thứ tự và kết quả kiểm tra chương của người học."""
+class CourseOut(BaseModel):
+    """Khóa học trong danh sách, kèm số chương, bài, câu hỏi đang dùng."""
 
     id: int
     code: str
     title: str
-    short_title: str
+    description: str | None = None
+    unit_count: int = 0
+    lesson_count: int = 0
+    question_count: int = 0
+
+
+class SkillOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    code: str
+    name: str
+    description: str | None = None
     position: int
+    prerequisite_ids: list[int] = []
+    question_count: int = 0
+
+
+class LessonBriefOut(BaseModel):
+    """Bài trong mục lục chương (không kèm nội dung)."""
+
+    id: int
+    code: str
+    title: str
+    position: int
+    est_minutes: int
+    has_video: bool
     skill_ids: list[int]
-    test: UnitTestStatsOut | None = None
+
+
+class UnitOut(BaseModel):
+    id: int
+    code: str
+    title: str
+    position: int
+    lessons: list[LessonBriefOut]
+
+
+class CourseDetailOut(CourseOut):
+    """Khóa học đầy đủ: chương → bài, và sơ đồ kỹ năng."""
+
+    units: list[UnitOut]
+    skills: list[SkillOut]
+
+
+class VideoOut(BaseModel):
+    provider: str
+    id: str
+    source: str
+    duration_sec: int
+
+
+class LessonOut(BaseModel):
+    id: int
+    course_id: int
+    unit_id: int
+    code: str
+    title: str
+    position: int
+    body: str
+    est_minutes: int
+    video: VideoOut | None = None
+    skill_ids: list[int]
