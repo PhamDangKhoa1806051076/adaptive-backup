@@ -11,6 +11,7 @@ Chia việc giữa code và AI, giống phân tích hành vi:
 
 import json
 import math
+import re
 from datetime import datetime
 from statistics import median
 
@@ -21,10 +22,10 @@ from sqlalchemy.orm import Session
 from app.models.ai import MAIN_ERRORS, AiRun, ScorePrediction, SkillAssessment
 from app.models.content import Skill
 from app.modules.ai.checks import (
+    SENTENCE_RE,
     STRICT_ADVICE_RE,
     allowed_numbers,
     drop_repeats,
-    evidence_errors,
     flatten,
     numbers,
     strip_advice,
@@ -32,7 +33,7 @@ from app.modules.ai.checks import (
 )
 from app.modules.profile.builder import build_profile
 
-PROMPT_VERSION = "mastery-v1"
+PROMPT_VERSION = "mastery-v2"
 
 # Mức năng lực theo thứ tự (not_started do code ghi cho kỹ năng chưa làm câu nào)
 LEVELS = ("attempted", "familiar", "proficient", "mastered")
@@ -70,7 +71,7 @@ và là nguồn sự thật duy nhất bạn được dùng.
 
 Nhiệm vụ:
 1. Với MỖI kỹ năng trong "assess": chọn level trong allowed_levels, chọn main_error trong
-   allowed_errors, viết reason 1-2 câu giải thích bằng số liệu, kèm evidence.
+   allowed_errors, viết reason 1-2 câu giải thích vì sao chọn level đó, kèm evidence.
 2. Dự đoán phần trăm câu đúng của phiên luyện tập kế tiếp: chọn khoảng low-high (số nguyên)
    nằm trong prediction.reference_low đến prediction.reference_high, với high - low không nhỏ hơn
    prediction.min_width, viết reason 1-2 câu.
@@ -94,15 +95,19 @@ Các kiểu lỗi (main_error):
 
 Quy tắc bắt buộc:
 1. Chỉ dùng con số có trong hồ sơ, không tự tính. Tỉ lệ 0-1 viết thành phần trăm (0.84 viết 84%).
-2. Chọn level khác reference_level thì reason phải nêu lý do có trong notes (ví dụ tỉ lệ đúng gần
-   đây).
-3. evidence gồm 1-3 chỉ số của chính kỹ năng đó: metric là đường dẫn trong hồ sơ (ví dụ
-   "skills.pos_noun.correct_rate"), value là đúng giá trị số trong hồ sơ.
-4. main_error là "misconception" thì reason nêu lý do sai trong frequent_wrong_choices; là
-   "guessing" thì nêu số câu đoán mò.
-5. Khoảng dự đoán được thu hẹp hoặc dịch về một phía so với khoảng tham khảo khi có lý do: hay
-   đoán mò, kỹ năng yếu, hoặc tiến bộ gần đây. reason nêu lý do đó.
-6. Viết tiếng Việt, gọi người học là "bạn", mỗi câu dưới 35 từ, không dùng emoji, không khuyên.
+2. reason của kỹ năng chỉ giải thích level bằng tỉ lệ đúng và tỉ lệ đúng gần đây. Chọn level khác
+   reference_level thì nêu lý do có trong notes. KHÔNG nói về kiểu lỗi trong reason: hệ thống tự
+   viết câu về lỗi theo main_error bạn chọn.
+3. main_error: chọn kiểu lỗi khác "none" chỉ khi nó có trong allowed_errors và số liệu cho thấy rõ.
+4. evidence gồm 1-3 chỉ số của chính kỹ năng đó, metric là một trong: skills.<mã>.correct_rate,
+   skills.<mã>.recent_correct_rate, skills.<mã>.answers, skills.<mã>.rapid_guesses_excluded,
+   skills.<mã>.repeated_wrong.questions; value là đúng giá trị số trong hồ sơ.
+5. Khoảng dự đoán được thu hẹp hoặc dịch về một phía so với khoảng tham khảo khi có lý do: kỹ
+   năng yếu, hay đoán mò, hoặc tiến bộ gần đây. reason của dự đoán nêu tỉ lệ đúng chung, tỉ lệ
+   đúng các phiên gần đây và lý do đó; không nhắc "khoảng tham khảo".
+6. Viết tiếng Việt cho người học đọc: gọi người học là "bạn", gọi kỹ năng bằng name, gọi mức bằng
+   tên tiếng Việt (Mới làm, Làm quen, Khá, Thành thạo). KHÔNG chép tên trường (correct_rate,
+   base_rate…) hay mã kỹ năng vào câu chữ. Mỗi câu dưới 35 từ, không emoji, không khuyên.
 7. Chỉ trả về JSON đúng mẫu."""
 
 FIX_PROMPT = """Kết quả trên chưa đạt vì:
@@ -339,9 +344,133 @@ def fix_message(errors: list[str]) -> str:
 
 # --- Hậu kiểm --------------------------------------------------------------------------------
 
+LEVEL_LABEL = {
+    "not_started": "Chưa học",
+    "attempted": "Mới làm",
+    "familiar": "Làm quen",
+    "proficient": "Khá",
+    "mastered": "Thành thạo",
+}
+ERROR_LABEL = {"misconception": "hiểu sai khái niệm", "careless": "bất cẩn", "guessing": "đoán mò"}
+# Model 7B hay chép nguyên tên trường vào câu chữ: code đổi sang cách gọi tiếng Việt
+FIELD_WORDS = (
+    {
+        "recent_correct_rate": "tỉ lệ đúng gần đây",
+        "recent_sessions_rate": "tỉ lệ đúng các phiên gần đây",
+        "correct_rate": "tỉ lệ đúng",
+        "overall_rate": "tỉ lệ đúng chung",
+        "base_rate": "tỉ lệ đúng ước tính",
+        "session_size": "số câu mỗi phiên",
+        "recent_answers": "số câu gần đây",
+        "rapid_guesses_excluded": "số câu trả lời quá nhanh",
+        "repeated_wrong": "số câu sai lặp lại",
+        "same_choice": "số câu chọn cùng đáp án sai",
+        "frequent_wrong_choices": "đáp án sai hay chọn",
+        "median_answer_sec": "thời gian trả lời",
+        "days_since_practice": "số ngày chưa luyện",
+        "by_difficulty": "kết quả theo độ khó",
+        "reference_level": "mức tham khảo",
+        "allowed_levels": "các mức",
+        "main_error": "kiểu lỗi",
+    }
+    | LEVEL_LABEL
+    | ERROR_LABEL
+)
+QUOTE = "['\"“”‘’]?"
+# "tỉ lệ đúng gần đây 80% gần đây" (đổi từ "recent_correct_rate 80% gần đây") -> bỏ đuôi lặp
+TAIL_REPEAT_RE = re.compile(r"(gần đây|ước tính|chung) (\d+(?:[.,]\d+)?%?) \1\b")
+IDENT_RE = re.compile(r"\b[a-z]+(?:_[a-z]+)+\b", re.IGNORECASE)
+EVIDENCE_TALK_RE = re.compile(r"\bevidence\b", re.IGNORECASE)
+# Câu nói về kiểu lỗi. Lý do của kỹ năng: bỏ hết, code tự viết câu về lỗi theo main_error.
+# Lý do của dự đoán: chỉ giữ câu nói về kiểu lỗi có kỹ năng mang lỗi đó.
+ERROR_WORDS = {
+    "guessing": r"(?<!dự )đoán|quá nhanh|guessing",
+    "misconception": r"hiểu sai|hiểu lầm|nhầm lẫn|sai lặp|lặp lại|sai liên tục|cùng một đáp án"
+    r"|misconception",
+    "careless": r"bất cẩn|cẩu thả|careless",
+}
+
+
+def error_talk(keep: set[str] = frozenset()) -> re.Pattern:
+    words = [w for e, w in ERROR_WORDS.items() if e not in keep] + [r"\blỗi\b"]
+    return re.compile("|".join(words), re.IGNORECASE)
+
+
+# Ngưỡng có trong quy tắc, AI được nhắc tới
+RULE_NUMBERS = {50, 70, 85, MASTERED_MIN_ANSWERS, round(TREND_GAP * 100), 100}
+
+
+def plain_words(text: str, names: dict[str, str]) -> str:
+    """Đổi tên trường, tên mức, mã kỹ năng sang tiếng Việt; bỏ câu kiểu 'Evidence: …'."""
+    text = " ".join(x for x in SENTENCE_RE.split(text.strip()) if not EVIDENCE_TALK_RE.search(x))
+    words = FIELD_WORDS | names
+    keys = "|".join(re.escape(k) for k in sorted(words, key=len, reverse=True))
+    pattern = re.compile(
+        rf"{QUOTE}\b(?:skills\.\w+\.|prediction\.|assess\.\w+\.)?({keys})\b{QUOTE}",
+        re.IGNORECASE,
+    )
+
+    def sub(m: re.Match) -> str:
+        word = words[next(k for k in words if k.lower() == m.group(1).lower())]
+        before = text[: m.start()].rstrip()
+        return word[:1].upper() + word[1:] if not before or before[-1] in ".!?" else word
+
+    return TAIL_REPEAT_RE.sub(r"\1 \2", pattern.sub(sub, text))
+
+
+def drop_sentences(text: str, pattern: re.Pattern) -> str:
+    return " ".join(x for x in SENTENCE_RE.split(text.strip()) if x and not pattern.search(x))
+
+
+def pct(rate: float) -> int:
+    return round(rate * 100)
+
+
+def rate_sentence(s: dict) -> str:
+    text = f"Bạn đúng {pct(s['correct_rate'])}% trong {s['answers']} câu"
+    if s["recent_correct_rate"] is not None:
+        text += f", {s['recent_answers']} câu gần đây đúng {pct(s['recent_correct_rate'])}%"
+    return text + "."
+
+
+def error_sentence(error: str, s: dict) -> str:
+    """Câu về kiểu lỗi do code viết, theo đúng số liệu."""
+    if error == "guessing":
+        n = s["rapid_guesses_excluded"]
+        return f"Có {n} câu trả lời quá nhanh nên không được tính vào tỉ lệ đúng."
+    if error == "misconception":
+        q, same = s["repeated_wrong"]["questions"], s["repeated_wrong"]["same_choice"]
+        if q == same:
+            return f"Có {q} câu sai lặp lại, lần nào cũng chọn cùng một đáp án sai."
+        return f"Có {q} câu sai lặp lại, {same} câu trong đó lần nào cũng chọn cùng một đáp án sai."
+    if error == "careless":
+        easy = s["by_difficulty"]["1"]
+        wrong = easy["answers"] - easy["correct"]
+        return f"Vẫn sai {wrong}/{easy['answers']} câu dễ dù tỉ lệ đúng khá cao."
+    return ""
+
+
+def clean_evidence(code: str, evidence: list, facts: dict) -> dict[str, float]:
+    """Giữ chỉ số dạng số có thật (lấy giá trị thật trong hồ sơ); thiếu thì code tự thêm."""
+    kept: dict[str, float] = {}
+    for ev in evidence:
+        v = facts.get(ev.metric)
+        if ev.metric.startswith(f"skills.{code}.") and isinstance(v, int | float):
+            kept[ev.metric] = v
+    if not kept:
+        metric = f"skills.{code}.correct_rate"
+        kept[metric] = facts[metric]
+    return dict(list(kept.items())[:3])
+
 
 def check(raw: str, data: dict) -> tuple[dict | None, list[str]]:
-    """Kiểm kết quả của AI. Trả về (kết quả đã chuẩn hoá kèm phần code tự ghi, danh sách lỗi)."""
+    """Kiểm kết quả của AI. Trả về (kết quả đã chuẩn hoá kèm phần code tự ghi, danh sách lỗi).
+
+    Lỗi về lựa chọn (mức, khoảng dự đoán, số bịa) thì trả lại cho AI sửa. Lỗi câu chữ thì code tự
+    làm sạch: đổi tên trường sang tiếng Việt, bỏ câu khuyên, bỏ câu nói về lỗi rồi tự viết câu về
+    lỗi theo main_error. main_error không có dấu hiệu thì về "none". Mọi chỗ code tự chỉnh ghi vào
+    "adjusted" để báo cáo.
+    """
     try:
         result = Result.model_validate_json(raw)
     except ValidationError as e:
@@ -352,11 +481,27 @@ def check(raw: str, data: dict) -> tuple[dict | None, list[str]]:
         return None, errs
 
     errors: list[str] = []
+    adjusted: list[str] = []
     assess = data["assess"]
     facts = flatten(data)
     pred = data["prediction"]
-    allowed = allowed_numbers(data) | {result.prediction.low, result.prediction.high}
-    seen: set[str] = set()
+    names = {code: s["name"] for code, s in data["skills"].items()}
+    lo, hi = sorted((result.prediction.low, result.prediction.high))
+    allowed = allowed_numbers(data) | RULE_NUMBERS | {lo, hi}
+
+    def tidy(where: str, text: str, drop: re.Pattern) -> str:
+        """Làm sạch câu chữ, rồi kiểm phần còn lại (số bịa, tên trường sót, emoji)."""
+        text = drop_sentences(plain_words(text, names), drop)
+        text = drop_repeats(strip_advice(text, STRICT_ADVICE_RE))
+        for n in numbers(text):
+            if n not in allowed:
+                errors.append(f"{where}: con số {n:g} trong reason không có trong hồ sơ")
+        for ident in sorted(set(IDENT_RE.findall(text))):
+            errors.append(f"{where}: viết tiếng Việt, không dùng tên trường '{ident}'")
+        errors.extend(text_errors(f"{where} (reason)", text))
+        return text
+
+    skills, seen = [], set()
     for i, sk in enumerate(result.skills, start=1):
         where = f"Kỹ năng {i} ({sk.skill})"
         if sk.skill not in assess:
@@ -365,65 +510,51 @@ def check(raw: str, data: dict) -> tuple[dict | None, list[str]]:
         if sk.skill in seen:
             errors.append(f"{where}: kỹ năng này đã đánh giá ở trên")
         seen.add(sk.skill)
-        a = assess[sk.skill]
+        a, stats = assess[sk.skill], data["skills"][sk.skill]
         if sk.level not in a["allowed_levels"]:
             errors.append(
                 f"{where}: level '{sk.level}' không được phép; chọn một trong "
                 + ", ".join(a["allowed_levels"])
             )
-        if sk.main_error not in a["allowed_errors"]:
-            errors.append(
-                f"{where}: main_error '{sk.main_error}' không có dấu hiệu trong số liệu; chọn một"
-                " trong " + ", ".join(a["allowed_errors"])
-            )
-        errors += evidence_errors(where, sk.evidence, facts)
-        if not any(ev.metric.startswith(f"skills.{sk.skill}.") for ev in sk.evidence):
-            errors.append(
-                f"{where}: evidence phải có chỉ số của chính kỹ năng (skills.{sk.skill}.…)"
-            )
-        for n in numbers(sk.reason):
-            if n not in allowed:
-                errors.append(f"{where}: con số {n:g} trong reason không có trong hồ sơ")
-        errors += text_errors(f"{where} (reason)", sk.reason)
+        error = sk.main_error
+        if error not in a["allowed_errors"]:
+            adjusted.append(f"{sk.skill}: main_error {error} không có dấu hiệu, đổi thành none")
+            error = "none"
+        reason = tidy(where, sk.reason, error_talk()) or rate_sentence(stats)
+        skills.append(
+            {
+                "skill": sk.skill,
+                "level": sk.level,
+                "confidence": a["confidence"],
+                "main_error": error,
+                "reason": f"{reason} {error_sentence(error, stats)}".strip(),
+                "evidence": clean_evidence(sk.skill, sk.evidence, facts),
+            }
+        )
     missing = [code for code in assess if code not in seen]
     if missing:
         errors.append("Còn thiếu đánh giá cho kỹ năng: " + ", ".join(missing))
 
-    lo, hi = result.prediction.low, result.prediction.high
     if not pred["reference_low"] <= lo <= hi <= pred["reference_high"]:
         errors.append(
             f"Dự đoán: khoảng {lo}-{hi} phải nằm trong {pred['reference_low']}-"
-            f"{pred['reference_high']} và low không lớn hơn high"
+            f"{pred['reference_high']}"
         )
     elif hi - lo < pred["min_width"]:
         errors.append(f"Dự đoán: khoảng {lo}-{hi} hẹp quá, high - low phải từ {pred['min_width']}")
-    for n in numbers(result.prediction.reason):
-        if n not in allowed:
-            errors.append(f"Dự đoán: con số {n:g} trong reason không có trong hồ sơ")
-    errors += text_errors("Dự đoán (reason)", result.prediction.reason)
+    chosen = {sk["main_error"] for sk in skills}
+    drop = re.compile(f"{error_talk(chosen).pattern}|tham khảo", re.IGNORECASE)
+    reason = tidy("Dự đoán", result.prediction.reason, drop)
     if errors:
         return None, errors
 
-    skills = [
-        {
-            "skill": sk.skill,
-            "level": sk.level,
-            "confidence": assess[sk.skill]["confidence"],
-            "main_error": sk.main_error,
-            # Model 7B hay chêm lời khuyên: code tự bỏ các câu đó
-            "reason": drop_repeats(strip_advice(sk.reason, STRICT_ADVICE_RE)),
-            "evidence": {ev.metric: ev.value for ev in sk.evidence},
-        }
-        for sk in result.skills
-    ]
+    if not reason:
+        reason = f"Tỉ lệ đúng chung của bạn là {pct(pred['overall_rate'])}%."
     return {
         "skills": skills + data["not_enough_data"],
-        "prediction": {
-            "low": lo,
-            "high": hi,
-            "reason": drop_repeats(strip_advice(result.prediction.reason, STRICT_ADVICE_RE)),
-        },
+        "prediction": {"low": lo, "high": hi, "reason": reason},
         "reference": pred,
+        "adjusted": adjusted,
     }, []
 
 

@@ -189,13 +189,17 @@ def evaluate(model: str, course: Course, keys: list[str], task: str = "behavior"
                     "details": details,
                     "tokens": (run.output or {}).get("tokens"),
                     "errors": run.errors,
+                    "adjusted": ((run.output or {}).get("result") or {}).get("adjusted", []),
                     "run_id": run.id,
                 }
             )
             mark = "ĐẠT " if ok else "SAI "
+            fixed_by_code = (
+                f" (code chỉnh {len(rows[-1]['adjusted'])})" if rows[-1]["adjusted"] else ""
+            )
             print(
                 f"{mark} {key:<12} {run.status:<9} sửa {run.retries}  "
-                f"{rows[-1]['seconds']:>5}s  {', '.join(found) or '-':<40} {note}"
+                f"{rows[-1]['seconds']:>5}s  {', '.join(found) or '-':<40} {note}{fixed_by_code}"
             )
     called = [r for r in rows if r["status"] != "ok" or r["details"] or r["summary"]]
     print(

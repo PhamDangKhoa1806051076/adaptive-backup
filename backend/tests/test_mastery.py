@@ -122,13 +122,9 @@ def test_check_accepts_grounded_output_and_adds_code_rows():
     ("changes", "expected"),
     [
         ({"skill": {"level": "mastered"}}, "level 'mastered' không được phép"),
-        ({"skill": {"main_error": "guessing"}}, "không có dấu hiệu"),
         ({"skill": {"skill": "verb"}}, "không có trong assess"),
         ({"skill": {"reason": "Bạn đúng 73%."}}, "con số 73"),
-        (
-            {"skill": {"evidence": [{"metric": "behavior.hint_rate", "value": 0.1}]}},
-            "không có trong hồ sơ",
-        ),
+        ({"skill": {"reason": "Bạn có hint_rate thấp."}}, "không dùng tên trường 'hint_rate'"),
         ({"prediction": {"low": 0, "high": 100}}, "phải nằm trong"),
         ({"prediction": {"low": 50, "high": 55}}, "hẹp quá"),
     ],
@@ -145,6 +141,41 @@ def test_check_keeps_causal_nen_but_drops_advice():
     reason = "Gần đây bạn đúng 60% nên được xếp mức này. Bạn nên ôn lại. Nên làm thêm bài."
     result = mastery.check(_reply(data, skill={"reason": reason}), data)[0]
     assert result["skills"][0]["reason"] == "Gần đây bạn đúng 60% nên được xếp mức này."
+
+
+def test_check_writes_plain_vietnamese_and_its_own_error_sentence():
+    data = _data(_skill(rate=0.2, recent=0.6, repeated=(3, 3)))
+    reason = (
+        "Recent_correct_rate 60% gần đây, cao hơn correct_rate 20%, chưa tới 50%."
+        " Bạn hay chọn sai, có dấu hiệu 'misconception'. Evidence: correct_rate 20%."
+    )
+    reply = _reply(data, skill={"main_error": "misconception", "reason": reason})
+    result, errors = mastery.check(reply, data)
+    assert errors == []
+    assert result["skills"][0]["reason"] == (
+        "Tỉ lệ đúng gần đây 60%, cao hơn tỉ lệ đúng 20%, chưa tới 50%."
+        " Có 3 câu sai lặp lại, lần nào cũng chọn cùng một đáp án sai."
+    )
+
+
+def test_check_fixes_unsignalled_error_and_bad_evidence_itself():
+    data = _data(_skill())
+    bad = [{"metric": "skills.pos_noun.frequent_wrong_choices", "value": 2}]
+    reason = "Bạn đúng 60%. Có thể do bất cẩn."
+    reply = _reply(data, skill={"main_error": "guessing", "evidence": bad, "reason": reason})
+    result, errors = mastery.check(reply, data)
+    assert errors == []
+    skill = result["skills"][0]
+    assert (skill["main_error"], skill["reason"]) == ("none", "Bạn đúng 60%.")
+    assert skill["evidence"] == {"skills.pos_noun.correct_rate": 0.6}
+    assert result["adjusted"] == ["pos_noun: main_error guessing không có dấu hiệu, đổi thành none"]
+
+
+def test_prediction_reason_drops_unsupported_error_talk_and_reference_band():
+    data = _data(_skill())
+    reason = "Base_rate của bạn là 60%. Khoảng tham khảo rộng. Bạn hay đoán mò."
+    result = mastery.check(_reply(data, prediction={"reason": reason}), data)[0]
+    assert result["prediction"]["reason"] == "Tỉ lệ đúng ước tính của bạn là 60%."
 
 
 def test_check_requires_every_assessed_skill():
