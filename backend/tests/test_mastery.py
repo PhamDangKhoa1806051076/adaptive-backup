@@ -178,6 +178,22 @@ def test_prediction_reason_drops_unsupported_error_talk_and_reference_band():
     assert result["prediction"]["reason"] == "Tỉ lệ đúng ước tính của bạn là 60%."
 
 
+def test_check_maps_skill_names_to_codes_and_keeps_last_entry():
+    data = _data(_skill(), _skill("pos_adverb"))
+    data["skills"]["pos_noun"]["name"] = "Danh từ: vị trí và hậu tố"
+    data["skills"]["pos_adverb"]["name"] = "Trạng từ"
+    first = json.loads(_reply(data, skill={"skill": "Danh từ", "reason": "Bạn đúng 60%."}))
+    entries = first["skills"] + [
+        first["skills"][0] | {"skill": "Trạng từ (pos_adverb)"},
+        first["skills"][0] | {"skill": "pos_noun", "reason": "Gần đây bạn đúng 60%."},
+    ]
+    reply = json.dumps(first | {"skills": entries}, ensure_ascii=False)
+    result, errors = mastery.check(reply, data)
+    assert errors == []
+    reasons = {s["skill"]: s["reason"] for s in result["skills"]}
+    assert reasons == {"pos_noun": "Gần đây bạn đúng 60%.", "pos_adverb": "Bạn đúng 60%."}
+
+
 def test_check_requires_every_assessed_skill():
     data = _data(_skill(), _skill("verb"))
     errors = mastery.check(_reply(data), data)[1]

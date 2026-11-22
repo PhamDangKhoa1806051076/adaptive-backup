@@ -33,7 +33,7 @@ from app.modules.ai.checks import (
 )
 from app.modules.profile.builder import build_profile
 
-PROMPT_VERSION = "mastery-v2"
+PROMPT_VERSION = "mastery-v3"
 
 # Mức năng lực theo thứ tự (not_started do code ghi cho kỹ năng chưa làm câu nào)
 LEVELS = ("attempted", "familiar", "proficient", "mastered")
@@ -70,7 +70,8 @@ Bạn nhận HỒ SƠ NĂNG LỰC của một người học dạng JSON. Mọi 
 và là nguồn sự thật duy nhất bạn được dùng.
 
 Nhiệm vụ:
-1. Với MỖI kỹ năng trong "assess": chọn level trong allowed_levels, chọn main_error trong
+1. Với MỖI kỹ năng trong "assess" (đúng một mục cho mỗi kỹ năng): "skill" ghi đúng MÃ kỹ năng là
+   khóa trong assess (ví dụ "pos_noun"), chọn level trong allowed_levels, chọn main_error trong
    allowed_errors, viết reason 1-2 câu giải thích vì sao chọn level đó, kèm evidence.
 2. Dự đoán phần trăm câu đúng của phiên luyện tập kế tiếp: chọn khoảng low-high (số nguyên)
    nằm trong prediction.reference_low đến prediction.reference_high, với high - low không nhỏ hơn
@@ -105,14 +106,15 @@ Quy tắc bắt buộc:
 5. Khoảng dự đoán được thu hẹp hoặc dịch về một phía so với khoảng tham khảo khi có lý do: kỹ
    năng yếu, hay đoán mò, hoặc tiến bộ gần đây. reason của dự đoán nêu tỉ lệ đúng chung, tỉ lệ
    đúng các phiên gần đây và lý do đó; không nhắc "khoảng tham khảo".
-6. Viết tiếng Việt cho người học đọc: gọi người học là "bạn", gọi kỹ năng bằng name, gọi mức bằng
-   tên tiếng Việt (Mới làm, Làm quen, Khá, Thành thạo). KHÔNG chép tên trường (correct_rate,
-   base_rate…) hay mã kỹ năng vào câu chữ. Mỗi câu dưới 35 từ, không emoji, không khuyên.
+6. Câu chữ trong reason viết tiếng Việt cho người học đọc: gọi người học là "bạn", gọi kỹ năng bằng
+   name, gọi mức bằng tên tiếng Việt (Mới làm, Làm quen, Khá, Thành thạo), không chép tên trường
+   (correct_rate, base_rate…) vào reason. Mỗi câu dưới 35 từ, không emoji, không khuyên.
 7. Chỉ trả về JSON đúng mẫu."""
 
 FIX_PROMPT = """Kết quả trên chưa đạt vì:
 {errors}
-Hãy sửa đúng các lỗi này và trả lại TOÀN BỘ JSON."""
+Hãy sửa đúng các lỗi này và trả lại TOÀN BỘ JSON, mỗi kỹ năng đúng một mục (sửa mục cũ, không
+thêm mục mới)."""
 
 SCHEMA = {
     "type": "object",
@@ -463,6 +465,22 @@ def clean_evidence(code: str, evidence: list, facts: dict) -> dict[str, float]:
     return dict(list(kept.items())[:3])
 
 
+def _key(text: str) -> str:
+    return re.split(r"[:(]", text)[0].strip().lower()
+
+
+def skill_code(value: str, names: dict[str, str]) -> str:
+    """Model 7B hay ghi tên kỹ năng ("Trạng từ", "Danh từ (pos_noun)") thay vì mã: đổi về mã."""
+    value = value.strip()
+    if value in names:
+        return value
+    inside = [code for code in names if re.search(rf"\b{re.escape(code)}\b", value)]
+    if len(inside) == 1:
+        return inside[0]
+    same = [code for code, name in names.items() if _key(name) == _key(value)]
+    return same[0] if len(same) == 1 else value
+
+
 def check(raw: str, data: dict) -> tuple[dict | None, list[str]]:
     """Kiểm kết quả của AI. Trả về (kết quả đã chuẩn hoá kèm phần code tự ghi, danh sách lỗi).
 
@@ -501,15 +519,27 @@ def check(raw: str, data: dict) -> tuple[dict | None, list[str]]:
         errors.extend(text_errors(f"{where} (reason)", text))
         return text
 
-    skills, seen = [], set()
-    for i, sk in enumerate(result.skills, start=1):
+    # Mỗi kỹ năng lấy mục cuối cùng (khi sửa, model hay thêm mục mới thay vì sửa mục cũ)
+    latest, unknown = {}, []
+    for sk in result.skills:
+        sk.skill = skill_code(sk.skill, names)
+        if sk.skill in assess:
+            latest[sk.skill] = sk
+        else:
+            unknown.append(sk.skill)
+    missing = [code for code in assess if code not in latest]
+    if missing:
+        errors.append(
+            "Còn thiếu đánh giá cho kỹ năng: "
+            + ", ".join(missing)
+            + "; trường skill phải là mã trong assess: "
+            + ", ".join(assess)
+        )
+        errors += [f"Kỹ năng '{u}': không có trong assess" for u in unknown]
+
+    skills = []
+    for i, sk in enumerate(latest.values(), start=1):
         where = f"Kỹ năng {i} ({sk.skill})"
-        if sk.skill not in assess:
-            errors.append(f"{where}: không có trong assess; chỉ đánh giá {', '.join(assess)}")
-            continue
-        if sk.skill in seen:
-            errors.append(f"{where}: kỹ năng này đã đánh giá ở trên")
-        seen.add(sk.skill)
         a, stats = assess[sk.skill], data["skills"][sk.skill]
         if sk.level not in a["allowed_levels"]:
             errors.append(
@@ -531,10 +561,6 @@ def check(raw: str, data: dict) -> tuple[dict | None, list[str]]:
                 "evidence": clean_evidence(sk.skill, sk.evidence, facts),
             }
         )
-    missing = [code for code in assess if code not in seen]
-    if missing:
-        errors.append("Còn thiếu đánh giá cho kỹ năng: " + ", ".join(missing))
-
     if not pred["reference_low"] <= lo <= hi <= pred["reference_high"]:
         errors.append(
             f"Dự đoán: khoảng {lo}-{hi} phải nằm trong {pred['reference_low']}-"
