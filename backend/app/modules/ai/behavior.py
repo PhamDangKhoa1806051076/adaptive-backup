@@ -19,7 +19,7 @@ from app.core.config import settings
 from app.models.ai import INSIGHT_KINDS, SEVERITIES, AiRun, BehaviorInsight
 from app.modules.profile.builder import build_profile
 
-PROMPT_VERSION = "behavior-v5"
+PROMPT_VERSION = "behavior-v6"
 # Ít hơn chừng này câu trả lời thì không gọi AI: chưa đủ dữ liệu để nhận xét cách học
 MIN_ANSWERS = 10
 MAX_INSIGHTS = 3
@@ -362,11 +362,34 @@ DAY_PART_KEY = {
 SENTENCE_RE = re.compile(r"(?<=[.!?])\s+")
 
 
+# Câu nêu điểm chưa tốt; khi không có tín hiệu nào thì những câu này là bịa
+CONCERN_RE = re.compile(r"\b(tuy nhiên|nhưng|làm giảm|ảnh hưởng)\b", re.IGNORECASE)
+NO_ISSUE_SUMMARY = "Chưa thấy điểm nào đáng lo trong cách học của bạn."
+REPEAT_RE = re.compile(r"\b(\w+) \1\b", re.IGNORECASE)
+REDUPLICATIONS = {"dần", "từ", "đều", "thường"}  # từ láy hợp lệ, giữ nguyên
+
+
+def drop_repeats(text: str) -> str:
+    """Bỏ từ bị lặp liền nhau ('vững vững'), trừ từ láy như 'dần dần'."""
+    return REPEAT_RE.sub(
+        lambda m: m.group(0) if m.group(1).lower() in REDUPLICATIONS else m.group(1), text
+    )
+
+
 def strip_advice(text: str) -> str:
     """Bỏ các câu khuyên ('nên', 'hãy'); nếu câu nào cũng là lời khuyên thì giữ nguyên."""
     sentences = [x for x in SENTENCE_RE.split(text.strip()) if x]
     kept = [x for x in sentences if not ADVICE_RE.search(x)]
     return " ".join(kept) if kept else text.strip()
+
+
+def tidy_summary(text: str, has_signals: bool) -> str:
+    """Làm sạch nhận xét chung: bỏ câu khuyên, từ lặp; không có tín hiệu thì bỏ câu chê."""
+    text = drop_repeats(strip_advice(text))
+    if has_signals:
+        return text
+    kept = [x for x in SENTENCE_RE.split(text) if x and not CONCERN_RE.search(x)]
+    return " ".join(kept) if kept else NO_ISSUE_SUMMARY
 
 
 def _day_part_errors(where: str, text: str, data: dict) -> list[str]:
@@ -458,9 +481,12 @@ def check(raw: str, data: dict) -> tuple[dict | None, list[str]]:
         errors.append("Còn thiếu nhận định cho loại có trong signals: " + ", ".join(missing))
     if errors:
         return None, errors
-    # Model 7B hay chêm lời khuyên vào nhận xét chung dù được dặn: code tự bỏ các câu đó
-    # (lời khuyên đã có trong suggestion của từng nhận định)
-    result.summary = strip_advice(result.summary)
+    # Model 7B hay chêm lời khuyên, hoặc chê dù không có tín hiệu, vào nhận xét chung dù được
+    # dặn: code tự bỏ các câu đó (lời khuyên đã có trong suggestion của từng nhận định)
+    result.summary = tidy_summary(result.summary, bool(by_kind))
+    for ins in result.insights:
+        ins.summary = drop_repeats(strip_advice(ins.summary))  # lời khuyên để ở suggestion
+        ins.suggestion = drop_repeats(ins.suggestion)
     return result.model_dump(), []
 
 

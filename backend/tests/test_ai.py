@@ -164,15 +164,33 @@ def test_check_keeps_overall_summary_descriptive_and_true(summary, expected):
 def test_check_strips_advice_from_overall_summary():
     raw = json.dumps(
         {
-            "insights": json.loads(_reply())["insights"],
+            "insights": json.loads(_reply(summary="45% câu quá nhanh. Hãy đọc kỹ đề."))["insights"],
             "summary": "Bạn học đều vào buổi tối. Tuy nhiên, bạn nên đọc kỹ đề! Hãy cố gắng nhé.",
         }
     )
     result, errors = behavior.check(raw, DATA)
     assert errors == []
     assert result["summary"] == "Bạn học đều vào buổi tối."
+    assert result["insights"][0]["summary"] == "45% câu quá nhanh."
     # Toàn câu khuyên thì giữ nguyên, không để trống
     assert behavior.strip_advice("Hãy học đều.") == "Hãy học đều."
+
+
+def test_summary_without_signals_drops_unfounded_concerns():
+    data = {k: v for k, v in DATA.items() if k != "signals"} | {"signals": []}
+    raw = json.dumps(
+        {
+            "insights": [],
+            "summary": "Bạn vững vững kỹ năng Danh từ. Tuy nhiên, bạn chỉ học 5 ngày trong tuần.",
+        }
+    )
+    result, errors = behavior.check(raw, data)
+    assert errors == []
+    assert result["summary"] == "Bạn vững kỹ năng Danh từ."
+    # Câu nào cũng chê thì thay bằng câu trung tính; có tín hiệu thì giữ câu nêu vấn đề
+    assert behavior.tidy_summary("Nhưng bạn học ít.", False) == behavior.NO_ISSUE_SUMMARY
+    assert behavior.tidy_summary("Nhưng bạn học ít.", True) == "Nhưng bạn học ít."
+    assert behavior.drop_repeats("Bạn tiến bộ dần dần.") == "Bạn tiến bộ dần dần."
 
 
 def test_check_allows_descriptive_summary():

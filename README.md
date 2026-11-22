@@ -24,7 +24,7 @@ Hiện có hai khóa mô phỏng: TOEIC (ngữ pháp Part 5) và SQL cơ bản. 
   - Hồ sơ người học (`/profile?course_id=`, giảng viên xem qua `/courses/{id}/learners/{user_id}/profile`): số liệu đã tính sẵn để AI đọc ở bước sau. Script `scripts/simulate_learners.py` tạo 9 học viên mẫu với các kiểu học khác nhau.
   - Khung gọi AI (LLM chạy local qua Ollama, mặc định `qwen2.5:7b`): mỗi lần gọi ghi một dòng `ai_runs`, chạy nền trong backend, kết quả được code kiểm lại (đúng mẫu JSON, bằng chứng là chỉ số có thật, không bịa số), sai thì cho AI sửa tối đa 2 lần, vẫn sai thì giữ kết quả cũ. Việc đầu tiên: phân tích hành vi sau mỗi phiên (code so chỉ số với mức tham khảo thành các tín hiệu, AI chọn, xếp mức độ, giải thích và gợi ý) (`/insights/behavior?course_id=`, xin phân tích lại `POST /insights/behavior/refresh`). `AI_PROVIDER=fake` chạy với AI giả khi không có Ollama.
   - Đánh giá năng lực, lộ trình, gia sư sẽ xây ở bước sau.
-- **Frontend**: giao diện luma: đăng nhập, tạo tài khoản, dashboard; trang Thư viện và Bài học tạm (Bài học đã ghi hành vi xem video, rời tab, treo màn hình, hoàn thành bài).
+- **Frontend**: giao diện luma: đăng nhập, tạo tài khoản, dashboard; trang Thư viện và Bài học tạm (Bài học đã ghi hành vi xem video, rời tab, treo màn hình, hoàn thành bài). Trang Hành vi học tập (`/hanh-vi`): nhận xét của AI kèm số liệu dẫn chứng, nút phân tích lại, số liệu hệ thống ghi nhận và các phiên làm bài gần đây.
 - **CI**: chưa bật.
 
 ## Yêu cầu môi trường

@@ -129,3 +129,91 @@ export interface LessonProgressOut {
   completed_at: string | null;
   completed_via: "video" | "manual" | null;
 }
+
+/* ---- Nhận xét của AI về cách học (khớp backend app/modules/ai/schemas.py) ---- */
+
+export type InsightSeverity = "low" | "medium" | "high";
+
+export interface InsightOut {
+  kind: string;
+  severity: InsightSeverity;
+  summary: string;
+  suggestion: string | null;
+  /** chỉ số trong hồ sơ → giá trị, vd. "activity.sessions.abandon_rate": 0.75 */
+  evidence: Record<string, number>;
+}
+
+export interface BehaviorAnalysisOut {
+  state: "none" | "insufficient_data" | "ready";
+  summary: string | null;
+  insights: InsightOut[];
+  generated_at: string | null;
+  model: string | null;
+  pending: boolean;
+  last_failed: boolean;
+}
+
+export interface RefreshOut {
+  queued: boolean;
+}
+
+/* ---- Hồ sơ học (backend app/modules/profile/builder.py), chỉ phần giao diện dùng ---- */
+
+export type DayPart = "sang" | "chieu" | "toi" | "khuya";
+
+export interface ProfileLesson {
+  lesson: string;
+  title: string;
+  state: "not_started" | "opened" | "completed";
+  watched_percent: number | null;
+}
+
+export interface ProfileSession {
+  date: string;
+  mode: string;
+  origin: string;
+  end: "submitted" | "abandoned" | "timeout" | "open";
+  total: number;
+  answered: number;
+  correct: number;
+  active_min: number;
+}
+
+export interface LearnerProfileOut {
+  generated_at: string;
+  activity: {
+    last_active: string | null;
+    days_since_last_active: number | null;
+    active_days_7d: number;
+    active_days_30d: number;
+    study_minutes_7d: number;
+    practice_minutes_7d: number;
+    video_minutes_7d: number;
+    sessions: {
+      total: number;
+      submitted: number;
+      abandoned: number;
+      timeout: number;
+      open: number;
+      abandon_rate: number | null;
+    };
+  };
+  behavior: {
+    window_days: number;
+    answers: number;
+    rapid_guess_rate: number | null;
+    skip_rate: number | null;
+    answer_change_rate: number | null;
+    hint_rate: number | null;
+    median_answer_sec: number | null;
+    practice_sessions: number;
+    focus_lost_per_session: number | null;
+    idle_per_session: number | null;
+    lesson_focus_lost: number;
+    lesson_idle: number;
+    time_of_day: Partial<Record<DayPart, number>>;
+  };
+  lessons: ProfileLesson[];
+  recent_sessions: ProfileSession[];
+  data_quality: { answers_total: number };
+}
