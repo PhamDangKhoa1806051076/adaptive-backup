@@ -26,3 +26,6 @@ data/raw/
 
 # Hồ sơ học viên mẫu sinh bằng scripts/simulate_learners.py --dump (đổi theo ngày chạy)
 data/sim_profiles/
+
+# Báo cáo chấm AI (scripts/eval_ai.py)
+data/ai_eval/
