@@ -23,8 +23,9 @@ Hiện có hai khóa mô phỏng: TOEIC (ngữ pháp Part 5) và SQL cơ bản. 
   - Thu thập hành vi: mục tiêu (`/courses/{id}/goal`), sự kiện và tiến độ bài học (`/lessons/{id}/events`, `/lessons/{id}/progress`), phiên làm bài (`/practice/sessions`: mở phiên, trả lời, ghi thao tác, nộp/bỏ dở; trả lời dưới 3 giây bị đánh dấu đoán mò). Học viên tự được ghi danh khi bắt đầu học một khóa.
   - Hồ sơ người học (`/profile?course_id=`, giảng viên xem qua `/courses/{id}/learners/{user_id}/profile`): số liệu đã tính sẵn để AI đọc ở bước sau. Script `scripts/simulate_learners.py` tạo 9 học viên mẫu với các kiểu học khác nhau.
   - Khung gọi AI (LLM chạy local qua Ollama, mặc định `qwen2.5:7b`): mỗi lần gọi ghi một dòng `ai_runs`, chạy nền trong backend, kết quả được code kiểm lại (đúng mẫu JSON, bằng chứng là chỉ số có thật, không bịa số), sai thì cho AI sửa tối đa 2 lần, vẫn sai thì giữ kết quả cũ. Việc đầu tiên: phân tích hành vi sau mỗi phiên (code so chỉ số với mức tham khảo thành các tín hiệu, AI chọn, xếp mức độ, giải thích và gợi ý) (`/insights/behavior?course_id=`, xin phân tích lại `POST /insights/behavior/refresh`). `AI_PROVIDER=fake` chạy với AI giả khi không có Ollama.
-  - Đánh giá năng lực, lộ trình, gia sư sẽ xây ở bước sau.
-- **Frontend**: giao diện luma: đăng nhập, tạo tài khoản, dashboard; trang Thư viện và Bài học tạm (Bài học đã ghi hành vi xem video, rời tab, treo màn hình, hoàn thành bài). Trang Hành vi học tập (`/hanh-vi`): nhận xét của AI kèm số liệu dẫn chứng, nút phân tích lại, số liệu hệ thống ghi nhận và các phiên làm bài gần đây.
+  - Đánh giá năng lực sau mỗi phiên nộp bài: code tính mức tham khảo của từng kỹ năng theo tỉ lệ đúng và một khoảng dự đoán % câu đúng cho phiên tới theo thống kê; AI chọn mức (lệch tối đa một bậc khi có xu hướng), kiểu lỗi chính, khoảng dự đoán nằm trong khoảng của code và giải thích. Khi nộp phiên kế tiếp, kết quả thật được ghi lại để so với dự đoán (`/insights/mastery?course_id=`, `POST /insights/mastery/refresh`).
+  - Lộ trình, gia sư sẽ xây ở bước sau.
+- **Frontend**: giao diện luma: đăng nhập, tạo tài khoản, dashboard; trang Thư viện và Bài học tạm (Bài học đã ghi hành vi xem video, rời tab, treo màn hình, hoàn thành bài). Trang Hành vi học tập (`/hanh-vi`): nhận xét của AI kèm số liệu dẫn chứng, nút phân tích lại, số liệu hệ thống ghi nhận và các phiên làm bài gần đây. Trang Năng lực (`/nang-luc`): mức từng kỹ năng kèm lý do, dự đoán phiên tới và lịch sử dự đoán so với kết quả thật.
 - **CI**: chưa bật.
 
 ## Yêu cầu môi trường
@@ -87,12 +88,14 @@ mật khẩu `sim12345`; `--dump` ghi hồ sơ từng người ra file JSON đ�
 python -m scripts.simulate_learners --dump ../data/sim_profiles
 ```
 
-Chấm AI phân tích hành vi trên 9 học viên mẫu (cần Ollama đang chạy và đã tải model; tắt backend
-trước khi chấm). Bảng kết quả in ra màn hình, bản chi tiết ghi vào `data/ai_eval/`:
+Chấm AI trên 9 học viên mẫu (cần Ollama đang chạy và đã tải model; tắt backend trước khi chấm).
+`--task behavior` (mặc định) chấm phân tích hành vi, `--task mastery` chấm đánh giá năng lực.
+Bảng kết quả in ra màn hình, bản chi tiết ghi vào `data/ai_eval/`:
 
 ```bash
 ollama pull qwen2.5:7b
 python -m scripts.eval_ai --models qwen2.5:7b qwen2.5:3b
+python -m scripts.eval_ai --task mastery --models qwen2.5:7b
 ```
 
 API mặc định chạy tại `http://localhost:8000` (Swagger UI tại `http://localhost:8000/docs`, kiểm tra trạng thái tại `http://localhost:8000/health`).

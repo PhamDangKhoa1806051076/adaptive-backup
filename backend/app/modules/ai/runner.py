@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.ai import AiRun
-from app.modules.ai import behavior
+from app.modules.ai import behavior, mastery
 from app.modules.ai.client import AiError, ChatClient, get_client
 
 RAW_KEEP = 2000  # giữ tối đa chừng này ký tự câu trả lời sai để xem lại
@@ -44,6 +44,16 @@ TASKS: dict[str, Task] = {
         check=behavior.check,
         save=behavior.save,
         fake_reply=behavior.fake_reply,
+    ),
+    "mastery": Task(
+        prompt_version=mastery.PROMPT_VERSION,
+        schema=mastery.SCHEMA,
+        build_input=mastery.build_input,
+        messages=mastery.messages,
+        fix_message=mastery.fix_message,
+        check=mastery.check,
+        save=mastery.save,
+        fake_reply=mastery.fake_reply,
     ),
 }
 

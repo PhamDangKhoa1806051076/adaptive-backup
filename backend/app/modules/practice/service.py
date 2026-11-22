@@ -20,6 +20,7 @@ from app.models.activity import (
 )
 from app.models.content import Lesson, Question, QuestionOption, Skill, Unit
 from app.models.user import User
+from app.modules.ai.predictions import record_actual
 from app.modules.ai.queue import enqueue
 from app.modules.enrollment import ensure_learning
 from app.modules.learning.service import event_time
@@ -386,8 +387,12 @@ def finish(
     now = _now(now)
     s = _open_session(db, user, session_id)
     _close(db, s, reason, now)
-    # Sau mỗi phiên, AI phân tích lại cách học (chạy nền)
+    # Sau mỗi phiên, AI phân tích lại cách học (chạy nền); phiên nộp bài thì đối chiếu dự đoán
+    # trước đó với kết quả thật và đánh giá lại năng lực
     enqueue(db, user.id, s.course_id, "behavior", "session_end")
+    if s.end_reason == "submitted":
+        record_actual(db, s)
+        enqueue(db, user.id, s.course_id, "mastery", "session_end")
     db.commit()
     attempts = db.scalars(select(Attempt).where(Attempt.session_id == s.id)).all()
     return SessionSummaryOut(

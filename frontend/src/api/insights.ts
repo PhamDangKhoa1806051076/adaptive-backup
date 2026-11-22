@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "./client";
-import type { BehaviorAnalysisOut, LearnerProfileOut, RefreshOut } from "./types";
+import type { BehaviorAnalysisOut, LearnerProfileOut, MasteryOut, RefreshOut } from "./types";
 
 export async function getBehaviorAnalysis(courseId: number): Promise<BehaviorAnalysisOut> {
   return (
@@ -49,5 +49,39 @@ export function useProfile(courseId: number | undefined) {
     queryKey: ["profile", courseId],
     queryFn: () => getProfile(courseId as number),
     enabled: courseId !== undefined,
+  });
+}
+
+export async function getMastery(courseId: number): Promise<MasteryOut> {
+  return (
+    await apiClient.get<MasteryOut>("/insights/mastery", { params: { course_id: courseId } })
+  ).data;
+}
+
+export async function refreshMastery(courseId: number): Promise<RefreshOut> {
+  return (
+    await apiClient.post<RefreshOut>("/insights/mastery/refresh", null, {
+      params: { course_id: courseId },
+    })
+  ).data;
+}
+
+/** Đánh giá năng lực mới nhất; khi đang chờ chạy thì hỏi lại mỗi 3 giây. */
+export function useMastery(courseId: number | undefined) {
+  return useQuery({
+    queryKey: ["mastery", courseId],
+    queryFn: () => getMastery(courseId as number),
+    enabled: courseId !== undefined,
+    refetchInterval: (query) => (query.state.data?.pending ? 3000 : false),
+  });
+}
+
+export function useRefreshMastery(courseId: number | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => refreshMastery(courseId as number),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["mastery", courseId] });
+    },
   });
 }

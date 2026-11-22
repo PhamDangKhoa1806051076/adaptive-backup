@@ -179,8 +179,20 @@ export interface ProfileSession {
   active_min: number;
 }
 
+export interface ProfileSkill {
+  skill: string;
+  name: string;
+  answers: number;
+  correct_rate: number | null;
+  recent_answers: number;
+  recent_correct_rate: number | null;
+  rapid_guesses_excluded: number;
+  frequent_wrong_choices: { question: string; chosen: string; times: number; why_wrong: string }[];
+}
+
 export interface LearnerProfileOut {
   generated_at: string;
+  skills: ProfileSkill[];
   activity: {
     last_active: string | null;
     days_since_last_active: number | null;
@@ -216,4 +228,40 @@ export interface LearnerProfileOut {
   lessons: ProfileLesson[];
   recent_sessions: ProfileSession[];
   data_quality: { answers_total: number };
+}
+
+/* ---- Đánh giá năng lực và dự đoán (khớp backend app/modules/ai/schemas.py) ---- */
+
+export type MasteryLevel = "not_started" | "attempted" | "familiar" | "proficient" | "mastered";
+export type Confidence = "low" | "medium" | "high" | "insufficient_data";
+export type MainError = "misconception" | "careless" | "guessing" | "none";
+
+export interface SkillAssessmentOut {
+  skill_id: number;
+  skill: string;
+  name: string;
+  level: MasteryLevel;
+  confidence: Confidence;
+  main_error: MainError;
+  reason: string;
+  evidence: Record<string, number>;
+}
+
+export interface PredictionOut {
+  low: number;
+  high: number;
+  reason: string;
+  created_at: string;
+  actual_percent: number | null;
+}
+
+export interface MasteryOut {
+  state: "none" | "insufficient_data" | "ready";
+  skills: SkillAssessmentOut[];
+  prediction: PredictionOut | null;
+  history: PredictionOut[];
+  generated_at: string | null;
+  model: string | null;
+  pending: boolean;
+  last_failed: boolean;
 }

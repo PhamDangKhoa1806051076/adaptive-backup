@@ -1,7 +1,4 @@
-import { useQueries } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { useSearchParams } from "react-router-dom";
-import { useCourses } from "../api/content";
 import { extractApiErrorMessage } from "../api/errors";
 import {
   getBehaviorAnalysis,
@@ -11,14 +8,15 @@ import {
 } from "../api/insights";
 import type {
   BehaviorAnalysisOut,
-  CourseOut,
   DayPart,
   InsightOut,
   InsightSeverity,
   LearnerProfileOut,
   ProfileSession,
 } from "../api/types";
-import { IconRefresh } from "../components/Icons";
+import { formatTime } from "../components/format";
+import { InsightPageShell, RerunButton } from "../components/InsightPage";
+import { useInsightCourse } from "../hooks/useInsightCourse";
 
 // Khớp backend app/modules/ai/behavior.py MIN_ANSWERS
 const MIN_ANSWERS = 10;
@@ -120,12 +118,6 @@ function describeMetric(
   return known
     ? { label: known.label, value: formatValue(value, known.format) }
     : { label: key, value: number.format(value) };
-}
-
-function formatTime(iso: string): string {
-  const d = new Date(iso);
-  const two = (n: number) => String(n).padStart(2, "0");
-  return `${two(d.getHours())}:${two(d.getMinutes())} ${two(d.getDate())}/${two(d.getMonth() + 1)}`;
 }
 
 function formatDay(isoDate: string): string {
@@ -245,15 +237,13 @@ function AnalysisPanel({
               : "AI đọc số liệu của bạn và nhận xét."}
           </p>
         </div>
-        <button
-          type="button"
+        <RerunButton
+          busy={busy}
+          disabled={courseId === undefined}
+          idleLabel={data?.state === "none" ? "Phân tích ngay" : "Phân tích lại"}
+          busyLabel="Đang phân tích…"
           onClick={() => refresh.mutate()}
-          disabled={courseId === undefined || busy}
-          className="inline-flex h-[40px] items-center gap-2 rounded-full bg-ink px-4 text-[13px] font-medium text-white transition hover:bg-black disabled:cursor-not-allowed disabled:bg-ink/50"
-        >
-          <IconRefresh size={16} className={busy ? "animate-spin" : ""} />
-          {busy ? "Đang phân tích…" : data?.state === "none" ? "Phân tích ngay" : "Phân tích lại"}
-        </button>
+        />
       </div>
 
       {refresh.error && (
@@ -521,32 +511,20 @@ function ObservedPanel({
 
 /* ---------------- Trang ---------------- */
 
-/** Khóa mở mặc định: ưu tiên khóa đã có nhận xét, rồi khóa đã thử phân tích, rồi khóa đầu tiên. */
-function useDefaultCourse(list: CourseOut[]): CourseOut | undefined {
-  const analyses = useQueries({
-    queries: list.map((c) => ({
-      queryKey: ["behavior-analysis", c.id],
-      queryFn: () => getBehaviorAnalysis(c.id),
-    })),
-  });
-  if (analyses.some((a) => a.isPending)) {
-    return undefined;
-  }
-  const state = (i: number) => analyses[i].data?.state ?? "none";
+export function BehaviorPage() {
+  const picker = useInsightCourse("behavior-analysis", getBehaviorAnalysis);
   return (
-    list.find((_, i) => state(i) === "ready") ??
-    list.find((_, i) => state(i) !== "none") ??
-    list[0]
+    <InsightPageShell
+      title="Hành vi học tập"
+      description="Hệ thống ghi lại cách bạn học, AI nhận xét để bạn điều chỉnh."
+      picker={picker}
+    >
+      {(course) => <BehaviorContent courseId={course.id} />}
+    </InsightPageShell>
   );
 }
 
-export function BehaviorPage() {
-  const courses = useCourses();
-  const [params, setParams] = useSearchParams();
-  const list = courses.data ?? [];
-  const fallback = useDefaultCourse(list);
-  const selected = list.find((c) => String(c.id) === params.get("khoa")) ?? fallback;
-  const courseId = selected?.id;
+function BehaviorContent({ courseId }: { courseId: number }) {
   const profile = useProfile(courseId);
   const analysis = useBehaviorAnalysis(courseId);
   const flagged = new Set(
@@ -554,64 +532,21 @@ export function BehaviorPage() {
       ? analysis.data.insights.flatMap((i) => Object.keys(i.evidence))
       : []
   );
-
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[24px] font-medium text-ink">Hành vi học tập</h1>
-          <p className="mt-1 text-[13px] text-muted">
-            Hệ thống ghi lại cách bạn học, AI nhận xét để bạn điều chỉnh.
-          </p>
-        </div>
-        {list.length > 1 && (
-          <div className="flex flex-wrap gap-2" role="tablist" aria-label="Chọn khóa học">
-            {list.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                role="tab"
-                aria-selected={c.id === courseId}
-                onClick={() => setParams({ khoa: String(c.id) }, { replace: true })}
-                className={`h-[38px] max-w-[260px] truncate rounded-full px-4 text-[13px] transition ${
-                  c.id === courseId
-                    ? "bg-ink font-medium text-white"
-                    : "bg-white text-ink hover:bg-brand-soft"
-                }`}
-              >
-                {c.title}
-              </button>
-            ))}
-          </div>
-        )}
+    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_362px]">
+      <div className="min-w-0 space-y-6">
+        <AnalysisPanel courseId={courseId} profile={profile.data} />
+        {profile.data && <RecentSessions sessions={profile.data.recent_sessions} />}
       </div>
-
-      {(courses.isPending || (list.length > 0 && !selected)) && (
-        <div className="h-60 animate-pulse rounded-[22px] bg-white" />
-      )}
-      {!courses.isPending && list.length === 0 && (
-        <Panel className="px-6 py-10 text-center text-[14px] text-muted">
-          {courses.error ? "Không tải được danh sách khóa học." : "Chưa có khóa học nào."}
-        </Panel>
-      )}
-
-      {selected && (
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_362px]">
-          <div className="min-w-0 space-y-6">
-            <AnalysisPanel courseId={courseId} profile={profile.data} />
-            {profile.data && <RecentSessions sessions={profile.data.recent_sessions} />}
-          </div>
-          <div className="min-w-0">
-            {profile.isPending && <div className="h-96 animate-pulse rounded-[22px] bg-white" />}
-            {profile.error && (
-              <Panel className="px-6 py-8 text-center text-[14px] text-muted">
-                {extractApiErrorMessage(profile.error, "Không tải được số liệu.")}
-              </Panel>
-            )}
-            {profile.data && <ObservedPanel profile={profile.data} flagged={flagged} />}
-          </div>
-        </div>
-      )}
+      <div className="min-w-0">
+        {profile.isPending && <div className="h-96 animate-pulse rounded-[22px] bg-white" />}
+        {profile.error && (
+          <Panel className="px-6 py-8 text-center text-[14px] text-muted">
+            {extractApiErrorMessage(profile.error, "Không tải được số liệu.")}
+          </Panel>
+        )}
+        {profile.data && <ObservedPanel profile={profile.data} flagged={flagged} />}
+      </div>
     </div>
   );
 }

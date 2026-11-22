@@ -17,6 +17,17 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.ai import INSIGHT_KINDS, SEVERITIES, AiRun, BehaviorInsight
+from app.modules.ai.checks import (
+    SENTENCE_RE,
+    allowed_numbers,
+    day_part_errors,
+    drop_repeats,
+    evidence_errors,
+    flatten,
+    numbers,
+    strip_advice,
+    text_errors,
+)
 from app.modules.profile.builder import build_profile
 
 PROMPT_VERSION = "behavior-v6"
@@ -311,76 +322,9 @@ def fix_message(errors: list[str]) -> str:
 # --- Hậu kiểm --------------------------------------------------------------------------------
 
 
-def flatten(data, prefix: str = "") -> dict[str, object]:
-    """{"a": {"b": 1}, "c": [2]} -> {"a.b": 1, "c.0": 2}"""
-    out: dict[str, object] = {}
-    if isinstance(data, dict):
-        for k, v in data.items():
-            out.update(flatten(v, f"{prefix}{k}."))
-    elif isinstance(data, list):
-        for i, v in enumerate(data):
-            out.update(flatten(v, f"{prefix}{i}."))
-    else:
-        out[prefix[:-1]] = data
-    return out
-
-
-DATE_RE = re.compile(r"\d{4}-\d{1,2}-\d{1,2}|\d{1,2}/\d{1,2}(?:/\d{2,4})?")
-NUMBER_RE = re.compile(r"\d+(?:[.,]\d+)?")
-FREE_NUMBERS = {0, 1, 2, 3, 4, 5}  # đếm nhỏ ("2 phiên ngắn", "Part 5") không cần đối chiếu
-
-
-def _numbers(text: str) -> list[float]:
-    text = DATE_RE.sub(" ", text)
-    return [float(n.replace(",", ".")) for n in NUMBER_RE.findall(text)]
-
-
-def _allowed_numbers(data: dict) -> set[float]:
-    """Mọi số xuất hiện trong hồ sơ, kèm dạng làm tròn và dạng phần trăm của tỉ lệ."""
-    allowed = set(FREE_NUMBERS)
-    for v in _numbers(json.dumps(data, ensure_ascii=False)):
-        allowed |= {v, round(v), round(v, 1)}
-        if 0 < v <= 1:
-            pct = v * 100
-            allowed |= {round(pct), round(pct, 1), round(100 - pct), round(100 - pct, 1)}
-    return allowed
-
-
-EMOJI_RE = re.compile("[\U0001f000-\U0001faff\u2600-\u27bf]")
-LABEL_RE = re.compile(r"suggestion\s*:|gợi ý\s*:", re.IGNORECASE)
-ADVICE_RE = re.compile(r"(?<!trở )\bnên\b|\bhãy\b", re.IGNORECASE)
-DAY_PART_RE = re.compile(r"buổi (sáng|chiều|tối)|\b(khuya|ban đêm)\b", re.IGNORECASE)
-DAY_PART_KEY = {
-    "sáng": "sang",
-    "chiều": "chieu",
-    "tối": "toi",
-    "khuya": "khuya",
-    "ban đêm": "khuya",
-}
-
-
-SENTENCE_RE = re.compile(r"(?<=[.!?])\s+")
-
-
 # Câu nêu điểm chưa tốt; khi không có tín hiệu nào thì những câu này là bịa
 CONCERN_RE = re.compile(r"\b(tuy nhiên|nhưng|làm giảm|ảnh hưởng)\b", re.IGNORECASE)
 NO_ISSUE_SUMMARY = "Chưa thấy điểm nào đáng lo trong cách học của bạn."
-REPEAT_RE = re.compile(r"\b(\w+) \1\b", re.IGNORECASE)
-REDUPLICATIONS = {"dần", "từ", "đều", "thường"}  # từ láy hợp lệ, giữ nguyên
-
-
-def drop_repeats(text: str) -> str:
-    """Bỏ từ bị lặp liền nhau ('vững vững'), trừ từ láy như 'dần dần'."""
-    return REPEAT_RE.sub(
-        lambda m: m.group(0) if m.group(1).lower() in REDUPLICATIONS else m.group(1), text
-    )
-
-
-def strip_advice(text: str) -> str:
-    """Bỏ các câu khuyên ('nên', 'hãy'); nếu câu nào cũng là lời khuyên thì giữ nguyên."""
-    sentences = [x for x in SENTENCE_RE.split(text.strip()) if x]
-    kept = [x for x in sentences if not ADVICE_RE.search(x)]
-    return " ".join(kept) if kept else text.strip()
 
 
 def tidy_summary(text: str, has_signals: bool) -> str:
@@ -390,29 +334,6 @@ def tidy_summary(text: str, has_signals: bool) -> str:
         return text
     kept = [x for x in SENTENCE_RE.split(text) if x and not CONCERN_RE.search(x)]
     return " ".join(kept) if kept else NO_ISSUE_SUMMARY
-
-
-def _day_part_errors(where: str, text: str, data: dict) -> list[str]:
-    """Buổi học được nhắc tới phải có câu trả lời trong behavior.time_of_day."""
-    counts = data.get("behavior", {}).get("time_of_day", {})
-    errors = []
-    for m in DAY_PART_RE.finditer(text):
-        word = (m.group(1) or m.group(2)).lower()
-        if not counts.get(DAY_PART_KEY[word]):
-            errors.append(
-                f"{where}: hồ sơ không có câu nào làm vào buổi {word} "
-                f"(behavior.time_of_day = {json.dumps(counts, ensure_ascii=False)})"
-            )
-    return errors
-
-
-def _text_errors(where: str, text: str) -> list[str]:
-    errors = []
-    if EMOJI_RE.search(text):
-        errors.append(f"{where}: không dùng emoji")
-    if LABEL_RE.search(text):
-        errors.append(f"{where}: không chèn nhãn 'Suggestion:'/'Gợi ý:' vào câu chữ")
-    return errors
 
 
 def check(raw: str, data: dict) -> tuple[dict | None, list[str]]:
@@ -429,7 +350,7 @@ def check(raw: str, data: dict) -> tuple[dict | None, list[str]]:
     errors: list[str] = []
     by_kind = _signal_metrics(data)
     facts = flatten(data)
-    allowed = _allowed_numbers(data)
+    allowed = allowed_numbers(data)
     seen: set[str] = set()
     for i, ins in enumerate(result.insights, start=1):
         where = f"Nhận định {i}"
@@ -441,19 +362,7 @@ def check(raw: str, data: dict) -> tuple[dict | None, list[str]]:
         if ins.kind in seen:
             errors.append(f"{where}: loại '{ins.kind}' đã dùng ở nhận định trước")
         seen.add(ins.kind)
-        for ev in ins.evidence:
-            if ev.metric not in facts:
-                errors.append(f"{where}: chỉ số '{ev.metric}' không có trong hồ sơ")
-                continue
-            actual = facts[ev.metric]
-            if not isinstance(actual, int | float) or isinstance(actual, bool):
-                errors.append(f"{where}: '{ev.metric}' không phải chỉ số dạng số")
-            elif 0 < actual <= 1 and abs(actual * 100 - ev.value) <= 1:
-                ev.value = actual  # AI ghi tỉ lệ dạng phần trăm (51 thay vì 0.51): chuẩn hoá lại
-            elif abs(actual - ev.value) > 0.011:
-                errors.append(
-                    f"{where}: '{ev.metric}' trong hồ sơ là {actual}, không phải {ev.value:g}"
-                )
+        errors += evidence_errors(where, ins.evidence, facts)
         if ins.kind not in by_kind:
             allowed_kinds = ", ".join(sorted(by_kind)) or "không loại nào (insights phải rỗng)"
             errors.append(
@@ -465,17 +374,17 @@ def check(raw: str, data: dict) -> tuple[dict | None, list[str]]:
                 f"{where}: evidence của loại '{ins.kind}' phải gồm một trong các chỉ số "
                 + ", ".join(f"'{m}'" for m in by_kind[ins.kind])
             )
-        for n in _numbers(ins.summary):
+        for n in numbers(ins.summary):
             if n not in allowed:
                 errors.append(f"{where}: con số {n:g} trong summary không có trong hồ sơ")
-        errors += _text_errors(f"{where} (summary)", ins.summary)
-        errors += _day_part_errors(f"{where} (summary)", ins.summary, data)
-        errors += _text_errors(f"{where} (suggestion)", ins.suggestion)
-    for n in _numbers(result.summary):
+        errors += text_errors(f"{where} (summary)", ins.summary)
+        errors += day_part_errors(f"{where} (summary)", ins.summary, data)
+        errors += text_errors(f"{where} (suggestion)", ins.suggestion)
+    for n in numbers(result.summary):
         if n not in allowed:
             errors.append(f"summary chung: con số {n:g} không có trong hồ sơ")
-    errors += _text_errors("summary chung", result.summary)
-    errors += _day_part_errors("summary chung", result.summary, data)
+    errors += text_errors("summary chung", result.summary)
+    errors += day_part_errors("summary chung", result.summary, data)
     missing = sorted(set(by_kind) - seen)
     if missing and len(seen & set(by_kind)) < min(MAX_INSIGHTS, len(by_kind)):
         errors.append("Còn thiếu nhận định cho loại có trong signals: " + ", ".join(missing))

@@ -27,3 +27,35 @@ class BehaviorAnalysisOut(BaseModel):
 
 class RefreshOut(BaseModel):
     queued: bool
+
+
+class SkillAssessmentOut(BaseModel):
+    skill_id: int
+    skill: str
+    name: str
+    level: str
+    confidence: str
+    main_error: str
+    reason: str
+    evidence: dict[str, float]
+
+
+class PredictionOut(BaseModel):
+    low: int
+    high: int
+    reason: str
+    created_at: datetime
+    # Có khi phiên kế tiếp đã nộp bài
+    actual_percent: int | None = None
+
+
+class MasteryOut(BaseModel):
+    state: Literal["none", "insufficient_data", "ready"]
+    skills: list[SkillAssessmentOut] = []
+    prediction: PredictionOut | None = None
+    # Các dự đoán trước đã có kết quả thật, mới nhất trước
+    history: list[PredictionOut] = []
+    generated_at: datetime | None = None
+    model: str | None = None
+    pending: bool = False
+    last_failed: bool = False
