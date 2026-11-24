@@ -32,6 +32,7 @@ Hiện có hai khóa mô phỏng: TOEIC (ngữ pháp Part 5) và SQL cơ bản. 
 - **Python 3.14** (đồng bộ với `.venv` và CI; `backend/pyproject.toml` khai báo tối thiểu `>=3.12`)
 - **Node.js 22** và `npm` (đồng bộ với CI; `frontend/README.md` hỗ trợ Node.js `20.19+` hoặc `22.12+`)
 - **PostgreSQL** (CI sử dụng `postgres:16`)
+- **Ollama** để chạy AI local (máy có hoặc không có card rời đều được, xem mục 3). Chưa cài thì đặt `AI_PROVIDER=fake` trong `backend/.env` để dùng AI giả
 
 ## Cách chạy từ đầu
 
@@ -104,7 +105,37 @@ python -m scripts.eval_ai --edge --compare-rules --repeat 3
 
 API mặc định chạy tại `http://localhost:8000` (Swagger UI tại `http://localhost:8000/docs`, kiểm tra trạng thái tại `http://localhost:8000/health`).
 
-### 3. Chạy Frontend
+### 3. Cài Ollama (AI chạy local)
+
+Backend gọi model qua HTTP API của Ollama (`OLLAMA_URL`, mặc định `http://127.0.0.1:11434`). Cách
+cài giống nhau trên mọi máy: Ollama tự dùng card NVIDIA nếu có, không có thì chạy bằng CPU. Phần
+khác nhau giữa các máy chỉ nằm trong `backend/.env` của từng người (file này không đẩy lên GitHub).
+
+1. Cài Ollama:
+   - Linux: `curl -fsSL https://ollama.com/install.sh | sh`. Máy có card NVIDIA cần có driver
+     trước (kiểm tra bằng `nvidia-smi`).
+   - Windows, macOS: tải ở https://ollama.com/download.
+2. Kiểm tra, tải model và đo tốc độ (trong `backend/`, đã kích hoạt `.venv`):
+
+   ```bash
+   python -m scripts.setup_ai                     # model trong AI_MODEL (mặc định qwen2.5:7b)
+   python -m scripts.setup_ai --model qwen2.5:3b  # thử model nhỏ hơn
+   ```
+
+   Script tự tải model nếu thiếu (`qwen2.5:7b` khoảng 4,7 GB, `qwen2.5:3b` khoảng 1,9 GB), gọi thử
+   một lần, báo model chạy trên card hay CPU, ước thời gian một lần phân tích hành vi, rồi in các
+   dòng nên ghi vào `backend/.env`.
+
+| Máy | `AI_MODEL` | Ghi chú |
+|---|---|---|
+| Có card NVIDIA từ 8 GB (vd GTX 1080) | `qwen2.5:7b` (mặc định) | Giữ cấu hình mặc định |
+| Chỉ CPU, RAM từ 16 GB | `qwen2.5:3b`, hoặc `qwen2.5:7b` nếu chịu chờ | 7b mất vài phút mỗi lần, tăng `AI_TIMEOUT_SEC` theo gợi ý của script |
+| Chỉ CPU, RAM 8 GB | `qwen2.5:3b` | |
+
+Kết quả chấm AI (`scripts.eval_ai`) đưa vào báo cáo nên chạy trên máy có card với `qwen2.5:7b`;
+máy chỉ có CPU dùng model nhỏ để phát triển hằng ngày.
+
+### 4. Chạy Frontend
 
 Mở terminal mới tại thư mục gốc repository:
 
@@ -117,7 +148,7 @@ npm run dev
 
 Mặc định `frontend/.env.example` trỏ `VITE_API_URL=http://localhost:8000` và dev server chạy tại `http://localhost:5173` (đã nằm trong `CORS_ORIGINS` mặc định của backend).
 
-### 4. Kiểm tra nhanh
+### 5. Kiểm tra nhanh
 
 **Backend** (trong thư mục `backend/`, đã kích hoạt `.venv` và có PostgreSQL đang chạy với cả `edu_dev` và `edu_test`):
 
