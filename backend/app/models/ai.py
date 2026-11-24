@@ -43,6 +43,9 @@ INSIGHT_KINDS = (
     "abandoning",
     "skipping_video",
     "irregular",
+    "distracted",
+    "slow_pace",
+    "inactive",
     "other",
 )
 SEVERITIES = ("low", "medium", "high")

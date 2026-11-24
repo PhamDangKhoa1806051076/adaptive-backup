@@ -21,6 +21,7 @@ from app.models.activity import (
 )
 from app.models.content import Lesson, Question, QuestionOption, Skill, Unit
 from app.models.user import User
+from app.modules.ai.queue import enqueue
 from app.modules.enrollment import ensure_learning, published_course
 from app.modules.learning.service import event_time
 from app.modules.practice.schemas import (
@@ -417,6 +418,8 @@ def finish(
     now = _now(now)
     s = _open_session(db, user, session_id, now)
     attempts = _close(db, s, reason, now)
+    # Sau mỗi phiên, AI phân tích lại cách học (chạy nền)
+    enqueue(db, user.id, s.course_id, "behavior", "session_end")
     db.commit()
     return SessionSummaryOut(
         id=s.id,
