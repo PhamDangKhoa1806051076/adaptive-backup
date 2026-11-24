@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -40,6 +41,7 @@ from app.models.content import (
     Unit,
 )
 from app.models.user import Enrollment, User
+from app.modules.content.course_config import CourseConfig
 
 DATA_DIR = Path(__file__).resolve().parents[2] / "data" / "courses"
 CODE_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
@@ -72,6 +74,7 @@ class CourseData:
     questions: list[dict[str, Any]]
     passages: list[dict[str, Any]] = field(default_factory=list)
     bodies: dict[str, str] = field(default_factory=dict)  # mã bài → markdown
+    config: dict[str, Any] = field(default_factory=dict)  # khối ai trong course.json
 
 
 def _load_json(path: Path) -> Any:
@@ -110,6 +113,9 @@ def load_course(course_dir: Path) -> CourseData:
     if c.get("status", "published") not in COURSE_STATUSES:
         raise ValueError(f"{name}: status phải là một trong {COURSE_STATUSES}")
 
+    data.config = _course_config(name, c)
+    error_codes = set(data.config.get("ai", {}).get("errors", {}))
+
     skill_codes = [s.get("code") for s in data.skills]
     for code in skill_codes:
         _check_code(code, f"{name}/skills.json")
@@ -144,8 +150,35 @@ def load_course(course_dir: Path) -> CourseData:
 
     for q in data.questions:
         _check_question(name, q, set(skill_codes), set(lesson_codes), set(passage_codes))
+        _check_error_codes(name, q, error_codes)
     _unique([q["code"] for q in data.questions], f"{name}: câu hỏi")
     return data
+
+
+def _course_config(name: str, course: dict[str, Any]) -> dict[str, Any]:
+    """Khối `ai` tùy chọn trong course.json, đã kiểm; không khai báo thì {}."""
+    if "ai" not in course:
+        return {}
+    try:
+        config = CourseConfig.model_validate({"ai": course["ai"]})
+    except ValidationError as e:
+        first = e.errors()[0]
+        where = ".".join(map(str, first["loc"]))
+        raise ValueError(
+            f"{name}/course.json: cấu hình {where} không hợp lệ ({first['msg']})"
+        ) from e
+    return config.model_dump(exclude_unset=True)
+
+
+def _check_error_codes(name: str, q: dict[str, Any], error_codes: set[str]) -> None:
+    for o in q["options"]:
+        code = o.get("error_code")
+        if code is None:
+            continue
+        if o.get("correct"):
+            raise ValueError(f"{name}: câu {q['code']} gắn error_code cho phương án đúng")
+        if code not in error_codes:
+            raise ValueError(f"{name}: câu {q['code']} có error_code lạ '{code}'")
 
 
 def _check_prerequisites(name: str, skills: list[dict[str, Any]]) -> None:
@@ -260,6 +293,7 @@ def write_course(db: Session, data: CourseData) -> Course:
             "title": c["title"],
             "description": c.get("description"),
             "status": c.get("status", "published"),
+            "config": data.config,
         },
     )
     db.flush()
@@ -382,6 +416,7 @@ def write_course(db: Session, data: CourseData) -> Course:
                     "content": o["text"],
                     "is_correct": bool(o["correct"]),
                     "rationale": o["rationale"],
+                    "error_code": o.get("error_code"),
                 },
             )
     db.flush()

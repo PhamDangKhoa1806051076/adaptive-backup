@@ -68,14 +68,23 @@ class AiRun(Base):
         check_in("status", AI_RUN_STATUSES, "ck_ai_runs_status"),
         CheckConstraint("retries >= 0", name="ck_ai_runs_retries"),
         Index("ix_ai_runs_user_id_task_created_at", "user_id", "task", "created_at"),
-        # Không chạy chồng khi người học nộp nhiều bài liên tiếp
+        # Nộp nhiều bài liên tiếp thì chỉ một việc chờ; việc chờ được phép nối sau việc đang chạy
         Index(
-            "uq_ai_runs_pending",
+            "uq_ai_runs_queued",
             "user_id",
             "course_id",
             "task",
             unique=True,
-            postgresql_where=text("status IN ('queued', 'running')"),
+            postgresql_where=text("status = 'queued'"),
+        ),
+        # và không bao giờ chạy hai việc cùng loại song song
+        Index(
+            "uq_ai_runs_running",
+            "user_id",
+            "course_id",
+            "task",
+            unique=True,
+            postgresql_where=text("status = 'running'"),
         ),
     )
 

@@ -99,3 +99,22 @@ def test_ai_run_queue_blocks_duplicate_pending_task(db):
     db.add(AiRun(user_id=user.id, course_id=course.id, task="mastery", trigger="test_submit"))
     with pytest.raises(IntegrityError):
         db.flush()
+
+
+def test_ai_queue_allows_one_waiting_after_one_running(db):
+    user = _user(db)
+    course = Course(code="c9", title="C9", status="published")
+    db.add(course)
+    db.flush()
+
+    def run(status):
+        return AiRun(
+            user_id=user.id, course_id=course.id, task="behavior", trigger="x", status=status
+        )
+
+    db.add_all([run("running"), run("queued"), run("ok"), run("ok")])
+    db.flush()
+    for status in ("running", "queued"):
+        with pytest.raises(IntegrityError), db.begin_nested():
+            db.add(run(status))
+            db.flush()

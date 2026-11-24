@@ -19,6 +19,7 @@ from sqlalchemy import (
     UniqueConstraint,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db import Base
@@ -41,6 +42,8 @@ class Course(Base):
     title: Mapped[str] = mapped_column(String(200))
     description: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str] = mapped_column(Text, default="draft", server_default=text("'draft'"))
+    # Cấu hình riêng của khóa (modules/content/course_config.py); {} là dùng mặc định
+    config: Mapped[dict] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))
     created_at: Mapped[datetime] = created_at_column()
 
     units: Mapped[list["Unit"]] = relationship(back_populates="course", order_by="Unit.position")
@@ -242,5 +245,7 @@ class QuestionOption(Base):
     is_correct: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     # Vì sao đúng hoặc sai; với phương án nhiễu là lỗi tư duy khiến người học chọn nó
     rationale: Mapped[str] = mapped_column(Text)
+    # Mã lỗi tư duy của phương án sai (danh mục ở courses.config); chưa gắn thì null
+    error_code: Mapped[str | None] = mapped_column(String(50))
 
     question: Mapped[Question] = relationship(back_populates="options")

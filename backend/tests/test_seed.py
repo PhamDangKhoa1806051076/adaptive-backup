@@ -18,7 +18,10 @@ from app.models.content import (
     Unit,
 )
 from app.models.user import Enrollment, User
+from app.modules.ai.thresholds import DEFAULT_THRESHOLDS, thresholds_for
+from app.modules.content.course_config import parse_course_config
 from scripts import seed
+from tests.support.big_course import write_big_course
 
 
 def test_data_files_are_valid():
@@ -163,3 +166,84 @@ def test_invalid_data_is_rejected_before_writing(db, data_copy, file, change, me
     with pytest.raises(ValueError, match=message):
         seed.seed(db, data_copy)
     assert db.scalar(select(func.count()).select_from(Course)) == 0
+
+
+# --- Cấu hình theo khóa ------------------------------------------------------------------------
+
+AI_BLOCK = {
+    "subject": "luyện thi TOEIC Part 5",
+    "rapid_guess_ms": 2000,
+    "behavior_thresholds": {"slow_sec": 75},
+    "errors": {"wrong_pos": "Nhầm từ loại"},
+}
+
+
+def test_current_courses_have_no_config_and_use_defaults(db):
+    seed.seed(db, demo_users=False)
+    assert set(db.scalars(select(Course.code))) == {"toeic", "sql"}
+    for course in db.scalars(select(Course)):
+        assert course.config == {}
+        assert thresholds_for(parse_course_config(course.config).ai) == DEFAULT_THRESHOLDS
+
+
+def test_big_course_with_config_loads_without_code_changes(db, tmp_path):
+    write_big_course(tmp_path, ai=AI_BLOCK)
+    seed.seed(db, tmp_path)
+    course = db.scalar(select(Course).where(Course.code == "lon"))
+    assert course.config == {"ai": AI_BLOCK}
+    t = thresholds_for(parse_course_config(course.config).ai)
+    assert (t.slow_sec, t.rush_sec) == (75, DEFAULT_THRESHOLDS.rush_sec)
+    coded = db.scalar(
+        select(func.count())
+        .select_from(QuestionOption)
+        .where(QuestionOption.error_code.is_not(None))
+    )
+    assert coded == 360
+    # Bỏ khai báo rồi nạp lại thì trở về mặc định
+    _edit(tmp_path / "lon" / "course.json", lambda c: {k: c[k] for k in c if k != "ai"})
+    _edit(
+        tmp_path / "lon" / "questions.json",
+        lambda qs: [
+            {**q, "options": [{k: o[k] for k in o if k != "error_code"} for o in q["options"]]}
+            for q in qs
+        ],
+    )
+    seed.seed(db, tmp_path)
+    db.expire_all()
+    assert db.scalar(select(Course.config).where(Course.code == "lon")) == {}
+
+
+@pytest.mark.parametrize(
+    ("ai", "message"),
+    [
+        ({"subjct": "gõ sai"}, "ai.subjct"),
+        ({"behavior_thresholds": {"slow_secs": 70}}, "slow_secs"),
+        ({"behavior_thresholds": {"rapid_guess_rate": 3}}, "rapid_guess_rate"),
+        ({"rapid_guess_ms": 5}, "rapid_guess_ms"),
+        ({"errors": {"Mã Sai": "x"}}, "errors"),
+        ("không phải khối", "ai"),
+    ],
+)
+def test_wrong_config_is_rejected(db, tmp_path, ai, message):
+    write_big_course(tmp_path)
+    _edit(tmp_path / "lon" / "course.json", lambda c: {**c, "ai": ai})
+    with pytest.raises(ValueError, match=message):
+        seed.seed(db, tmp_path)
+    assert db.scalar(select(func.count()).select_from(Course)) == 0
+
+
+@pytest.mark.parametrize(("option", "message"), [(1, "error_code lạ"), (0, "phương án đúng")])
+def test_wrong_error_code_is_rejected(db, tmp_path, option, message):
+    write_big_course(tmp_path, ai=AI_BLOCK)
+
+    def change(qs):
+        qs[0]["options"][option]["error_code"] = "khong_co" if option else "wrong_pos"
+        return qs
+
+    _edit(tmp_path / "lon" / "questions.json", change)
+    with pytest.raises(ValueError, match=message):
+        seed.seed(db, tmp_path)
+
+
+def test_broken_config_in_database_falls_back_to_default():
+    assert parse_course_config({"ai": {"la": 1}}) == parse_course_config(None)

@@ -10,6 +10,7 @@ from app.models.user import User
 from app.modules.practice import service as practice_service
 from app.modules.practice.schemas import AnswerIn, StartSessionIn
 from app.modules.profile.builder import build_profile
+from app.modules.profile.fingerprint import data_fingerprint
 from scripts import seed, simulate_learners
 
 
@@ -394,3 +395,12 @@ def test_passage_questions_have_their_own_median(db, auth, me):
     assert b["median_answer_sec_passage"] == 20.0
     # Khóa không có video thì không có số liệu xem video
     assert b["left_lessons"] == 0 and b["left_lessons_watched_percent"] is None
+
+
+def test_fingerprint_changes_with_new_data_and_with_the_day(db, toeic, me):
+    first = data_fingerprint(db, me.id, toeic.id, NOW)
+    assert data_fingerprint(db, me.id, toeic.id, NOW + timedelta(hours=1)) == first
+    assert data_fingerprint(db, me.id, toeic.id, NOW + timedelta(days=1)) != first
+    assert data_fingerprint(db, me.id, toeic.id, NOW, "model-khac") != first
+    _do_session(db, me, toeic, NOW - timedelta(days=1), [(9000, True)])
+    assert data_fingerprint(db, me.id, toeic.id, NOW) != first

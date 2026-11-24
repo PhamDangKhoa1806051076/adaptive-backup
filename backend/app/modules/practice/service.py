@@ -19,9 +19,10 @@ from app.models.activity import (
     PracticeSession,
     PracticeSessionQuestion,
 )
-from app.models.content import Lesson, Question, QuestionOption, Skill, Unit
+from app.models.content import Course, Lesson, Question, QuestionOption, Skill, Unit
 from app.models.user import User
 from app.modules.ai.queue import enqueue
+from app.modules.content.course_config import parse_course_config
 from app.modules.enrollment import ensure_learning, published_course
 from app.modules.learning.service import event_time
 from app.modules.practice.schemas import (
@@ -338,6 +339,12 @@ def _in_session(db: Session, s: PracticeSession, question_id: int) -> bool:
     )
 
 
+def _rapid_guess_ms(db: Session, course_id: int) -> int:
+    """Ngưỡng đoán mò: khóa khai báo riêng (khối ai trong course.json) hoặc mặc định."""
+    config = db.scalar(select(Course.config).where(Course.id == course_id))
+    return parse_course_config(config).ai.rapid_guess_ms or settings.RAPID_GUESS_MS
+
+
 def answer(
     db: Session, user: User, session_id: int, data: AnswerIn, now: datetime | None = None
 ) -> AnswerResultOut:
@@ -373,7 +380,7 @@ def answer(
         time_spent_ms=data.time_spent_ms,
         answer_changes=data.answer_changes,
         used_hint=data.used_hint,
-        is_rapid_guess=chosen is not None and data.time_spent_ms < settings.RAPID_GUESS_MS,
+        is_rapid_guess=chosen is not None and data.time_spent_ms < _rapid_guess_ms(db, s.course_id),
         answered_at=now,
     )
     db.add(a)
