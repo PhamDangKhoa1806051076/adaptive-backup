@@ -17,6 +17,7 @@ xem AI nhận định có đúng không.
 import argparse
 import json
 import random
+from collections import defaultdict
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
@@ -28,7 +29,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.db import SessionLocal
 from app.core.security import hash_password
-from app.models.activity import LessonProgress
+from app.models.activity import LearnerGoal, LearningEvent, LessonProgress, PracticeSession
 from app.models.content import Course, Lesson, LessonSkill, QuestionOption, Skill, Unit
 from app.models.user import Enrollment, User
 from app.modules.learning import service as learning
@@ -66,6 +67,9 @@ class Persona:
     abandon_rate: float = 0.05  # bỏ dở giữa phiên
     leave_open_share: float = 0.0  # phần bỏ dở mà không bấm gì (phiên sẽ tự timeout)
     watch_ratio: tuple[float, float] = (0.92, 1.0)
+    seek_count: tuple[int, int] = (0, 0)  # số lần tua nhảy cóc trong mỗi bài video
+    manual_complete_chance: float | None = None  # nếu đặt: xác suất bấm hoàn thành tay
+    study_days: tuple[int, ...] | None = None  # nếu đặt: chỉ học đúng các ngày lùi về trước này
     misconception_skill: int | None = None  # kỹ năng hay chọn cùng một kiểu đáp án sai
     trend: float = 0.0  # tỉ lệ đúng tăng thêm từ ngày đầu tới ngày cuối
     max_answers: int | None = None
@@ -195,6 +199,38 @@ PERSONAS = (
         days=(20, 9),
         study_chance=0.85,
     ),
+    Persona(
+        "hocdon",
+        "Học dồn",
+        "Nghỉ nhiều ngày liên tiếp rồi dồn 4–5 phiên học trong một ngày.",
+        (
+            "học dồn nhiều phiên vào rất ít ngày thay vì học đều",
+            "tỉ trọng thời gian học dồn vào ngày cao điểm rất cao",
+            "nên chia nhỏ thời lượng học đều các ngày trong tuần",
+        ),
+        accuracy=(0.68, 0.62, 0.58),
+        goal=(85, 25, 30),
+        days=(13, 1),
+        study_days=(11, 1),
+        sessions_per_day=(4, 5),
+        hours=(14, 16),
+    ),
+    Persona(
+        "tuavideo",
+        "Hay tua video",
+        "Hay tua nhảy cóc qua video, bấm hoàn thành tay rồi làm bài kết quả chưa vững.",
+        (
+            "hay tua video và bỏ qua phần lớn nội dung bài giảng",
+            "nhiều bài hoàn thành thủ công với tỉ lệ xem video thấp",
+            "cần xem kỹ bài giảng trước khi làm bài tập",
+        ),
+        accuracy=(0.52, 0.48, 0.45),
+        goal=(80, 40, 30),
+        study_chance=0.8,
+        watch_ratio=(0.1, 0.25),
+        seek_count=(3, 6),
+        manual_complete_chance=0.9,
+    ),
 )
 
 
@@ -215,13 +251,13 @@ class Simulator:
             .where(Unit.course_id == course.id, Lesson.status == "active")
             .order_by(Unit.position, Lesson.position)
         ).all()
-        self.lesson_skill = dict(
-            db.execute(
-                select(LessonSkill.lesson_id, LessonSkill.skill_id).where(
-                    LessonSkill.lesson_id.in_([x.id for x in self.lessons])
-                )
-            ).all()
-        )
+        self.lesson_skills: dict[int, list[int]] = defaultdict(list)
+        for lid, sid in db.execute(
+            select(LessonSkill.lesson_id, LessonSkill.skill_id).where(
+                LessonSkill.lesson_id.in_([x.id for x in self.lessons])
+            )
+        ).all():
+            self.lesson_skills[lid].append(sid)
         self.answers = 0
         self.total_days = max(1, persona.days[0] - persona.days[1])
 
@@ -249,6 +285,7 @@ class Simulator:
     def study_lesson(self, user: User, lesson: Lesson, t: datetime) -> datetime:
         self._lesson_event(user, lesson, t, "open")
         t += timedelta(seconds=self.rng.uniform(5, 20))
+        ratio: float | None = None
         if lesson.duration_sec:
             ratio = self.rng.uniform(*self.p.watch_ratio)
             end = int(lesson.duration_sec * min(ratio, 1.0))
@@ -262,7 +299,23 @@ class Simulator:
                     self._lesson_event(
                         user, lesson, t, "focus_back", payload={"away_ms": int(away * 1000)}
                     )
-            if ratio >= 0.98:
+            if self.p.seek_count[1] > 0 and lesson.duration_sec - end > 60:
+                seeks = self.rng.randint(*self.p.seek_count)
+                cur_pos = end
+                step = max(45, (lesson.duration_sec - end) // (seeks + 1))
+                for _ in range(seeks):
+                    target = min(lesson.duration_sec - 5, cur_pos + step)
+                    if target <= cur_pos:
+                        break
+                    self._lesson_event(
+                        user, lesson, t, "seek", position_sec=target, payload={"from": cur_pos}
+                    )
+                    t += timedelta(seconds=self.rng.uniform(3, 10))
+                    self._lesson_event(user, lesson, t, "play", position_sec=target)
+                    cur_pos = target
+                    t += timedelta(seconds=self.rng.uniform(5, 12))
+                self._lesson_event(user, lesson, t, "pause", position_sec=cur_pos)
+            elif ratio >= 0.98:
                 self._lesson_event(user, lesson, t, "ended", position_sec=lesson.duration_sec)
             else:
                 self._lesson_event(user, lesson, t, "pause", position_sec=end)
@@ -272,7 +325,13 @@ class Simulator:
             self._lesson_event(user, lesson, t, "idle_start")
             t += timedelta(seconds=self.rng.uniform(90, 400))
             self._lesson_event(user, lesson, t, "idle_end")
-        if self.rng.uniform(*self.p.watch_ratio) >= 0.9:
+        if self.p.manual_complete_chance is not None:
+            if self.rng.random() < self.p.manual_complete_chance:
+                self._lesson_event(user, lesson, t, "complete")
+        elif ratio is None:
+            if self.rng.uniform(*self.p.watch_ratio) >= 0.9:
+                self._lesson_event(user, lesson, t, "complete")
+        elif 0.9 <= ratio < 0.98:
             self._lesson_event(user, lesson, t, "complete")
         return t + timedelta(seconds=self.rng.uniform(10, 60))
 
@@ -390,7 +449,9 @@ class Simulator:
                     course_id=self.course.id, mode="lesson_exercise", lesson_id=lesson.id
                 )
             else:
-                studied = [self.lesson_skill[x.id] for x in self.lessons if x.id in done]
+                studied = [
+                    sid for x in self.lessons if x.id in done for sid in self.lesson_skills[x.id]
+                ]
                 skill_id = self.rng.choice(studied or [self.skills[0].id])
                 body = StartSessionIn(
                     course_id=self.course.id, mode="practice", skill_id=skill_id, size=5
@@ -399,15 +460,54 @@ class Simulator:
 
     def run(self, user: User) -> None:
         first, last = self.p.days
+        if self.p.study_days is not None:
+            for back in sorted(self.p.study_days, reverse=True):
+                self.run_day(user, self.today - timedelta(days=back), first - back)
+            return
         for back in range(first, last - 1, -1):
             if self.rng.random() < self.p.study_chance:
                 self.run_day(user, self.today - timedelta(days=back), first - back)
 
 
-def _clear(db: Session) -> int:
-    n = db.execute(delete(User).where(User.email.like(EMAIL.format(key="%")))).rowcount
+def _clear_course(db: Session, course_id: int) -> None:
+    """Xoá dữ liệu học của các tài khoản sim-* trong đúng khóa này; giữ nguyên khóa khác."""
+    sim_ids = db.scalars(select(User.id).where(User.email.like(EMAIL.format(key="%")))).all()
+    if not sim_ids:
+        return
+    lesson_ids = db.scalars(
+        select(Lesson.id).join(Unit, Unit.id == Lesson.unit_id).where(Unit.course_id == course_id)
+    ).all()
+    db.execute(
+        delete(LearningEvent).where(
+            LearningEvent.user_id.in_(sim_ids), LearningEvent.course_id == course_id
+        )
+    )
+    db.execute(
+        delete(PracticeSession).where(
+            PracticeSession.user_id.in_(sim_ids), PracticeSession.course_id == course_id
+        )
+    )
+    if lesson_ids:
+        db.execute(
+            delete(LessonProgress).where(
+                LessonProgress.user_id.in_(sim_ids), LessonProgress.lesson_id.in_(lesson_ids)
+            )
+        )
+    db.execute(
+        delete(LearnerGoal).where(
+            LearnerGoal.user_id.in_(sim_ids), LearnerGoal.course_id == course_id
+        )
+    )
+    db.execute(
+        delete(Enrollment).where(Enrollment.user_id.in_(sim_ids), Enrollment.course_id == course_id)
+    )
+    still_enrolled = set(
+        db.scalars(select(Enrollment.user_id).where(Enrollment.user_id.in_(sim_ids))).all()
+    )
+    orphan_ids = [uid for uid in sim_ids if uid not in still_enrolled]
+    if orphan_ids:
+        db.execute(delete(User).where(User.id.in_(orphan_ids)))
     db.commit()
-    return n
 
 
 def simulate(
@@ -417,24 +517,27 @@ def simulate(
     seed: int = 7,
     personas: tuple[Persona, ...] = PERSONAS,
 ) -> dict[str, User]:
-    """Xoá học viên mẫu cũ rồi tạo lại; trả về {kiểu: User}."""
+    """Xoá dữ liệu học viên mẫu cũ của khóa rồi tạo lại; trả về {kiểu: User}."""
     tz = ZoneInfo(settings.APP_TIMEZONE)
     today = today or datetime.now(tz).date()
     course = db.scalar(select(Course).where(Course.code == course_code))
     if course is None:
         raise SystemExit(f"Chưa có khóa '{course_code}'. Chạy python -m scripts.seed trước.")
-    _clear(db)
+    _clear_course(db, course.id)
     password_hash = hash_password(PASSWORD)
     users = {}
     for p in personas:
-        user = User(
-            email=EMAIL.format(key=p.key),
-            password_hash=password_hash,
-            full_name=f"Mẫu: {p.name}",
-            role="learner",
-        )
-        db.add(user)
-        db.flush()
+        email = EMAIL.format(key=p.key)
+        user = db.scalar(select(User).where(User.email == email))
+        if user is None:
+            user = User(
+                email=email,
+                password_hash=password_hash,
+                full_name=f"Mẫu: {p.name}",
+                role="learner",
+            )
+            db.add(user)
+            db.flush()
         start = datetime.combine(today - timedelta(days=p.days[0]), time(8), tzinfo=tz)
         db.add(Enrollment(user_id=user.id, course_id=course.id, enrolled_at=start))
         db.commit()

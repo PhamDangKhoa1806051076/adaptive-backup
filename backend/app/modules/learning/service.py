@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.activity import LearnerGoal, LearningEvent, LessonProgress
@@ -55,8 +56,21 @@ def set_goal(db: Session, user: User, course_id: int, data: GoalIn) -> LearnerGo
     ensure_learning(db, user, course_id)
     goal = _goal_row(db, user.id, course_id)
     if goal is None:
-        goal = LearnerGoal(user_id=user.id, course_id=course_id)
-        db.add(goal)
+        try:
+            with db.begin_nested():
+                goal = LearnerGoal(
+                    user_id=user.id,
+                    course_id=course_id,
+                    target_percent=data.target_percent,
+                    exam_date=data.exam_date,
+                    daily_minutes=data.daily_minutes,
+                )
+                db.add(goal)
+                db.flush()
+        except IntegrityError:
+            goal = _goal_row(db, user.id, course_id)
+            if goal is None:
+                raise
     goal.target_percent = data.target_percent
     goal.exam_date = data.exam_date
     goal.daily_minutes = data.daily_minutes
@@ -126,6 +140,31 @@ def _apply(row: LessonProgress, lesson: Lesson, ev: LessonEventIn, at: datetime)
         row.completed_at, row.completed_via = at, "video"
 
 
+def _get_or_create_progress(
+    db: Session, user_id: int, lesson_id: int, first_opened_at: datetime
+) -> LessonProgress:
+    row = _progress_row(db, user_id, lesson_id)
+    if row is not None:
+        return row
+    try:
+        with db.begin_nested():
+            row = LessonProgress(
+                user_id=user_id,
+                lesson_id=lesson_id,
+                watched_sec=0,
+                last_position_sec=0,
+                first_opened_at=first_opened_at,
+            )
+            db.add(row)
+            db.flush()
+            return row
+    except IntegrityError:
+        row = _progress_row(db, user_id, lesson_id)
+        if row is None:
+            raise
+        return row
+
+
 def record_lesson_events(
     db: Session,
     user: User,
@@ -137,13 +176,11 @@ def record_lesson_events(
     ensure_learning(db, user, course_id)
     now = now or datetime.now(UTC)
 
-    row = _progress_row(db, user.id, lesson_id)
+    row: LessonProgress | None = None
     for ev in events:
         at = event_time(ev.at, now)
         if row is None:
-            row = LessonProgress(user_id=user.id, lesson_id=lesson_id, first_opened_at=at)
-            row.watched_sec = row.last_position_sec = 0
-            db.add(row)
+            row = _get_or_create_progress(db, user.id, lesson_id, at)
         _apply(row, lesson, ev, at)
         db.add(
             LearningEvent(

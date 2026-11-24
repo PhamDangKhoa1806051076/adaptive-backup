@@ -3,13 +3,14 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from fastapi import HTTPException
 from sqlalchemy import select
 
 from app.models.activity import Attempt, LearningEvent, PracticeSession
 from app.models.content import Course, Lesson, Question, QuestionOption, Skill
-from app.models.user import User
+from app.models.user import Enrollment, User
 from app.modules.practice import service
-from app.modules.practice.schemas import AnswerIn, StartSessionIn
+from app.modules.practice.schemas import AnswerIn, SessionEventIn, StartSessionIn
 from scripts import seed
 
 
@@ -275,3 +276,144 @@ def test_invalid_start_requests(client, db, auth, toeic):
     assert r.status_code == 422
     r = _start(client, auth, course_id=toeic.id, mode="mock")
     assert r.status_code == 422
+
+
+def test_expired_session_rejects_answer_events_and_finish_with_timeout(db, auth, toeic, noun):
+    user = db.scalar(select(User).where(User.email == "hocvien@example.com"))
+    t0 = datetime(2026, 11, 1, 8, 0, tzinfo=UTC)
+
+    # 1. Hết hạn khi gọi answer
+    s1 = service.start_session(
+        db,
+        user,
+        StartSessionIn(course_id=toeic.id, mode="practice", skill_id=noun.id, size=2),
+        now=t0,
+    )
+    right1, _ = _options(db, s1.questions[0].id)
+    service.answer(
+        db,
+        user,
+        s1.id,
+        AnswerIn(question_id=s1.questions[0].id, selected_option_id=right1.id, time_spent_ms=8000),
+        now=t0 + timedelta(minutes=1),
+    )
+    right2, _ = _options(db, s1.questions[1].id)
+    with pytest.raises(HTTPException) as exc:
+        service.answer(
+            db,
+            user,
+            s1.id,
+            AnswerIn(
+                question_id=s1.questions[1].id, selected_option_id=right2.id, time_spent_ms=9000
+            ),
+            now=t0 + timedelta(hours=5),
+        )
+    assert exc.value.status_code == 409
+    row1 = db.get(PracticeSession, s1.id)
+    assert row1.end_reason == "timeout"
+    assert row1.finished_at == t0 + timedelta(minutes=1)
+    assert row1.active_sec == 8
+
+    # 2. Hết hạn khi gọi record_events và finish
+    s2 = service.start_session(
+        db,
+        user,
+        StartSessionIn(course_id=toeic.id, mode="practice", skill_id=noun.id, size=2),
+        now=t0 + timedelta(hours=6),
+    )
+    with pytest.raises(HTTPException) as exc_ev:
+        service.record_events(
+            db,
+            user,
+            s2.id,
+            [SessionEventIn(type="focus_lost")],
+            now=t0 + timedelta(hours=10),
+        )
+    assert exc_ev.value.status_code == 409
+    assert db.get(PracticeSession, s2.id).end_reason == "timeout"
+
+    s3 = service.start_session(
+        db,
+        user,
+        StartSessionIn(course_id=toeic.id, mode="practice", skill_id=noun.id, size=2),
+        now=t0 + timedelta(hours=11),
+    )
+    with pytest.raises(HTTPException) as exc_fin:
+        service.finish(db, user, s3.id, "submitted", now=t0 + timedelta(hours=15))
+    assert exc_fin.value.status_code == 409
+    assert db.get(PracticeSession, s3.id).end_reason == "timeout"
+
+
+def test_rapid_guess_correct_is_still_prioritized_in_next_practice(client, db, auth, toeic, noun):
+    s1 = _start(client, auth, course_id=toeic.id, mode="practice", skill_id=noun.id, size=2).json()
+    q_rapid, q_real = s1["questions"][0]["id"], s1["questions"][1]["id"]
+    right_rapid, _ = _options(db, q_rapid)
+    right_real, _ = _options(db, q_real)
+    # Câu 1 đoán mò (< 3s) nhưng trúng; câu 2 làm thật đúng
+    client.post(
+        f"/practice/sessions/{s1['id']}/answers",
+        json={"question_id": q_rapid, "selected_option_id": right_rapid.id, "time_spent_ms": 1000},
+        headers=auth,
+    )
+    client.post(
+        f"/practice/sessions/{s1['id']}/answers",
+        json={"question_id": q_real, "selected_option_id": right_real.id, "time_spent_ms": 10000},
+        headers=auth,
+    )
+    client.post(f"/practice/sessions/{s1['id']}/finish", json={}, headers=auth)
+
+    s2 = _start(client, auth, course_id=toeic.id, mode="practice", skill_id=noun.id, size=20).json()
+    order = [q["id"] for q in s2["questions"]]
+    # Câu làm thật đúng ở cuối; câu đoán mò trúng vẫn xếp ở nhóm chưa làm thật (không ở cuối)
+    assert order[-1] == q_real
+    assert order.index(q_rapid) < order.index(q_real)
+
+
+def test_current_session_unknown_course_is_404(client, auth):
+    assert client.get("/practice/sessions/current?course_id=99999", headers=auth).status_code == 404
+
+
+def test_dropped_learner_cannot_continue_open_session(client, db, auth, toeic, noun):
+    s = _start(client, auth, course_id=toeic.id, mode="practice", skill_id=noun.id, size=2).json()
+    q1 = s["questions"][0]["id"]
+    right, _ = _options(db, q1)
+
+    user = db.scalar(select(User).where(User.email == "hocvien@example.com"))
+    enrollment = db.scalar(
+        select(Enrollment).where(Enrollment.user_id == user.id, Enrollment.course_id == toeic.id)
+    )
+    enrollment.status = "dropped"
+    db.commit()
+
+    r_ans = client.post(
+        f"/practice/sessions/{s['id']}/answers",
+        json={"question_id": q1, "selected_option_id": right.id, "time_spent_ms": 8000},
+        headers=auth,
+    )
+    assert r_ans.status_code == 403
+    r_ev = client.post(
+        f"/practice/sessions/{s['id']}/events",
+        json={"events": [{"type": "focus_lost"}]},
+        headers=auth,
+    )
+    assert r_ev.status_code == 403
+    r_fin = client.post(f"/practice/sessions/{s['id']}/finish", json={}, headers=auth)
+    assert r_fin.status_code == 403
+
+
+def test_lesson_exercise_ignores_extra_skill_id_in_event_payload(client, db, auth, toeic, noun):
+    lesson = db.scalar(select(Lesson).where(Lesson.code == "pos_noun_01"))
+    s = _start(
+        client,
+        auth,
+        course_id=toeic.id,
+        mode="lesson_exercise",
+        lesson_id=lesson.id,
+        skill_id=noun.id,
+    ).json()
+    ev = db.scalar(
+        select(LearningEvent).where(
+            LearningEvent.session_id == s["id"], LearningEvent.type == "session_start"
+        )
+    )
+    assert "skill_id" not in ev.payload

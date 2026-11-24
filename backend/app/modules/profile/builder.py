@@ -50,7 +50,7 @@ VIDEO_GAP_SEC = 60
 DAY_PARTS = (("sang", 5, 12), ("chieu", 12, 18), ("toi", 18, 23))
 
 
-def _rate(part: int | float, whole: int) -> float | None:
+def _rate(part: int | float, whole: int | float) -> float | None:
     return round(part / whole, 2) if whole else None
 
 
@@ -67,9 +67,11 @@ def _day_part(hour: int) -> str:
     return "khuya"
 
 
-def _video_seconds(events: list[LearningEvent], since: datetime) -> int:
-    """Thời gian xem video: khoảng giữa hai sự kiện liên tiếp của cùng bài khi đang phát."""
-    total = 0
+def _video_seconds_by_day(
+    events: list[LearningEvent], since: datetime, tz: ZoneInfo
+) -> dict[date, float]:
+    """Thời gian xem video (giây) theo từng ngày địa phương trong cửa sổ từ `since`."""
+    by_day: dict[date, float] = defaultdict(float)
     by_lesson: dict[int, list[LearningEvent]] = defaultdict(list)
     for e in events:
         if e.lesson_id is not None and e.created_at >= since:
@@ -79,8 +81,8 @@ def _video_seconds(events: list[LearningEvent], since: datetime) -> int:
             gap = (cur.created_at - prev.created_at).total_seconds()
             if prev.type == "play" and cur.type in ("play", "pause", "ended", "seek"):
                 if 0 < gap <= VIDEO_GAP_SEC:
-                    total += gap
-    return int(total)
+                    by_day[cur.created_at.astimezone(tz).date()] += gap
+    return by_day
 
 
 def build_profile(db: Session, user_id: int, course_id: int, now: datetime | None = None) -> dict:
@@ -135,13 +137,21 @@ def build_profile(db: Session, user_id: int, course_id: int, now: datetime | Non
     # --- Dữ liệu học ----------------------------------------------------------------------
     sessions = db.scalars(
         select(PracticeSession)
-        .where(PracticeSession.user_id == user_id, PracticeSession.course_id == course_id)
+        .where(
+            PracticeSession.user_id == user_id,
+            PracticeSession.course_id == course_id,
+            PracticeSession.started_at <= now,
+        )
         .order_by(PracticeSession.started_at)
     ).all()
     attempts = db.scalars(
         select(Attempt)
         .join(PracticeSession, PracticeSession.id == Attempt.session_id)
-        .where(Attempt.user_id == user_id, PracticeSession.course_id == course_id)
+        .where(
+            Attempt.user_id == user_id,
+            PracticeSession.course_id == course_id,
+            Attempt.answered_at <= now,
+        )
         .order_by(Attempt.answered_at, Attempt.id)
     ).all()
     questions = {
@@ -160,7 +170,11 @@ def build_profile(db: Session, user_id: int, course_id: int, now: datetime | Non
     }
     events = db.scalars(
         select(LearningEvent)
-        .where(LearningEvent.user_id == user_id, LearningEvent.course_id == course_id)
+        .where(
+            LearningEvent.user_id == user_id,
+            LearningEvent.course_id == course_id,
+            LearningEvent.created_at <= now,
+        )
         .order_by(LearningEvent.created_at, LearningEvent.id)
     ).all()
     progress = {
@@ -190,11 +204,18 @@ def build_profile(db: Session, user_id: int, course_id: int, now: datetime | Non
     active_dates = {local_date(t) for t in stamps}
     week_ago = now - timedelta(days=7)
     cap = settings.ATTEMPT_TIME_CAP_MS
-    practice_sec_7d = (
-        sum(min(a.time_spent_ms, cap) for a in attempts if a.answered_at >= week_ago) // 1000
-    )
-    video_sec_7d = _video_seconds(list(events), week_ago)
-    finished = [s for s in sessions if s.finished_at is not None]
+    daily_sec_7d: dict[date, float] = _video_seconds_by_day(list(events), week_ago, tz)
+    video_sec_7d = int(sum(daily_sec_7d.values()))
+    practice_ms_7d = 0
+    for a in attempts:
+        if a.answered_at >= week_ago:
+            ms = min(a.time_spent_ms, cap)
+            practice_ms_7d += ms
+            daily_sec_7d[local_date(a.answered_at)] += ms / 1000
+    practice_sec_7d = practice_ms_7d // 1000
+    total_sec_7d = sum(daily_sec_7d.values())
+    max_day_sec_7d = max(daily_sec_7d.values(), default=0.0)
+    finished = [s for s in sessions if s.finished_at is not None and s.finished_at <= now]
     ends = Counter(s.end_reason for s in finished)
     origins = Counter(s.origin for s in sessions)
     last_active = max(stamps) if stamps else None
@@ -202,11 +223,13 @@ def build_profile(db: Session, user_id: int, course_id: int, now: datetime | Non
         "first_active": local_date(min(stamps)).isoformat() if stamps else None,
         "last_active": local_date(last_active).isoformat() if last_active else None,
         "days_since_last_active": (today - local_date(last_active)).days if last_active else None,
-        "active_days_7d": sum(1 for d in active_dates if (today - d).days < 7),
-        "active_days_30d": sum(1 for d in active_dates if (today - d).days < 30),
+        "active_days_7d": sum(1 for d in active_dates if 0 <= (today - d).days < 7),
+        "active_days_30d": sum(1 for d in active_dates if 0 <= (today - d).days < 30),
         "study_minutes_7d": round((practice_sec_7d + video_sec_7d) / 60),
         "practice_minutes_7d": round(practice_sec_7d / 60),
         "video_minutes_7d": round(video_sec_7d / 60),
+        "max_day_minutes_7d": round(max_day_sec_7d / 60),
+        "max_day_share_7d": _rate(max_day_sec_7d, total_sec_7d),
         "sessions": {
             "total": len(sessions),
             "submitted": ends.get("submitted", 0),
@@ -224,9 +247,15 @@ def build_profile(db: Session, user_id: int, course_id: int, now: datetime | Non
     w_attempts = [a for a in attempts if a.answered_at >= since]
     w_answered = [a for a in w_attempts if a.selected_option_id is not None]
     w_valid = [a for a in w_attempts if not a.is_rapid_guess]
+    w_valid_answered = [a for a in w_valid if a.selected_option_id is not None]
     w_sessions = [s for s in sessions if s.started_at >= since]
     w_events = Counter((e.type, e.session_id is not None) for e in events if e.created_at >= since)
     n_sessions = len(w_sessions)
+    opened_video_percents = [
+        min(100, round(100 * progress[lesson.id].watched_sec / lesson.duration_sec))
+        for lesson, _ in lessons
+        if lesson.duration_sec and lesson.id in progress
+    ]
     behavior = {
         "window_days": BEHAVIOR_WINDOW_DAYS,
         "answers": len(w_attempts),
@@ -235,13 +264,21 @@ def build_profile(db: Session, user_id: int, course_id: int, now: datetime | Non
         "answer_change_rate": _rate(sum(a.answer_changes > 0 for a in w_valid), len(w_valid)),
         "hint_rate": _rate(sum(a.used_hint for a in w_valid), len(w_valid)),
         "median_answer_sec": (
-            round(median(a.time_spent_ms for a in w_valid) / 1000, 1) if w_valid else None
+            round(median(a.time_spent_ms for a in w_valid_answered) / 1000, 1)
+            if w_valid_answered
+            else None
         ),
         "practice_sessions": n_sessions,
         "focus_lost_per_session": _rate(w_events[("focus_lost", True)], n_sessions),
         "idle_per_session": _rate(w_events[("idle_start", True)], n_sessions),
         "lesson_focus_lost": w_events[("focus_lost", False)],
         "lesson_idle": w_events[("idle_start", False)],
+        "video_seeks": w_events[("seek", False)],
+        "avg_video_watched_percent": (
+            round(sum(opened_video_percents) / len(opened_video_percents))
+            if opened_video_percents
+            else None
+        ),
         "time_of_day": dict(
             Counter(_day_part(a.answered_at.astimezone(tz).hour) for a in w_attempts)
         ),
@@ -262,7 +299,17 @@ def build_profile(db: Session, user_id: int, course_id: int, now: datetime | Non
             d = questions[a.question_id].difficulty
             by_diff[d][0] += 1
             by_diff[d][1] += a.is_correct
-        wrong = Counter(a.selected_option_id for a in answered if not a.is_correct)
+        wrong_count: Counter[int] = Counter()
+        wrong_last: dict[int, tuple[datetime, int]] = {}
+        for a in answered:
+            if not a.is_correct and a.selected_option_id is not None:
+                wrong_count[a.selected_option_id] += 1
+                wrong_last[a.selected_option_id] = (a.answered_at, a.id)
+        top_wrong = sorted(
+            wrong_count.items(),
+            key=lambda item: (item[1], wrong_last[item[0]]),
+            reverse=True,
+        )[:TOP_WRONG]
         last = all_a[-1].answered_at if all_a else None
         skills_out.append(
             {
@@ -293,7 +340,7 @@ def build_profile(db: Session, user_id: int, course_id: int, now: datetime | Non
                         "times": times,
                         "why_wrong": options[oid].rationale[:WHY_WRONG_MAX],
                     }
-                    for oid, times in wrong.most_common(TOP_WRONG)
+                    for oid, times in top_wrong
                 ],
             }
         )
@@ -334,15 +381,17 @@ def build_profile(db: Session, user_id: int, course_id: int, now: datetime | Non
 
     # --- Phiên gần đây --------------------------------------------------------------------
     answered_in: Counter[int] = Counter(a.session_id for a in attempts)
+    rapid_in: Counter[int] = Counter(a.session_id for a in attempts if a.is_rapid_guess)
     recent_sessions = [
         {
             "date": local_date(s.started_at).isoformat(),
             "mode": s.mode,
             "origin": s.origin,
-            "end": s.end_reason or "open",
+            "end": s.end_reason if (s.finished_at is not None and s.finished_at <= now) else "open",
             "total": s.total,
             "answered": answered_in[s.id],
             "correct": s.correct,
+            "rapid_guesses": rapid_in[s.id],
             "active_min": round(s.active_sec / 60, 1),
         }
         for s in reversed(sessions[-RECENT_SESSIONS:])

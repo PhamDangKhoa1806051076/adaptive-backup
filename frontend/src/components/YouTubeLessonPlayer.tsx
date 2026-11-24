@@ -1,5 +1,5 @@
 /// <reference types="youtube" />
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { LessonTracker } from "../hooks/useLessonTracker";
 
 declare global {
@@ -21,7 +21,7 @@ function loadYouTubeApi(): Promise<typeof YT> {
     return Promise.resolve(window.YT);
   }
   if (!apiPromise) {
-    apiPromise = new Promise((resolve) => {
+    apiPromise = new Promise((resolve, reject) => {
       const previous = window.onYouTubeIframeAPIReady;
       window.onYouTubeIframeAPIReady = () => {
         previous?.();
@@ -32,6 +32,11 @@ function loadYouTubeApi(): Promise<typeof YT> {
       const script = document.createElement("script");
       script.src = "https://www.youtube.com/iframe_api";
       script.async = true;
+      script.onerror = () => {
+        apiPromise = null;
+        script.remove();
+        reject(new Error("Không tải được trình phát YouTube"));
+      };
       document.head.appendChild(script);
     });
   }
@@ -52,9 +57,11 @@ export function YouTubeLessonPlayer({ videoId, title, durationSec, startSec, tra
   const hostRef = useRef<HTMLDivElement>(null);
   // Vị trí bắt đầu chỉ dùng lúc tạo trình phát, không tạo lại khi tiến độ đổi
   const startRef = useRef(startSec);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
     let player: YT.Player | null = null;
+    let ytApi: typeof YT | null = null;
     let cancelled = false;
     let lastPos = startRef.current;
     let lastTick = Date.now();
@@ -63,7 +70,7 @@ export function YouTubeLessonPlayer({ videoId, title, durationSec, startSec, tra
     const position = () => Math.floor(player?.getCurrentTime() ?? 0);
 
     const heartbeat = window.setInterval(() => {
-      if (!player || lastState !== YT.PlayerState.PLAYING) {
+      if (!player || !ytApi || lastState !== ytApi.PlayerState.PLAYING) {
         return;
       }
       const pos = position();
@@ -77,44 +84,51 @@ export function YouTubeLessonPlayer({ videoId, title, durationSec, startSec, tra
       lastTick = Date.now();
     }, HEARTBEAT_MS);
 
-    void loadYouTubeApi().then((api) => {
-      if (cancelled || !hostRef.current) {
-        return;
-      }
-      const start = startRef.current < durationSec - 10 ? startRef.current : 0;
-      lastPos = start;
-      player = new api.Player(hostRef.current, {
-        videoId,
-        width: "100%",
-        height: "100%",
-        host: "https://www.youtube-nocookie.com",
-        playerVars: { start, rel: 0, playsinline: 1 },
-        events: {
-          onStateChange: (e: YT.OnStateChangeEvent) => {
-            const pos = position();
-            if (e.data === api.PlayerState.PLAYING) {
-              if (lastState !== api.PlayerState.PLAYING && Math.abs(pos - lastPos) > 3) {
-                tracker.track("seek", pos, { from: lastPos });
+    void loadYouTubeApi()
+      .then((api) => {
+        if (cancelled || !hostRef.current) {
+          return;
+        }
+        ytApi = api;
+        const start = startRef.current < durationSec - 10 ? startRef.current : 0;
+        lastPos = start;
+        player = new api.Player(hostRef.current, {
+          videoId,
+          width: "100%",
+          height: "100%",
+          host: "https://www.youtube-nocookie.com",
+          playerVars: { start, rel: 0, playsinline: 1 },
+          events: {
+            onStateChange: (e: YT.OnStateChangeEvent) => {
+              const pos = position();
+              if (e.data === api.PlayerState.PLAYING) {
+                if (lastState !== api.PlayerState.PLAYING && Math.abs(pos - lastPos) > 3) {
+                  tracker.track("seek", pos, { from: lastPos });
+                }
+                tracker.track("play", pos);
+                tracker.setPlaying(true);
+                lastPos = pos;
+                lastTick = Date.now();
+              } else if (e.data === api.PlayerState.PAUSED) {
+                tracker.track("pause", pos);
+                tracker.setPlaying(false);
+                lastPos = pos;
+              } else if (e.data === api.PlayerState.ENDED) {
+                tracker.track("ended", durationSec);
+                tracker.setPlaying(false);
+                tracker.flush();
+                lastPos = durationSec;
               }
-              tracker.track("play", pos);
-              tracker.setPlaying(true);
-              lastPos = pos;
-              lastTick = Date.now();
-            } else if (e.data === api.PlayerState.PAUSED) {
-              tracker.track("pause", pos);
-              tracker.setPlaying(false);
-              lastPos = pos;
-            } else if (e.data === api.PlayerState.ENDED) {
-              tracker.track("ended", durationSec);
-              tracker.setPlaying(false);
-              tracker.flush();
-              lastPos = durationSec;
-            }
-            lastState = e.data;
+              lastState = e.data;
+            },
           },
-        },
+        });
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setLoadFailed(true);
+        }
       });
-    });
 
     return () => {
       cancelled = true;
@@ -123,6 +137,24 @@ export function YouTubeLessonPlayer({ videoId, title, durationSec, startSec, tra
       player?.destroy();
     };
   }, [videoId, durationSec, tracker]);
+
+  if (loadFailed) {
+    return (
+      <div className="flex aspect-video flex-col items-center justify-center gap-3 rounded-[22px] bg-white px-6 text-center">
+        <p className="text-[14px] text-muted">
+          Không tải được trình phát YouTube (có thể do kết nối mạng hoặc trình chặn nội dung).
+        </p>
+        <a
+          href={`https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex h-[40px] items-center rounded-full bg-ink px-5 text-[13px] font-medium text-white hover:bg-black"
+        >
+          Mở video trên YouTube
+        </a>
+      </div>
+    );
+  }
 
   return (
     <div className="aspect-video overflow-hidden rounded-[22px] bg-ink" aria-label={`Video: ${title}`}>

@@ -9,6 +9,7 @@ from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException, status
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.config import settings
@@ -20,7 +21,7 @@ from app.models.activity import (
 )
 from app.models.content import Lesson, Question, QuestionOption, Skill, Unit
 from app.models.user import User
-from app.modules.enrollment import ensure_learning
+from app.modules.enrollment import ensure_learning, published_course
 from app.modules.learning.service import event_time
 from app.modules.practice.schemas import (
     AnswerIn,
@@ -79,12 +80,13 @@ def last_activity(db: Session, s: PracticeSession) -> datetime:
     return max(t for t in (s.started_at, last_answer, last_event) if t is not None)
 
 
-def _close(db: Session, s: PracticeSession, reason: str, at: datetime) -> None:
-    attempts = db.scalars(select(Attempt).where(Attempt.session_id == s.id)).all()
+def _close(db: Session, s: PracticeSession, reason: str, at: datetime) -> list[Attempt]:
+    attempts = list(db.scalars(select(Attempt).where(Attempt.session_id == s.id)).all())
     s.finished_at = at
     s.end_reason = reason
-    s.active_sec = active_seconds(list(attempts))
+    s.active_sec = active_seconds(attempts)
     _log(db, s, "session_end", at, {"reason": reason, "answered": len(attempts)})
+    return attempts
 
 
 def close_stale_sessions(db: Session, user_id: int, now: datetime | None = None) -> int:
@@ -125,8 +127,12 @@ def _pick_practice_questions(
     last: dict[int, tuple[datetime, bool]] = {}
     for qid, answered_at, correct in db.execute(
         select(Attempt.question_id, Attempt.answered_at, Attempt.is_correct)
-        .where(Attempt.user_id == user_id, Attempt.skill_id == skill_id)
-        .order_by(Attempt.answered_at)
+        .where(
+            Attempt.user_id == user_id,
+            Attempt.skill_id == skill_id,
+            Attempt.is_rapid_guess.is_(False),
+        )
+        .order_by(Attempt.answered_at, Attempt.id)
     ).all():
         last[qid] = (answered_at, correct)
 
@@ -192,15 +198,21 @@ def start_session(
         correct=0,
         active_sec=0,
     )
-    db.add(s)
-    db.flush()
-    for i, q in enumerate(questions, start=1):
-        db.add(PracticeSessionQuestion(session_id=s.id, question_id=q.id, position=i))
-    payload = {"mode": data.mode, "origin": "self", "size": len(questions)}
-    if data.skill_id:
-        payload["skill_id"] = data.skill_id
-    _log(db, s, "session_start", now, payload)
-    db.commit()
+    try:
+        db.add(s)
+        db.flush()
+        for i, q in enumerate(questions, start=1):
+            db.add(PracticeSessionQuestion(session_id=s.id, question_id=q.id, position=i))
+        payload = {"mode": data.mode, "origin": "self", "size": len(questions)}
+        if data.mode == "practice" and data.skill_id:
+            payload["skill_id"] = data.skill_id
+        _log(db, s, "session_start", now, payload)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Đang có phiên làm bài khác được mở đồng thời"
+        ) from None
     return get_session(db, user, s.id)
 
 
@@ -280,9 +292,12 @@ def get_session(db: Session, user: User, session_id: int) -> SessionOut:
     )
 
 
-def current_session(db: Session, user: User, course_id: int) -> SessionOut | None:
+def current_session(
+    db: Session, user: User, course_id: int, now: datetime | None = None
+) -> SessionOut | None:
     """Phiên đang mở trong khóa (để làm tiếp); phiên quá hạn được đóng trước."""
-    close_stale_sessions(db, user.id)
+    published_course(db, course_id)
+    close_stale_sessions(db, user.id, now)
     db.commit()
     s = db.scalar(
         select(PracticeSession).where(
@@ -297,10 +312,16 @@ def current_session(db: Session, user: User, course_id: int) -> SessionOut | Non
 # --- Trả lời, ghi thao tác, nộp --------------------------------------------------------------
 
 
-def _open_session(db: Session, user: User, session_id: int) -> PracticeSession:
+def _open_session(db: Session, user: User, session_id: int, now: datetime) -> PracticeSession:
     s = _own_session(db, user, session_id)
+    ensure_learning(db, user, s.course_id)
     if s.finished_at is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Phiên làm bài đã kết thúc")
+    last = last_activity(db, s)
+    if now - last > timedelta(minutes=settings.SESSION_TIMEOUT_MIN):
+        _close(db, s, "timeout", last)
+        db.commit()
+        raise HTTPException(status.HTTP_409_CONFLICT, "Phiên làm bài đã hết hạn")
     return s
 
 
@@ -320,7 +341,7 @@ def answer(
     db: Session, user: User, session_id: int, data: AnswerIn, now: datetime | None = None
 ) -> AnswerResultOut:
     now = _now(now)
-    s = _open_session(db, user, session_id)
+    s = _open_session(db, user, session_id, now)
     if not _in_session(db, s, data.question_id):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Câu hỏi không thuộc phiên này")
     if db.scalar(
@@ -357,7 +378,11 @@ def answer(
     db.add(a)
     if a.is_correct:
         s.correct += 1
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, "Câu này đã được trả lời") from None
     return _result(q, a)
 
 
@@ -369,9 +394,16 @@ def record_events(
     now: datetime | None = None,
 ) -> None:
     now = _now(now)
-    s = _open_session(db, user, session_id)
+    s = _open_session(db, user, session_id, now)
+    valid_qids = set(
+        db.scalars(
+            select(PracticeSessionQuestion.question_id).where(
+                PracticeSessionQuestion.session_id == s.id
+            )
+        ).all()
+    )
     for ev in events:
-        if ev.question_id is not None and not _in_session(db, s, ev.question_id):
+        if ev.question_id is not None and ev.question_id not in valid_qids:
             raise HTTPException(
                 status.HTTP_422_UNPROCESSABLE_CONTENT, "Câu hỏi không thuộc phiên này"
             )
@@ -383,10 +415,9 @@ def finish(
     db: Session, user: User, session_id: int, reason: str, now: datetime | None = None
 ) -> SessionSummaryOut:
     now = _now(now)
-    s = _open_session(db, user, session_id)
-    _close(db, s, reason, now)
+    s = _open_session(db, user, session_id, now)
+    attempts = _close(db, s, reason, now)
     db.commit()
-    attempts = db.scalars(select(Attempt).where(Attempt.session_id == s.id)).all()
     return SessionSummaryOut(
         id=s.id,
         end_reason=s.end_reason,

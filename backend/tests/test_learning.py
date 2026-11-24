@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy import select
 
+from app.core.security import hash_password
 from app.models.activity import LearningEvent
 from app.models.content import Course, Lesson
 from app.models.user import Enrollment, User
@@ -144,6 +145,30 @@ def test_dropped_learner_cannot_record(client, db, auth, video_lesson):
         e.status = "dropped"
     db.commit()
     assert _events(client, auth, video_lesson.id, {"type": "open"}).status_code == 403
+
+
+def test_teacher_auto_enrolls_as_learner_not_course_teacher(client, db, auth, toeic, video_lesson):
+    other_teacher = User(
+        email="giaovien2@example.com",
+        password_hash=hash_password("matkhau123"),
+        full_name="Giảng viên khóa khác",
+        role="teacher",
+    )
+    db.add(other_teacher)
+    db.commit()
+
+    headers = _login(client, "giaovien2@example.com", "matkhau123")
+    assert _events(client, headers, video_lesson.id, {"type": "open"}).status_code == 200
+    enrollment = db.scalar(
+        select(Enrollment).where(
+            Enrollment.user_id == other_teacher.id, Enrollment.course_id == toeic.id
+        )
+    )
+    assert enrollment is not None and enrollment.role == "learner"
+
+    learner = db.scalar(select(User).where(User.email == "hocvien@example.com"))
+    r = client.get(f"/courses/{toeic.id}/learners/{learner.id}/profile", headers=headers)
+    assert r.status_code == 403
 
 
 def test_event_time_trusts_client_clock_only_within_window():
