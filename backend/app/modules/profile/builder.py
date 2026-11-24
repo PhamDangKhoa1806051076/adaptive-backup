@@ -10,7 +10,7 @@ Hồ sơ là dict thuần (đưa thẳng vào prompt dạng JSON). Đổi cấu 
 """
 
 from collections import Counter, defaultdict
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from statistics import median
 from zoneinfo import ZoneInfo
 
@@ -38,16 +38,31 @@ from app.models.content import (
 from app.models.user import Enrollment, User
 from app.modules.practice.service import close_stale_sessions
 
-PROFILE_VERSION = 1
+PROFILE_VERSION = 2
 MIN_SAMPLE = 5  # dưới mức này tỉ lệ đúng chỉ để tham khảo
 RECENT_N = 5  # số câu gần nhất để xem xu hướng
 TOP_WRONG = 3  # số đáp án sai hay chọn nhất mỗi kỹ năng
 RECENT_SESSIONS = 5
 BEHAVIOR_WINDOW_DAYS = 30
+# Hành vi chỉ xét lúc học và luyện; bài kiểm tra, thi thử là bối cảnh khác (áp lực thời gian)
+BEHAVIOR_MODES = ("lesson_exercise", "practice")
 WHY_WRONG_MAX = 200
 # Hai sự kiện video cách nhau không quá mức này (khi đang phát) thì tính là thời gian xem
 VIDEO_GAP_SEC = 60
 DAY_PARTS = (("sang", 5, 12), ("chieu", 12, 18), ("toi", 18, 23))
+# Nghỉ từ chừng này ngày thì coi là nghỉ học lâu; vừa quay lại thì ghi nhận trong vài ngày
+GAP_DAYS = 5
+RETURN_KEEP_DAYS = 3
+# Bài mở ra mà không đụng tới chừng này ngày thì coi là đã rời bài (không phải đang xem dở)
+LEFT_LESSON_DAYS = 2
+# Nửa đầu so với nửa cuối phiên: phiên phải đủ dài, gộp đủ nhiều phiên mới kết luận được
+LATE_MIN_SESSION = 4
+LATE_MIN_SESSIONS = 3
+LATE_MIN_ANSWERS = 12
+# So tuần này với tuần trước: cỡ mẫu tối thiểu mỗi tuần và mức chênh đáng nói
+CHANGE_MIN_ANSWERS = 10
+CHANGE_MIN_SESSIONS = 3
+MAX_CHANGES = 4
 
 
 def _rate(part: int | float, whole: int | float) -> float | None:
@@ -83,6 +98,142 @@ def _video_seconds_by_day(
                 if 0 < gap <= VIDEO_GAP_SEC:
                     by_day[cur.created_at.astimezone(tz).date()] += gap
     return by_day
+
+
+def _median_sec(attempts: list[Attempt]) -> float | None:
+    return round(median(a.time_spent_ms for a in attempts) / 1000, 1) if attempts else None
+
+
+def _answer_stats(attempts: list[Attempt]) -> dict:
+    """Số liệu cách trả lời của một nhóm lượt làm (cùng cách tính với `behavior`)."""
+    answered = [a for a in attempts if a.selected_option_id is not None]
+    valid = [a for a in attempts if not a.is_rapid_guess]
+    return {
+        "answers": len(attempts),
+        "rapid_guesses": sum(a.is_rapid_guess for a in answered),
+        "rapid_guess_rate": _rate(sum(a.is_rapid_guess for a in answered), len(answered)),
+        "correct_rate": _rate(sum(a.is_correct for a in valid), len(valid)),
+        "median_answer_sec": _median_sec([a for a in valid if a.selected_option_id is not None]),
+        "hint_rate": _rate(sum(a.used_hint for a in valid), len(valid)),
+        "answer_change_rate": _rate(sum(a.answer_changes > 0 for a in valid), len(valid)),
+        "skipped": sum(a.selected_option_id is None for a in attempts),
+    }
+
+
+def _late_session(
+    sessions: list[PracticeSession],
+    attempts: list[Attempt],
+    difficulty: dict[int, int],
+) -> dict | None:
+    """Nửa đầu so với nửa cuối phiên, gộp các phiên đã nộp; None nếu chưa đủ dữ liệu.
+
+    Phiên bỏ dở thiếu nửa cuối nên không tính. Phiên lẻ câu thì bỏ câu giữa. Kèm độ khó trung bình
+    vì phiên luyện thường xếp câu dễ trước.
+    """
+    by_session: dict[int, list[Attempt]] = defaultdict(list)
+    for a in attempts:
+        by_session[a.session_id].append(a)
+    first: list[Attempt] = []
+    second: list[Attempt] = []
+    counted = 0
+    for s in sessions:
+        rows = by_session.get(s.id, [])
+        if s.end_reason != "submitted" or len(rows) < LATE_MIN_SESSION:
+            continue
+        half = len(rows) // 2
+        first += rows[:half]
+        second += rows[-half:]
+        counted += 1
+    if counted < LATE_MIN_SESSIONS or len(first) < LATE_MIN_ANSWERS:
+        return None
+    out: dict = {"sessions_counted": counted, "answers_per_half": len(first)}
+    for name, rows in (("first_half", first), ("second_half", second)):
+        stats = _answer_stats(rows)
+        out[f"{name}_rapid_rate"] = stats["rapid_guess_rate"]
+        out[f"{name}_correct_rate"] = stats["correct_rate"]
+        out[f"{name}_median_sec"] = stats["median_answer_sec"]
+        out[f"{name}_difficulty"] = round(
+            sum(difficulty[a.question_id] for a in rows) / len(rows), 2
+        )
+    return out
+
+
+def _returned_after_gap(active_dates: set[date], today: date) -> int | None:
+    """Số ngày của đợt nghỉ dài ngay trước đợt học hiện tại, nếu vừa quay lại vài ngày."""
+    days = sorted(active_dates, reverse=True)
+    for cur, prev in zip(days, days[1:], strict=False):
+        if (today - cur).days > RETURN_KEEP_DAYS:
+            return None
+        if (cur - prev).days >= GAP_DAYS:
+            return (cur - prev).days
+    return None
+
+
+# Chỉ số so tuần: (tên, nhóm cỡ mẫu, mức chênh tối thiểu, giảm là tốt / tăng là tốt / không rõ)
+CHANGE_RULES: tuple[tuple[str, str, float, str | None], ...] = (
+    ("rapid_guess_rate", "answers", 0.1, "down"),
+    ("abandon_rate", "sessions", 0.15, "down"),
+    ("focus_lost_per_session", "sessions", 0.3, "down"),
+    ("correct_rate", "answers", 0.1, "up"),
+    ("skip_rate", "answers", 0.1, "down"),
+    ("hint_rate", "answers", 0.15, None),
+    ("answer_change_rate", "answers", 0.15, None),
+)
+
+
+def _week_stats(
+    sessions: list[PracticeSession],
+    attempts: list[Attempt],
+    events: list[LearningEvent],
+    start: datetime,
+    end: datetime,
+    now: datetime,
+) -> dict:
+    rows = [a for a in attempts if start <= a.answered_at < end]
+    opened = [s for s in sessions if start <= s.started_at < end]
+    closed = [s for s in opened if s.finished_at is not None and s.finished_at <= now]
+    lost = sum(
+        e.type == "focus_lost" and e.session_id is not None and start <= e.created_at < end
+        for e in events
+    )
+    stats = _answer_stats(rows)
+    return {
+        **stats,
+        "skip_rate": _rate(stats["skipped"], len(rows)),
+        "abandon_rate": _rate(
+            sum(s.end_reason in ("abandoned", "timeout") for s in closed), len(closed)
+        ),
+        "focus_lost_per_session": _rate(lost, len(opened)),
+        "n_answers": len(rows),
+        "n_sessions": len(closed),
+    }
+
+
+def _week_compare(prev: dict, cur: dict) -> list[dict]:
+    """Chỉ số đổi rõ giữa 7 ngày trước đó và 7 ngày này; do code tính, AI không phải tự so."""
+    minimum = {"answers": CHANGE_MIN_ANSWERS, "sessions": CHANGE_MIN_SESSIONS}
+    out = []
+    for name, unit, delta, good in CHANGE_RULES:
+        a, b = prev[name], cur[name]
+        n_prev, n_now = prev[f"n_{unit}"], cur[f"n_{unit}"]
+        if a is None or b is None or min(n_prev, n_now) < minimum[unit]:
+            continue
+        if abs(b - a) < delta - 1e-9:
+            continue
+        trend = "up" if b > a else "down"
+        out.append(
+            {
+                "metric": name,
+                "prev": a,
+                "now": b,
+                "sample_unit": unit,
+                "n_prev": n_prev,
+                "n_now": n_now,
+                "trend": trend,
+                "better": None if good is None else trend == good,
+            }
+        )
+    return out[:MAX_CHANGES]
 
 
 def build_profile(db: Session, user_id: int, course_id: int, now: datetime | None = None) -> dict:
@@ -202,7 +353,8 @@ def build_profile(db: Session, user_id: int, course_id: int, now: datetime | Non
     # --- Mức độ học -----------------------------------------------------------------------
     stamps = [a.answered_at for a in attempts] + [e.created_at for e in events]
     active_dates = {local_date(t) for t in stamps}
-    week_ago = now - timedelta(days=7)
+    # 7 ngày lịch (giờ địa phương), cùng cửa sổ với active_days_7d
+    week_ago = datetime.combine(today - timedelta(days=6), time.min, tzinfo=tz)
     cap = settings.ATTEMPT_TIME_CAP_MS
     daily_sec_7d: dict[date, float] = _video_seconds_by_day(list(events), week_ago, tz)
     video_sec_7d = int(sum(daily_sec_7d.values()))
@@ -223,6 +375,9 @@ def build_profile(db: Session, user_id: int, course_id: int, now: datetime | Non
         "first_active": local_date(min(stamps)).isoformat() if stamps else None,
         "last_active": local_date(last_active).isoformat() if last_active else None,
         "days_since_last_active": (today - local_date(last_active)).days if last_active else None,
+        "days_since_first_active": (today - local_date(min(stamps))).days if stamps else None,
+        "returned_after_gap_days": _returned_after_gap(active_dates, today),
+        "sessions_7d": sum(1 for s in sessions if s.started_at >= week_ago),
         "active_days_7d": sum(1 for d in active_dates if 0 <= (today - d).days < 7),
         "active_days_30d": sum(1 for d in active_dates if 0 <= (today - d).days < 30),
         "study_minutes_7d": round((practice_sec_7d + video_sec_7d) / 60),
@@ -244,13 +399,62 @@ def build_profile(db: Session, user_id: int, course_id: int, now: datetime | Non
 
     # --- Hành vi (30 ngày gần nhất) -------------------------------------------------------
     since = now - timedelta(days=BEHAVIOR_WINDOW_DAYS)
-    w_attempts = [a for a in attempts if a.answered_at >= since]
+    b_sessions = [s for s in sessions if s.mode in BEHAVIOR_MODES]
+    b_session_ids = {s.id for s in b_sessions}
+    b_attempts = [a for a in attempts if a.session_id in b_session_ids]
+    w_attempts = [a for a in b_attempts if a.answered_at >= since]
     w_answered = [a for a in w_attempts if a.selected_option_id is not None]
     w_valid = [a for a in w_attempts if not a.is_rapid_guess]
     w_valid_answered = [a for a in w_valid if a.selected_option_id is not None]
-    w_sessions = [s for s in sessions if s.started_at >= since]
-    w_events = Counter((e.type, e.session_id is not None) for e in events if e.created_at >= since)
+    w_sessions = [s for s in b_sessions if s.started_at >= since]
+    b_events = [e for e in events if e.session_id is None or e.session_id in b_session_ids]
+    w_events = Counter(
+        (e.type, e.session_id is not None) for e in b_events if e.created_at >= since
+    )
     n_sessions = len(w_sessions)
+    w_finished = [s for s in w_sessions if s.finished_at is not None and s.finished_at <= now]
+    lesson_views = w_events[("open", False)]
+    late_night = sum(_day_part(a.answered_at.astimezone(tz).hour) == "khuya" for a in w_attempts)
+    # Bài đã rời: học xong, đã làm bài tập của bài, hoặc lâu không đụng tới. Bài đang xem dở không
+    # tính là xem không hết. Chỉ lấy bài có đụng tới trong cửa sổ.
+    last_touch: dict[int, datetime] = {}
+    for e in events:
+        if e.lesson_id is not None:
+            last_touch[e.lesson_id] = e.created_at
+    exercised = {questions[a.question_id].lesson_id for a in attempts}
+
+    def left_lesson(lesson: Lesson) -> bool:
+        p = progress.get(lesson.id)
+        if p is None:
+            return False
+        if p.completed_at is not None or lesson.id in exercised:
+            return True
+        touched = last_touch.get(lesson.id)
+        return touched is None or (today - local_date(touched)).days >= LEFT_LESSON_DAYS
+
+    def watched_percent(lesson: Lesson) -> int | None:
+        p = progress.get(lesson.id)
+        if p is None or not lesson.duration_sec:
+            return None
+        return min(100, round(100 * p.watched_sec / lesson.duration_sec))
+
+    left_percents = [
+        watched_percent(lesson)
+        for lesson, _ in lessons
+        if lesson.duration_sec
+        and left_lesson(lesson)
+        and lesson.id in last_touch
+        and last_touch[lesson.id] >= since
+    ]
+    passage_answered = [
+        a for a in w_valid_answered if questions[a.question_id].passage_id is not None
+    ]
+    standalone_answered = [
+        a for a in w_valid_answered if questions[a.question_id].passage_id is None
+    ]
+    w_by_skill: dict[int, list[Attempt]] = defaultdict(list)
+    for a in w_attempts:
+        w_by_skill[a.skill_id].append(a)
     opened_video_percents = [
         min(100, round(100 * progress[lesson.id].watched_sec / lesson.duration_sec))
         for lesson, _ in lessons
@@ -282,7 +486,36 @@ def build_profile(db: Session, user_id: int, course_id: int, now: datetime | Non
         "time_of_day": dict(
             Counter(_day_part(a.answered_at.astimezone(tz).hour) for a in w_attempts)
         ),
+        # Câu có đoạn văn hoặc bảng kèm theo cần đọc lâu hơn, nên tách riêng
+        "median_answer_sec_passage": _median_sec(passage_answered),
+        "median_answer_sec_standalone": _median_sec(standalone_answered),
+        "answers_passage": len(passage_answered),
+        "answers_standalone": len(standalone_answered),
+        "late_night_share": _rate(late_night, len(w_attempts)),
+        "answered": len(w_answered),
+        "overall_correct_rate": _rate(sum(a.is_correct for a in w_valid), len(w_valid)),
+        "finished_sessions": len(w_finished),
+        "abandon_rate_30d": _rate(
+            sum(s.end_reason in ("abandoned", "timeout") for s in w_finished), len(w_finished)
+        ),
+        "lesson_views": lesson_views,
+        "lesson_focus_lost_per_view": _rate(w_events[("focus_lost", False)], lesson_views),
+        "lesson_idle_per_view": _rate(w_events[("idle_start", False)], lesson_views),
+        "left_lessons": len(left_percents),
+        "left_lessons_watched_percent": (
+            round(sum(left_percents) / len(left_percents)) if left_percents else None
+        ),
+        "late_session": _late_session(
+            w_sessions, w_attempts, {q.id: q.difficulty for q in questions.values()}
+        ),
+        "by_skill": {s.code: _answer_stats(w_by_skill[s.id]) for s in skills if w_by_skill[s.id]},
     }
+    two_weeks_ago = week_ago - timedelta(days=7)
+    tail = now + timedelta(microseconds=1)
+    week_compare = _week_compare(
+        _week_stats(b_sessions, b_attempts, b_events, two_weeks_ago, week_ago, now),
+        _week_stats(b_sessions, b_attempts, b_events, week_ago, tail, now),
+    )
 
     # --- Theo kỹ năng ---------------------------------------------------------------------
     by_skill: dict[int, list[Attempt]] = defaultdict(list)
@@ -369,11 +602,8 @@ def build_profile(db: Session, user_id: int, course_id: int, now: datetime | Non
                 "skills": sorted(lesson_skills[lesson.id]),
                 "state": state,
                 "completed_via": p.completed_via if p else None,
-                "watched_percent": (
-                    min(100, round(100 * p.watched_sec / lesson.duration_sec))
-                    if p and lesson.duration_sec
-                    else None
-                ),
+                "watched_percent": watched_percent(lesson),
+                "left": left_lesson(lesson),
                 "exercise_answers": len(ex),
                 "exercise_correct_rate": _rate(sum(a.is_correct for a in ex), len(ex)),
             }
@@ -410,6 +640,7 @@ def build_profile(db: Session, user_id: int, course_id: int, now: datetime | Non
         "goal": goal_out,
         "activity": activity,
         "behavior": behavior,
+        "week_compare": week_compare,
         "skills": skills_out,
         "lessons": lessons_out,
         "recent_sessions": recent_sessions,

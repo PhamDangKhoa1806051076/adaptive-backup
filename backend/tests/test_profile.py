@@ -37,7 +37,7 @@ def test_empty_profile_says_no_data(client, auth, toeic):
     r = client.get(f"/profile?course_id={toeic.id}", headers=auth)
     assert r.status_code == 200
     p = r.json()
-    assert p["profile_version"] == 1 and p["goal"] is None
+    assert p["profile_version"] == 2 and p["goal"] is None
     assert [s["skill"] for s in p["skills"]] == ["pos_noun", "pos_adverb", "verb_tense_basic"]
     assert all(s["sample"] == "none" and s["correct_rate"] is None for s in p["skills"])
     assert all(lesson["state"] == "not_started" for lesson in p["lessons"])
@@ -256,3 +256,141 @@ def test_simulate_second_course_preserves_first_course(db):
     )
     sims = db.scalars(select(User).where(User.email.like("sim-%"))).all()
     assert len(sims) == 2
+
+
+# --- Bổ sung cho phân tích hành vi -------------------------------------------------------------
+
+NOW = datetime(2026, 11, 21, 5, 0, tzinfo=UTC)  # 12:00 giờ Việt Nam
+
+
+@pytest.fixture
+def me(db, auth) -> User:
+    return db.scalar(select(User).where(User.email == "hocvien@example.com"))
+
+
+def _do_session(db, user, course, t, specs, end="submitted", skill="pos_noun", size=None):
+    """Một phiên luyện; specs: (ms, đúng?) cho từng câu, None là bỏ qua câu đó (không trả lời)."""
+    sk = db.scalar(select(Skill).where(Skill.course_id == course.id, Skill.code == skill))
+    s = practice_service.start_session(
+        db,
+        user,
+        StartSessionIn(
+            course_id=course.id, mode="practice", skill_id=sk.id, size=size or len(specs)
+        ),
+        now=t,
+    )
+    for q, (ms, correct) in zip(s.questions, specs, strict=False):
+        opts = db.scalars(select(QuestionOption).where(QuestionOption.question_id == q.id)).all()
+        chosen = next(o for o in opts if o.is_correct == correct)
+        t += timedelta(milliseconds=ms)
+        practice_service.answer(
+            db,
+            user,
+            s.id,
+            AnswerIn(question_id=q.id, selected_option_id=chosen.id, time_spent_ms=ms),
+            now=t,
+        )
+    if end:
+        practice_service.finish(db, user, s.id, end, now=t)
+    return s
+
+
+def test_seven_day_minutes_use_calendar_days(db, toeic, me):
+    # 7 ngày lịch của ngày 21/11 là 15–21/11; tối 14/11 vẫn trong 168 giờ nhưng ngoài 7 ngày lịch
+    _do_session(db, me, toeic, datetime(2026, 11, 14, 14, 0, tzinfo=UTC), [(60000, True)] * 5)
+    _do_session(db, me, toeic, datetime(2026, 11, 16, 14, 0, tzinfo=UTC), [(60000, True)] * 5)
+    a = build_profile(db, me.id, toeic.id, now=NOW)["activity"]
+    assert (a["active_days_7d"], a["sessions_7d"]) == (1, 1)
+    assert a["practice_minutes_7d"] == 5 and a["max_day_share_7d"] == 1.0
+
+
+def test_old_sessions_do_not_stay_in_30_day_abandon_rate(db, toeic, me):
+    for i in range(3):
+        _do_session(
+            db, me, toeic, NOW - timedelta(days=45 - i), [(9000, True)], end="abandoned", size=5
+        )
+    p = build_profile(db, me.id, toeic.id, now=NOW)
+    assert p["activity"]["sessions"]["abandon_rate"] == 1.0  # từ trước tới nay, như cũ
+    assert p["behavior"]["abandon_rate_30d"] is None and p["behavior"]["finished_sessions"] == 0
+    _do_session(db, me, toeic, NOW - timedelta(days=2), [(9000, True)] * 5)
+    b = build_profile(db, me.id, toeic.id, now=NOW)["behavior"]
+    assert (b["abandon_rate_30d"], b["finished_sessions"]) == (0.0, 1)
+
+
+def test_lesson_in_progress_is_not_counted_as_left(client, db, auth, toeic, me):
+    lesson = db.scalar(select(Lesson).where(Lesson.code == "pos_noun_01"))
+    client.post(
+        f"/lessons/{lesson.id}/events",
+        json={"events": [{"type": "open"}, {"type": "play", "position_sec": 20}]},
+        headers=auth,
+    )
+    today = datetime.now(UTC)
+    p = build_profile(db, me.id, toeic.id, now=today)
+    assert p["behavior"]["left_lessons"] == 0
+    assert p["behavior"]["left_lessons_watched_percent"] is None
+    assert p["behavior"]["lesson_views"] == 1
+    # Vài ngày sau không quay lại thì là đã rời bài
+    b = build_profile(db, me.id, toeic.id, now=today + timedelta(days=3))["behavior"]
+    assert b["left_lessons"] == 1 and b["left_lessons_watched_percent"] < 80
+
+
+def test_by_skill_uses_the_same_30_day_window(db, toeic, me):
+    _do_session(db, me, toeic, NOW - timedelta(days=40), [(1000, False)] * 5)
+    _do_session(db, me, toeic, NOW - timedelta(days=1), [(1000, True), *[(15000, True)] * 3])
+    p = build_profile(db, me.id, toeic.id, now=NOW)
+    noun = p["behavior"]["by_skill"]["pos_noun"]
+    assert (noun["answers"], noun["rapid_guesses"], noun["rapid_guess_rate"]) == (4, 1, 0.25)
+    assert noun["rapid_guess_rate"] == p["behavior"]["rapid_guess_rate"]
+    assert p["behavior"]["overall_correct_rate"] == 1.0
+    assert "verb_tense_basic" not in p["behavior"]["by_skill"]
+
+
+def test_late_session_compares_halves_of_submitted_sessions(db, toeic, me):
+    late = [(15000, True)] * 2 + [(1200, False)] * 2
+    for i in range(5):
+        _do_session(db, me, toeic, NOW - timedelta(days=8 - i), late)
+    assert build_profile(db, me.id, toeic.id, now=NOW)["behavior"]["late_session"] is None
+    _do_session(db, me, toeic, NOW - timedelta(days=2), late)
+    _do_session(db, me, toeic, NOW - timedelta(days=1), late, end="abandoned", size=8)
+    ls = build_profile(db, me.id, toeic.id, now=NOW)["behavior"]["late_session"]
+    assert (ls["sessions_counted"], ls["answers_per_half"]) == (6, 12)  # bỏ phiên bỏ dở
+    assert (ls["first_half_rapid_rate"], ls["second_half_rapid_rate"]) == (0.0, 1.0)
+    assert ls["first_half_median_sec"] == 15.0 and ls["second_half_median_sec"] is None
+
+
+def test_week_compare_needs_enough_answers_on_both_sides(db, toeic, me):
+    for d in (12, 11):
+        _do_session(db, me, toeic, NOW - timedelta(days=d), [(1000, True)] * 3 + [(9000, True)] * 2)
+    _do_session(db, me, toeic, NOW - timedelta(days=2), [(9000, True)] * 5)
+    assert build_profile(db, me.id, toeic.id, now=NOW)["week_compare"] == []
+    _do_session(db, me, toeic, NOW - timedelta(days=1), [(9000, True)] * 5)
+    (c,) = build_profile(db, me.id, toeic.id, now=NOW)["week_compare"]
+    assert (c["metric"], c["prev"], c["now"]) == ("rapid_guess_rate", 0.6, 0.0)
+    assert (c["trend"], c["better"], c["n_prev"], c["n_now"]) == ("down", True, 10, 10)
+
+
+def test_returned_after_gap_is_kept_for_a_few_days(db, toeic, me):
+    def gap(now):
+        return build_profile(db, me.id, toeic.id, now=now)["activity"]["returned_after_gap_days"]
+
+    _do_session(db, me, toeic, NOW - timedelta(days=11), [(9000, True)] * 2)
+    assert gap(NOW) is None  # chưa quay lại: để cảnh báo nghỉ học lâu lo
+    _do_session(db, me, toeic, NOW - timedelta(days=2), [(9000, True)] * 2)
+    assert gap(NOW) == 9
+    _do_session(db, me, toeic, NOW - timedelta(days=1), [(9000, True)] * 2)
+    assert gap(NOW) == 9
+    assert gap(NOW + timedelta(days=5)) is None
+
+
+def test_passage_questions_have_their_own_median(db, auth, me):
+    sql = db.scalar(select(Course).where(Course.code == "sql"))
+    for i in range(4):
+        _do_session(
+            db, me, sql, NOW - timedelta(days=4 - i), [(20000, True)] * 5, skill="sql_where"
+        )
+    b = build_profile(db, me.id, sql.id, now=NOW)["behavior"]
+    assert b["answers_passage"] > 0
+    assert b["answers_passage"] + b["answers_standalone"] == 20
+    assert b["median_answer_sec_passage"] == 20.0
+    # Khóa không có video thì không có số liệu xem video
+    assert b["left_lessons"] == 0 and b["left_lessons_watched_percent"] is None
