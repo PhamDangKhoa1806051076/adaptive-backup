@@ -23,3 +23,9 @@ data/raw/
 .DS_Store
 .idea/
 .vscode/
+
+# Hồ sơ học viên mẫu sinh bằng scripts/simulate_learners.py --dump (đổi theo ngày chạy)
+data/sim_profiles/
+
+# Tài liệu cá nhân
+documents/
