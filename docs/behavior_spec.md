@@ -24,7 +24,7 @@ Dưới 10 câu trong 30 ngày thì không gọi AI. Đã từng có kết quả
 | `slow_pace` | trung vị câu không kèm đoạn văn > 40 giây, gợi ý ≥ 0,20, đổi đáp án ≥ 0,30 | ≥ 10 câu | Tỉ lệ đúng ≥ 0,85 và chưa sát thi |
 | `abandoning` | bỏ dở 30 ngày ≥ 0,30 hoặc bỏ câu ≥ 0,20 | ≥ 4 phiên đã đóng; ≥ 10 câu | Tuần này đã giảm ở đúng chỉ số đó; không được bác khi bỏ dở ≥ 0,60 |
 | `skipping_video` | xem trung bình các bài **đã rời** < 80% | ≥ 1 bài | Tỉ lệ đúng ≥ 0,85 |
-| `distracted` | rời tab hoặc treo máy ≥ 0,5 mỗi phiên; rời tab ≥ 1, treo máy ≥ 0,5 mỗi lần mở bài | ≥ 4 phiên; ≥ 2 lần mở bài | Tỉ lệ đúng ≥ 0,85 |
+| `distracted` | rời tab hoặc treo máy ≥ 0,5 mỗi phiên; rời tab ≥ 1, treo máy ≥ 0,5 mỗi lần mở bài | ≥ 4 phiên; ≥ 4 lần mở bài | Tỉ lệ đúng ≥ 0,85 |
 | `cramming` | một ngày ≥ 65% thời gian tuần, học ≤ 2 ngày, và ≥ 3 phiên hoặc ≥ 20 phút | đã học ≥ 7 ngày | Còn ≤ 5 ngày tới kỳ thi |
 | `irregular` | học ≤ 2 ngày/tuần (không phải học dồn, không nghỉ hẳn) hoặc học khuya ≥ 0,30 | đã học ≥ 7 ngày; ≥ 10 câu | Vừa quay lại sau đợt nghỉ (ít ngày); tỉ lệ đúng ≥ 0,85 (học khuya) |
 

@@ -26,7 +26,8 @@ def is_number(value: object) -> bool:
 # Chỉ ngày tháng rõ ràng mới được bỏ qua; "62/75 câu" là số liệu, phải kiểm cả hai số
 _DAY_MONTH = r"(?:0?[1-9]|[12]\d|3[01])/(?:0?[1-9]|1[0-2])"
 DATE_RE = re.compile(
-    rf"\d{{4}}-\d{{1,2}}-\d{{1,2}}|\b{_DAY_MONTH}/\d{{4}}\b|\bngày\s+{_DAY_MONTH}\b(?!\s*/)",
+    rf"\d{{4}}-\d{{1,2}}-\d{{1,2}}|\b{_DAY_MONTH}/\d{{4}}\b"
+    rf"|(?<!mỗi )\bngày\s+{_DAY_MONTH}\b(?!\s*/)",
     re.IGNORECASE,
 )
 NUMBER_RE = re.compile(r"\d+(?:[.,]\d+)?")

@@ -39,7 +39,7 @@ class BehaviorThresholds:
     # Cỡ mẫu tối thiểu: thiếu thì không ra tín hiệu
     min_answers: int = 10
     min_sessions: int = 4
-    min_lesson_views: int = 2
+    min_lesson_views: int = 4
     min_left_lessons: int = 1
     min_days_known: int = 7  # đã học ít nhất chừng này ngày mới xét nhịp học
 

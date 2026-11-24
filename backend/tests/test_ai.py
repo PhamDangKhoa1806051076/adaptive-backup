@@ -241,6 +241,7 @@ def test_numbers_come_from_metrics_only_not_from_names_or_free_text():
         ("thi ngày 25/12", []),
         ("thi 25/12/2026, học từ 2026-11-08", []),
         ("làm 12/10 câu", [12, 10]),
+        ("mỗi ngày 12/10 câu", [12, 10]),
         ("mất 20,4 giây", [20.4]),
     ],
 )

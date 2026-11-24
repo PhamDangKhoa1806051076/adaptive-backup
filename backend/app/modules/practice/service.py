@@ -353,8 +353,8 @@ def _in_session(db: Session, s: PracticeSession, question_id: int) -> bool:
 
 def _rapid_guess_ms(db: Session, course_id: int) -> int:
     """Ngưỡng đoán mò: khóa khai báo riêng (khối ai trong course.json) hoặc mặc định."""
-    config = db.scalar(select(Course.config).where(Course.id == course_id))
-    return parse_course_config(config).ai.rapid_guess_ms or settings.RAPID_GUESS_MS
+    course = db.get(Course, course_id)  # đã nạp khi kiểm ghi danh, không thêm truy vấn
+    return parse_course_config(course.config).ai.rapid_guess_ms or settings.RAPID_GUESS_MS
 
 
 def answer(
