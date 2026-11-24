@@ -4,6 +4,7 @@ Chạy từ thư mục backend/ (sau khi đã nạp dữ liệu bằng scripts.s
 
     python -m scripts.simulate_learners                       # khóa toeic
     python -m scripts.simulate_learners --course sql
+    python -m scripts.simulate_learners --edge                # thêm 3 ca biên cho eval_ai
     python -m scripts.simulate_learners --dump ../data/sim_profiles
 
 Mỗi kiểu học là một tài khoản sim-<kiểu>@example.com, mật khẩu sim12345. Dữ liệu đi qua đúng các
@@ -30,6 +31,7 @@ from app.core.config import settings
 from app.core.db import SessionLocal
 from app.core.security import hash_password
 from app.models.activity import LearnerGoal, LearningEvent, LessonProgress, PracticeSession
+from app.models.ai import AiRun
 from app.models.content import Course, Lesson, LessonSkill, QuestionOption, Skill, Unit
 from app.models.user import Enrollment, User
 from app.modules.learning import service as learning
@@ -73,6 +75,8 @@ class Persona:
     misconception_skill: int | None = None  # kỹ năng hay chọn cùng một kiểu đáp án sai
     trend: float = 0.0  # tỉ lệ đúng tăng thêm từ ngày đầu tới ngày cuối
     max_answers: int | None = None
+    session_size: int = 5  # số câu một phiên luyện
+    late_rapid_rate: float | None = None  # tỉ lệ đoán mò ở nửa sau phiên (None: như nửa đầu)
 
 
 PERSONAS = (
@@ -233,6 +237,46 @@ PERSONAS = (
     ),
 )
 
+# Ca biên: cùng một chỉ số nhưng ngữ cảnh khác, AI phải cân nhắc chứ không chép lại tín hiệu.
+# Chỉ tạo khi chạy với --edge.
+EDGE_PERSONAS = (
+    Persona(
+        "nhanhvung",
+        "Nhanh mà vững",
+        "Trả lời rất nhanh nhưng đúng gần hết.",
+        ("làm nhanh vì đã vững, không phải làm vội",),
+        accuracy=(0.98, 0.98, 0.98),
+        goal=(85, 45, 30),
+        study_chance=0.85,
+        answer_sec=(5, 9),
+        rapid_rate=0.0,
+        skip_rate=0.0,
+    ),
+    Persona(
+        "nuocrut",
+        "Ôn nước rút",
+        "Dồn nhiều phiên vào một ngày khi chỉ còn vài ngày là thi.",
+        ("học dồn vì sắp thi, không phải thói quen xấu",),
+        accuracy=(0.75, 0.72, 0.7),
+        goal=(80, 3, 60),
+        days=(13, 1),
+        study_days=(11, 1),
+        sessions_per_day=(4, 5),
+        hours=(14, 16),
+    ),
+    Persona(
+        "voicuoiphien",
+        "Vội cuối phiên",
+        "Đầu phiên làm cẩn thận, nửa sau bấm cho xong.",
+        ("đoán mò tập trung ở nửa sau phiên", "nên làm phiên ngắn hơn"),
+        accuracy=(0.7, 0.68, 0.66),
+        goal=(80, 40, 30),
+        study_chance=0.85,
+        session_size=8,
+        late_rapid_rate=0.55,
+    ),
+)
+
 
 class Simulator:
     def __init__(self, db: Session, course: Course, persona: Persona, today: date, seed: int):
@@ -358,7 +402,8 @@ class Simulator:
                 if self.rng.random() >= self.p.leave_open_share:
                     practice.finish(self.db, user, s.id, "abandoned", now=t)
                 return t  # còn lại: bỏ đi không bấm gì, phiên sẽ timeout
-            t = self._answer(user, s.id, q, t, day_index)
+            second_half = i >= len(s.questions) / 2
+            t = self._answer(user, s.id, q, t, day_index, second_half)
         practice.finish(self.db, user, s.id, "submitted", now=t)
         return t + timedelta(seconds=self.rng.uniform(20, 90))
 
@@ -371,8 +416,13 @@ class Simulator:
             now=t,
         )
 
-    def _answer(self, user: User, sid: int, q, t: datetime, day_index: int) -> datetime:
+    def _answer(
+        self, user: User, sid: int, q, t: datetime, day_index: int, second_half: bool = False
+    ) -> datetime:
         rng, p = self.rng, self.p
+        rapid_rate = p.rapid_rate
+        if second_half and p.late_rapid_rate is not None:
+            rapid_rate = p.late_rapid_rate
         options = self.db.scalars(
             select(QuestionOption)
             .where(QuestionOption.question_id == q.id)
@@ -390,10 +440,10 @@ class Simulator:
 
         used_hint = False
         roll = rng.random()
-        if roll < p.rapid_rate:
+        if roll < rapid_rate:
             chosen = rng.choice(options)
             ms = int(rng.uniform(600, 2800))
-        elif roll < p.rapid_rate + p.skip_rate:
+        elif roll < rapid_rate + p.skip_rate:
             chosen = None
             ms = int(rng.uniform(8000, 25000))
         else:
@@ -454,7 +504,10 @@ class Simulator:
                 ]
                 skill_id = self.rng.choice(studied or [self.skills[0].id])
                 body = StartSessionIn(
-                    course_id=self.course.id, mode="practice", skill_id=skill_id, size=5
+                    course_id=self.course.id,
+                    mode="practice",
+                    skill_id=skill_id,
+                    size=self.p.session_size,
                 )
             t = self.do_session(user, body, t, day_index)
 
@@ -477,6 +530,7 @@ def _clear_course(db: Session, course_id: int) -> None:
     lesson_ids = db.scalars(
         select(Lesson.id).join(Unit, Unit.id == Lesson.unit_id).where(Unit.course_id == course_id)
     ).all()
+    db.execute(delete(AiRun).where(AiRun.user_id.in_(sim_ids), AiRun.course_id == course_id))
     db.execute(
         delete(LearningEvent).where(
             LearningEvent.user_id.in_(sim_ids), LearningEvent.course_id == course_id
@@ -554,6 +608,15 @@ def simulate(
         )
         Simulator(db, course, p, today, seed).run(user)
         users[p.key] = user
+    # Việc AI do các phiên mô phỏng xếp vào: bỏ, để không chiếm hàng đợi của người học thật
+    db.execute(
+        delete(AiRun).where(
+            AiRun.user_id.in_([u.id for u in users.values()]),
+            AiRun.course_id == course.id,
+            AiRun.status == "queued",
+        )
+    )
+    db.commit()
     return users
 
 
@@ -569,15 +632,17 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--course", default="toeic", help="mã khóa (mặc định toeic)")
     parser.add_argument("--seed", type=int, default=7)
+    parser.add_argument("--edge", action="store_true", help="thêm các học viên mẫu ca biên")
     parser.add_argument("--dump", type=Path, help="ghi hồ sơ từng học viên mẫu ra thư mục này")
     args = parser.parse_args()
     with SessionLocal() as db:
-        users = simulate(db, args.course, seed=args.seed)
+        personas = PERSONAS + EDGE_PERSONAS if args.edge else PERSONAS
+        users = simulate(db, args.course, seed=args.seed, personas=personas)
         course = db.scalar(select(Course).where(Course.code == args.course))
         print(f"Đã tạo {len(users)} học viên mẫu cho khóa {args.course} (mật khẩu {PASSWORD}):")
         if args.dump:
             args.dump.mkdir(parents=True, exist_ok=True)
-        for p in PERSONAS:
+        for p in personas:
             profile = build_profile(db, users[p.key].id, course.id)
             skills = ", ".join(
                 f"{s['skill']} {s['correct_rate']}({s['answers']})" for s in profile["skills"]

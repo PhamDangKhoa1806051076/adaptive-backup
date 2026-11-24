@@ -13,7 +13,7 @@ không ghi gì. Chạy lại nhiều lần không sinh bản ghi trùng.
 
 | File | Nội dung |
 |---|---|
-| `course.json` | `code`, `title`, `description`, `status` (`draft`, `published`, `hidden`) |
+| `course.json` | `code`, `title`, `description`, `status` (`draft`, `published`, `hidden`), `ai` (tùy chọn, xem dưới) |
 | `skills.json` | Kỹ năng theo thứ tự: `code`, `name`, `description` (AI đọc để hiểu kỹ năng), `prerequisites` (mã kỹ năng học trước) |
 | `units.json` | Chương theo thứ tự, mỗi chương có danh sách bài |
 | `lessons/<mã bài>.md` | Nội dung bài, markdown, không được trống |
@@ -58,8 +58,28 @@ Câu hỏi trong `questions.json`:
   đó là lỗi tư duy khiến người học chọn nó (AI dùng để giải thích lỗi sai).
 - `lesson` (tùy chọn): câu thuộc bài tập trong bài đó. Câu không có `lesson` dùng khi luyện tập, kiểm tra.
 - `passage` (tùy chọn): mã đoạn văn hoặc bảng dữ liệu trong `passages.json`.
+- `error_code` trong phương án sai (tùy chọn): mã lỗi tư duy, phải có trong `ai.errors` của khóa.
 - `difficulty`: 1 dễ, 2 vừa, 3 khó (gắn tay, chưa hiệu chỉnh).
 - Mã bài và mã câu là duy nhất trên toàn hệ thống.
+
+Khối `ai` trong `course.json` (tùy chọn; không khai báo thì dùng mặc định, sai tên khóa hoặc giá trị
+thì script báo lỗi và không ghi gì):
+
+```json
+"ai": {
+  "subject": "luyện thi TOEIC Part 5",
+  "rapid_guess_ms": 3000,
+  "behavior_thresholds": {"rush_sec": 12, "slow_sec": 40},
+  "errors": {"wrong_pos": "Nhầm từ loại"}
+}
+```
+
+- `subject`: AI tự giới thiệu theo môn này; thiếu thì dùng `title`.
+- `rapid_guess_ms`: trả lời nhanh hơn mức này là đoán mò; chỉ áp dụng cho câu trả lời từ lúc khai báo.
+- `behavior_thresholds`: mức tham khảo riêng của khóa. Các mức có thể khai báo ở
+  `backend/app/modules/content/course_config.py`, giá trị mặc định ở
+  `backend/app/modules/ai/thresholds.py`.
+- `errors`: danh mục lỗi tư duy `{mã: tên}`, để gắn cho phương án sai qua `error_code`.
 
 Câu hoặc bài bị xoá khỏi file sẽ bị ẩn (`status = hidden`), không bị xoá khỏi database.
 
