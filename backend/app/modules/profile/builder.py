@@ -438,13 +438,13 @@ def build_profile(db: Session, user_id: int, course_id: int, now: datetime | Non
             return None
         return min(100, round(100 * p.watched_sec / lesson.duration_sec))
 
+    def lesson_in_window(lesson: Lesson) -> bool:
+        return lesson.id in last_touch and last_touch[lesson.id] >= since
+
     left_percents = [
         watched_percent(lesson)
         for lesson, _ in lessons
-        if lesson.duration_sec
-        and left_lesson(lesson)
-        and lesson.id in last_touch
-        and last_touch[lesson.id] >= since
+        if lesson.duration_sec and left_lesson(lesson) and lesson_in_window(lesson)
     ]
     passage_answered = [
         a for a in w_valid_answered if questions[a.question_id].passage_id is not None
@@ -604,6 +604,7 @@ def build_profile(db: Session, user_id: int, course_id: int, now: datetime | Non
                 "completed_via": p.completed_via if p else None,
                 "watched_percent": watched_percent(lesson),
                 "left": left_lesson(lesson),
+                "in_window": lesson_in_window(lesson),
                 "exercise_answers": len(ex),
                 "exercise_correct_rate": _rate(sum(a.is_correct for a in ex), len(ex)),
             }

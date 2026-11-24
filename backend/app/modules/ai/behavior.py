@@ -258,11 +258,14 @@ def behavior_fingerprint(
 ) -> str:
     """Không đổi nghĩa là phân tích lại cũng đọc đúng dữ liệu cũ."""
     model = "fake" if settings.AI_PROVIDER == "fake" else settings.AI_MODEL
-    feedback = db.scalar(
-        select(func.max(BehaviorInsight.feedback_at)).where(
-            BehaviorInsight.user_id == user_id, BehaviorInsight.course_id == course_id
+    # Chỉ "chưa đúng" mới vào prompt (_previous); bấm "đúng với mình" thì không có gì mới để đọc
+    feedback = db.execute(
+        select(func.count(), func.max(BehaviorInsight.feedback_at)).where(
+            BehaviorInsight.user_id == user_id,
+            BehaviorInsight.course_id == course_id,
+            BehaviorInsight.user_feedback == "disagree",
         )
-    )
+    ).one()
     return data_fingerprint(db, user_id, course_id, now, PROMPT_VERSION, model, feedback)
 
 
@@ -299,7 +302,10 @@ def build_input(db: Session, run: AiRun, now: datetime | None = None) -> dict | 
     by_skill = sorted(
         p["behavior"]["by_skill"].items(), key=lambda item: (-item[1]["answers"], item[0])
     )
-    left = [x for x in p["lessons"] if x["left"] and x["watched_percent"] is not None]
+    # Cùng nhóm bài với left_lessons_watched_percent: đã rời và có đụng tới trong cửa sổ
+    left = [
+        x for x in p["lessons"] if x["left"] and x["in_window"] and x["watched_percent"] is not None
+    ]
     left.sort(key=lambda x: (x["watched_percent"], x["lesson"]))
     if behavior["left_lessons"] == 0:  # khóa không video, hoặc chưa rời bài nào
         for k in ("left_lessons_watched_percent", "avg_video_watched_percent", "video_seeks"):
@@ -429,6 +435,37 @@ class _Signals:
         sig["dismiss_with"] += [m for m in metrics if m not in sig["dismiss_with"]]
 
 
+# Chỉ số 30 ngày -> tên trong nhóm week, để AI nêu được "so với tuần trước"
+WEEK_OF = {
+    "behavior.rapid_guess_rate": "rapid_guess_rate",
+    "behavior.abandon_rate_30d": "abandon_rate",
+    "behavior.skip_rate": "skip_rate",
+    "behavior.hint_rate": "hint_rate",
+    "behavior.answer_change_rate": "answer_change_rate",
+    "behavior.focus_lost_per_session": "focus_lost_per_session",
+}
+
+
+def _add_common_context(s: _Signals, data: dict) -> None:
+    """Số liệu để nêu ảnh hưởng (kỹ năng yếu nhất, kết quả chung) và thay đổi so với tuần trước."""
+    weakest = min(
+        (
+            (v["correct_rate"], code)
+            for code, v in data.get("skills", {}).items()
+            if v.get("correct_rate") is not None and v.get("sample") == "ok"
+        ),
+        default=None,
+    )
+    for kind, sig in s.out.items():
+        s.context(kind, "behavior.overall_correct_rate")
+        if weakest:
+            s.context(kind, f"skills.{weakest[1]}.correct_rate")
+        for x in list(sig["metrics"]):
+            if x["metric"] in WEEK_OF:
+                week = f"week.{WEEK_OF[x['metric']]}"
+                s.context(kind, f"{week}.prev", f"{week}.now")
+
+
 def signals(data: dict, t: BehaviorThresholds = DEFAULT_THRESHOLDS) -> list[dict]:
     """Các loại vấn đề có chỉ số vượt mức tham khảo, đủ cỡ mẫu, kèm ngữ cảnh để AI cân nhắc."""
     s = _Signals(flatten(data))
@@ -459,7 +496,11 @@ def signals(data: dict, t: BehaviorThresholds = DEFAULT_THRESHOLDS) -> list[dict
             default=None,
         )
         if worst:
-            s.context("guessing", f"skills.{worst[1]}.rapid_guess_rate")
+            s.context(
+                "guessing",
+                f"skills.{worst[1]}.rapid_guess_rate",
+                f"skills.{worst[1]}.correct_rate",
+            )
         s.context(
             "guessing",
             b + "late_session.first_half_rapid_rate",
@@ -551,6 +592,7 @@ def signals(data: dict, t: BehaviorThresholds = DEFAULT_THRESHOLDS) -> list[dict
                 s.allow_dismiss("irregular", a + "returned_after_gap_days")
             if late:
                 s.allow_dismiss("irregular", correct)
+    _add_common_context(s, data)
     return list(s.out.values())
 
 

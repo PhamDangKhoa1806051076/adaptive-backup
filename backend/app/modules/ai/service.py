@@ -337,6 +337,8 @@ def attention_learners(
         ]
         if not matched:
             continue
+        # Chỉ còn cảnh báo nghỉ học: không hiện nhận xét cũ ("chưa thấy điểm nào đáng lo")
+        ai_found = any(x.kind != "inactive" for x in items)
         out.append(
             AttentionLearnerOut(
                 user_id=user_id,
@@ -344,9 +346,9 @@ def attention_learners(
                 top_severity=min((x.severity for x in items), key=SEVERITY_RANK.get),
                 kinds=[x.kind for x in items],
                 items=items,
-                summary=run.output["result"]["summary"] if run else alert.message,
+                summary=run.output["result"]["summary"] if ai_found else alert.message,
                 inactivity_alert=alert,
-                generated_at=run.finished_at if run else None,
+                generated_at=run.finished_at if ai_found else None,
             )
         )
     out.sort(key=lambda x: (SEVERITY_RANK[x.top_severity], x.full_name, x.user_id))

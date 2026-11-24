@@ -9,7 +9,7 @@ import pytest
 from sqlalchemy import select
 
 from app.models.ai import AiRun, BehaviorInsight
-from app.models.content import Course, Skill
+from app.models.content import Course, Lesson, Skill
 from app.models.user import User
 from app.modules.ai import behavior, checks
 from app.modules.ai.client import FakeClient, OllamaClient
@@ -18,6 +18,10 @@ from app.modules.ai.runner import execute
 from app.modules.ai.thresholds import thresholds_for
 from app.modules.ai.worker import run_one
 from app.modules.content.course_config import AiConfig
+from app.modules.learning import service as learning
+from app.modules.learning.schemas import LessonEventIn
+from app.modules.practice import service as practice
+from app.modules.practice.schemas import AnswerIn, StartSessionIn
 from scripts import seed, simulate_learners
 from tests.support.big_course import write_big_course
 
@@ -739,3 +743,84 @@ def test_interrupted_runs_are_requeued(db, toeic, learner):
     _run(db, learner, toeic)
     assert requeue_interrupted(db) == 1
     assert db.scalar(select(AiRun.status)) == "queued"
+
+
+def test_weekly_rates_accept_percent_form_in_evidence():
+    week = {"rapid_guess_rate": {"prev": 0.5, "now": 0.1, "n_now": 20, "trend": "down"}}
+    data = _data(behavior={"rapid_guess_rate": 0.3}, week=week)
+    item = {
+        "kind": "guessing",
+        "evidence": [{"metric": "week.rapid_guess_rate.now", "value": 10}],
+        "reason": "Tuần này bạn chỉ còn đoán 10%.",
+    }
+    result, errors = behavior.check(_only_dismissed(item), data)
+    assert errors == []
+    assert result["dismissed_signals"][0]["evidence"][0]["value"] == 0.1
+    # Số đếm trong tuần thì không phải tỉ lệ
+    item["evidence"].append({"metric": "week.rapid_guess_rate.n_now", "value": 2000})
+    assert behavior.check(_only_dismissed(item), data)[1]
+
+
+def test_impact_may_quote_results_of_affected_skill_and_last_week():
+    data = _data(
+        behavior={"rapid_guess_rate": 0.45},
+        week={"rapid_guess_rate": {"prev": 0.71, "now": 0.45, "trend": "down"}},
+        skills={
+            "tense": {
+                "name": "Thì cơ bản",
+                "sample": "ok",
+                "rapid_guess_rate": 0.6,
+                "correct_rate": 0.38,
+            },
+            "noun": {
+                "name": "Danh từ",
+                "sample": "ok",
+                "rapid_guess_rate": 0.1,
+                "correct_rate": 0.23,
+            },
+        },
+    )
+    ok = _reply(
+        impact="Thì cơ bản mới đúng 38%, Danh từ mới đúng 23%.",
+        cause="Có thể vội hơn tuần trước 71%.",
+    )
+    assert behavior.check(ok, data)[1] == []
+    # Vẫn chặn phần trăm có thật nhưng không liên quan (97% là phần video đã xem)
+    assert behavior.check(_reply(impact="Bạn mới đúng 97%."), data)[1]
+
+
+def test_old_lessons_are_not_mixed_into_the_30_day_video_signal(db, toeic):
+    user = db.scalar(select(User).where(User.email == "hocvien@example.com"))
+    lessons = db.scalars(
+        select(Lesson)
+        .where(Lesson.code.in_(("pos_noun_01", "pos_adverb_01")))
+        .order_by(Lesson.code)
+    ).all()
+    recent, old = lessons  # pos_adverb_01 xem gần đây, pos_noun_01 đã 40 ngày
+
+    def watch(lesson, position, at):
+        for type_, pos in (("open", None), ("play", position), ("complete", None)):
+            learning.record_lesson_events(
+                db, user, lesson.id, [LessonEventIn(type=type_, position_sec=pos)], now=at
+            )
+
+    watch(old, 20, NOW - timedelta(days=40))
+    watch(recent, 25, NOW - timedelta(days=2))
+    skill = db.scalar(select(Skill).where(Skill.course_id == toeic.id, Skill.code == "pos_noun"))
+    for i in range(2):
+        t = NOW - timedelta(days=1, minutes=30 * i)
+        body = StartSessionIn(course_id=toeic.id, mode="practice", skill_id=skill.id, size=5)
+        s = practice.start_session(db, user, body, now=t)
+        for q in s.questions:
+            answer = AnswerIn(
+                question_id=q.id, selected_option_id=q.options[0].id, time_spent_ms=15000
+            )
+            practice.answer(db, user, s.id, answer, now=t)
+        practice.finish(db, user, s.id, "submitted", now=t)
+    data = behavior.build_input(
+        db, AiRun(user_id=user.id, course_id=toeic.id, task="behavior"), NOW
+    )
+    assert data["behavior"]["left_lessons"] == 1
+    assert set(data["lessons"]) == {"pos_adverb_01"}
+    context = {x["metric"] for x in _kinds(data)["skipping_video"]["context"]}
+    assert "lessons.pos_noun_01.watched_percent" not in context

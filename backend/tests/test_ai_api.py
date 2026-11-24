@@ -403,3 +403,36 @@ def test_personas_can_be_combined(db, toeic):
     (row,) = service.attention_learners(db, toeic.id, kind="inactive")
     assert row.kinds[0] == "inactive" and "guessing" in row.kinds
     assert row.top_severity == "high"
+
+
+def test_attention_shows_alert_when_ai_found_nothing_wrong(client, db, toeic, teacher):
+    """Trước học tốt (AI không nêu vấn đề gì), sau đó nghỉ lâu: không được hiện lời khen cũ."""
+    persona = replace(BY_KEY["vung"], days=(20, 10))
+    user = simulate_learners.simulate(db, "toeic", personas=(persona,))["vung"]
+    run = _analyze(db, user, toeic)
+    assert run.output["result"]["insights"] == []
+    url = f"/courses/{toeic.id}/insights/behavior/attention"
+    (row,) = client.get(url, headers=teacher).json()
+    assert row["kinds"] == ["inactive"]
+    assert row["summary"] == row["inactivity_alert"]["message"]
+    assert row["generated_at"] is None  # không có nhận định nào của AI trong dòng này
+
+
+def test_agreeing_does_not_make_the_result_outdated(client, db, toeic, learner, auth):
+    """AI chỉ đọc phản hồi "chưa đúng"; bấm "đúng với mình" thì không có gì mới để đọc."""
+    _analyze(db, learner, toeic)
+    insights = _get(client, toeic, auth)["insights"]
+    url = f"/insights/behavior/{insights[0]['id']}/feedback"
+
+    def send(**body):
+        client.patch(url, json=body, headers=auth)
+        return client.post(f"/insights/behavior/refresh?course_id={toeic.id}", headers=auth).json()[
+            "reason"
+        ]
+
+    assert send(feedback="agree") == "up_to_date"
+    assert send(feedback="disagree", reason_code="unclear") == "queued"
+    db.query(AiRun).filter(AiRun.status == "queued").delete()
+    db.commit()
+    # Rút lại "chưa đúng": trở về đúng dữ liệu của lần phân tích
+    assert send(feedback="agree") == "up_to_date"

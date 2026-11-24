@@ -37,8 +37,11 @@ RATE_RE = re.compile(r"(_rate|_share)(_\w+)?$")
 
 
 def is_rate(metric: str) -> bool:
-    """Chỉ số dạng tỉ lệ 0–1 (được phép viết thành phần trăm)."""
-    return bool(RATE_RE.search(metric.rsplit(".", 1)[-1]))
+    """Chỉ số dạng tỉ lệ 0–1 (được phép viết thành phần trăm); gồm cả week.<tỉ lệ>.prev / .now."""
+    parts = metric.split(".")
+    if len(parts) > 1 and parts[-1] in ("prev", "now"):
+        parts.pop()
+    return bool(RATE_RE.search(parts[-1]))
 
 
 def _plain_text(text: str, names: Iterable[str]) -> str:
@@ -67,10 +70,7 @@ def allowed_numbers(data: dict, free: Iterable[float] = FREE_NUMBERS) -> set[flo
             continue
         v = abs(v)
         allowed |= {v, round(v), round(v, 1)}
-        name = metric.rsplit(".", 1)[-1]
-        parent = metric.rsplit(".", 2)[-2] if metric.count(".") else ""
-        rate = is_rate(metric) or (name in ("prev", "now") and is_rate(parent))
-        if rate and 0 <= v <= 1:
+        if is_rate(metric) and 0 <= v <= 1:
             pct = v * 100
             allowed |= {round(pct), round(pct, 1), round(100 - pct), round(100 - pct, 1)}
     return allowed
