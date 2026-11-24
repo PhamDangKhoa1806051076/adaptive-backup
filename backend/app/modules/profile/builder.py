@@ -61,7 +61,7 @@ LATE_MIN_SESSIONS = 3
 LATE_MIN_ANSWERS = 12
 # So tuần này với tuần trước: cỡ mẫu tối thiểu mỗi tuần và mức chênh đáng nói
 CHANGE_MIN_ANSWERS = 10
-CHANGE_MIN_SESSIONS = 3
+CHANGE_MIN_SESSIONS = 5
 MAX_CHANGES = 4
 
 

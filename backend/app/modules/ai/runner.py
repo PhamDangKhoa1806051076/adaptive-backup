@@ -29,7 +29,8 @@ RAW_KEEP = 2000  # giữ tối đa chừng này ký tự câu trả lời sai đ
 @dataclass(frozen=True)
 class Task:
     prompt_version: str
-    schema: dict
+    # Khuôn đầu ra; hàm thì dựng theo dữ liệu (chỉ cho chọn loại, chỉ số có thật)
+    schema: dict | Callable[[dict], dict]
     build_input: Callable[[Session, AiRun, datetime | None], dict | None]
     messages: Callable[[dict], list[dict]]
     fix_message: Callable[[list[str]], str]
@@ -41,7 +42,7 @@ class Task:
 TASKS: dict[str, Task] = {
     "behavior": Task(
         prompt_version=behavior.PROMPT_VERSION,
-        schema=behavior.SCHEMA,
+        schema=behavior.schema,
         build_input=behavior.build_input,
         messages=behavior.messages,
         fix_message=behavior.fix_message,
@@ -133,11 +134,12 @@ def execute(
 def _call(task: Task, client: ChatClient, data: dict) -> Outcome:
     base = task.messages(data)
     messages = base
+    schema = task.schema(data) if callable(task.schema) else task.schema
     out = Outcome()
     for attempt in range(settings.AI_MAX_FIXES + 1):
         out.retries = attempt
         try:
-            reply = client.chat(messages, task.schema)
+            reply = client.chat(messages, schema)
         except AiError as e:
             out.errors.append({"attempt": attempt, "errors": [str(e)]})
             break
