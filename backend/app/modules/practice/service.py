@@ -21,7 +21,7 @@ from app.models.activity import (
 )
 from app.models.content import Course, Lesson, Question, QuestionOption, Skill, Unit
 from app.models.user import User
-from app.modules.ai.queue import enqueue
+from app.modules.ai.queue import enqueue_safely
 from app.modules.content.course_config import parse_course_config
 from app.modules.enrollment import ensure_learning, published_course
 from app.modules.learning.service import event_time
@@ -91,11 +91,9 @@ def _close(db: Session, s: PracticeSession, reason: str, at: datetime) -> list[A
     return attempts
 
 
-def close_stale_sessions(db: Session, user_id: int, now: datetime | None = None) -> int:
-    """Phiên mở mà lâu không hoạt động thì đóng với lý do timeout, tại thời điểm hoạt động cuối."""
-    now = _now(now)
+def _close_stale(db: Session, user_id: int, now: datetime) -> list[PracticeSession]:
     limit = timedelta(minutes=settings.SESSION_TIMEOUT_MIN)
-    closed = 0
+    closed = []
     for s in db.scalars(
         select(PracticeSession).where(
             PracticeSession.user_id == user_id, PracticeSession.finished_at.is_(None)
@@ -104,9 +102,17 @@ def close_stale_sessions(db: Session, user_id: int, now: datetime | None = None)
         last = last_activity(db, s)
         if now - last > limit:
             _close(db, s, "timeout", last)
-            closed += 1
+            closed.append(s)
     db.flush()
     return closed
+
+
+def close_stale_sessions(db: Session, user_id: int, now: datetime | None = None) -> int:
+    """Phiên mở mà lâu không hoạt động thì đóng với lý do timeout, tại thời điểm hoạt động cuối.
+
+    Chỉ đóng phiên, không xếp việc AI (hàm này cũng được gọi khi dựng hồ sơ cho AI).
+    """
+    return len(_close_stale(db, user_id, _now(now)))
 
 
 # --- Mở phiên --------------------------------------------------------------------------------
@@ -178,7 +184,7 @@ def start_session(
 
     # Mỗi người một phiên mở trong một khóa: phiên cũ lâu không động tới thì timeout,
     # còn lại coi như bỏ dở để mở phiên mới.
-    close_stale_sessions(db, user.id, now)
+    closed_courses = {x.course_id for x in _close_stale(db, user.id, now)}
     for old in db.scalars(
         select(PracticeSession).where(
             PracticeSession.user_id == user.id,
@@ -187,6 +193,7 @@ def start_session(
         )
     ).all():
         _close(db, old, "abandoned", now)
+        closed_courses.add(data.course_id)
     db.flush()
 
     s = PracticeSession(
@@ -215,6 +222,8 @@ def start_session(
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Đang có phiên làm bài khác được mở đồng thời"
         ) from None
+    if closed_courses:
+        enqueue_safely(db, user.id, closed_courses, "session_closed")
     return get_session(db, user, s.id)
 
 
@@ -299,8 +308,10 @@ def current_session(
 ) -> SessionOut | None:
     """Phiên đang mở trong khóa (để làm tiếp); phiên quá hạn được đóng trước."""
     published_course(db, course_id)
-    close_stale_sessions(db, user.id, now)
+    closed_courses = {x.course_id for x in _close_stale(db, user.id, _now(now))}
     db.commit()
+    if closed_courses:
+        enqueue_safely(db, user.id, closed_courses, "session_closed")
     s = db.scalar(
         select(PracticeSession).where(
             PracticeSession.user_id == user.id,
@@ -323,6 +334,7 @@ def _open_session(db: Session, user: User, session_id: int, now: datetime) -> Pr
     if now - last > timedelta(minutes=settings.SESSION_TIMEOUT_MIN):
         _close(db, s, "timeout", last)
         db.commit()
+        enqueue_safely(db, user.id, {s.course_id}, "session_closed")
         raise HTTPException(status.HTTP_409_CONFLICT, "Phiên làm bài đã hết hạn")
     return s
 
@@ -425,10 +437,7 @@ def finish(
     now = _now(now)
     s = _open_session(db, user, session_id, now)
     attempts = _close(db, s, reason, now)
-    # Sau mỗi phiên, AI phân tích lại cách học (chạy nền)
-    enqueue(db, user.id, s.course_id, "behavior", "session_end")
-    db.commit()
-    return SessionSummaryOut(
+    out = SessionSummaryOut(
         id=s.id,
         end_reason=s.end_reason,
         total=s.total,
@@ -438,3 +447,8 @@ def finish(
         percent=round(100 * s.correct / s.total) if s.total else 0,
         active_sec=s.active_sec,
     )
+    user_id, course_id = user.id, s.course_id
+    db.commit()
+    # Sau mỗi phiên, AI phân tích lại cách học (chạy nền); xếp sau khi bài làm đã được commit
+    enqueue_safely(db, user_id, {course_id}, "session_end")
+    return out

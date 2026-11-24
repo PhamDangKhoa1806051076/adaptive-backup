@@ -29,7 +29,8 @@ class Settings(BaseSettings):
     AI_PROVIDER: Literal["ollama", "fake"] = "ollama"  # fake: AI giả, chạy không cần Ollama
     OLLAMA_URL: str = "http://127.0.0.1:11434"
     AI_MODEL: str = "qwen2.5:7b"
-    AI_NUM_CTX: int = 4096  # độ dài ngữ cảnh (token); tăng thì tốn bộ nhớ card hơn
+    AI_NUM_CTX: int = 8192  # độ dài ngữ cảnh (token); tăng thì tốn bộ nhớ card hơn
+    AI_NUM_PREDICT: int = 1200  # giới hạn token trả lời, để model nhỏ không lặp chữ vô hạn
     AI_TEMPERATURE: float = 0.2
     AI_TIMEOUT_SEC: int = 300  # lần gọi đầu phải chờ nạp model
     AI_KEEP_ALIVE: str = "10m"  # giữ model trong card bao lâu sau lần gọi cuối

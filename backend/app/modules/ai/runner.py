@@ -7,11 +7,13 @@ Trạng thái kết thúc:
   tục hiện kết quả lần trước.
 """
 
+import logging
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -19,6 +21,8 @@ from app.models.ai import AiRun
 from app.modules.ai import behavior
 from app.modules.ai.client import AiError, ChatClient, get_client
 
+log = logging.getLogger(__name__)
+CTX_WARN = 0.9  # câu lệnh chiếm chừng này ngữ cảnh thì ghi cảnh báo
 RAW_KEEP = 2000  # giữ tối đa chừng này ký tự câu trả lời sai để xem lại
 
 
@@ -48,60 +52,111 @@ TASKS: dict[str, Task] = {
 }
 
 
+@dataclass
+class Outcome:
+    """Kết quả các lần gọi model, chỉ gồm dữ liệu thường (không dính tới database)."""
+
+    result: dict | None = None
+    retries: int = 0
+    errors: list[dict] = field(default_factory=list)
+    prompt_tokens: int = 0
+    output_tokens: int = 0
+    max_prompt_tokens: int = 0
+    truncated: int = 0
+
+    def output(self) -> dict:
+        out: dict = {
+            "result": self.result,
+            "tokens": {"prompt": self.prompt_tokens, "output": self.output_tokens},
+        }
+        if self.max_prompt_tokens >= CTX_WARN * settings.AI_NUM_CTX:
+            out["context_warning"] = self.max_prompt_tokens
+        if self.truncated:
+            out["truncated"] = self.truncated
+        return out
+
+
 def execute(
     db: Session, run: AiRun, client: ChatClient | None = None, now: datetime | None = None
-) -> AiRun:
-    """Chạy lần gọi `run` (đang ở trạng thái running) tới khi xong, rồi commit."""
+) -> AiRun | None:
+    """Chạy lần gọi `run` (đang ở trạng thái running) tới khi xong, rồi commit.
+
+    Không giữ transaction trong lúc chờ model. None nếu trong lúc đó việc đã bị xóa hoặc xếp lại:
+    kết quả của lượt này bị bỏ.
+    """
     task = TASKS[run.task]
     started = time.monotonic()
-    run.started_at = run.started_at or now or datetime.now(UTC)
+    run_id = run.id
+    run.started_at = started_at = run.started_at or now or datetime.now(UTC)
     run.prompt_version = task.prompt_version
 
     data = task.build_input(db, run, now)
-    if data is None:
-        # Chưa đủ dữ liệu: không gọi AI, màn hình báo "chưa đủ dữ liệu"
-        run.output = {"result": None, "insufficient_data": True}
-        run.status = "ok"
-    else:
+    outcome: Outcome | None = None
+    if data is not None:
         client = client or get_client(task.fake_reply)
         run.input = data
         run.model = client.model
-        _call(db, run, task, client, data)
+        db.commit()
+        outcome = _call(task, client, data)
+    else:
+        db.commit()
 
-    run.latency_ms = round((time.monotonic() - started) * 1000)
-    run.finished_at = datetime.now(UTC) if now is None else now
+    row = db.scalar(
+        select(AiRun)
+        .where(AiRun.id == run_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if row is None or row.status != "running" or row.started_at != started_at:
+        db.rollback()
+        log.warning("AI run %s đã bị xóa hoặc xếp lại, bỏ kết quả", run_id)
+        return None
+    if outcome is None:
+        # Chưa đủ dữ liệu: không gọi AI, màn hình báo "chưa đủ dữ liệu"
+        row.output = {"result": None, "insufficient_data": True}
+        row.status = "ok"
+    else:
+        row.retries = outcome.retries
+        row.output = outcome.output()
+        row.errors = outcome.errors or None
+        if outcome.result is None:
+            row.status = "failed"
+        else:
+            row.status = "ok" if outcome.retries == 0 else "fixed"
+            task.save(db, row, outcome.result)
+    row.latency_ms = round((time.monotonic() - started) * 1000)
+    row.finished_at = now or datetime.now(UTC)
     db.commit()
-    return run
+    return row
 
 
-def _call(db: Session, run: AiRun, task: Task, client: ChatClient, data: dict) -> None:
+def _call(task: Task, client: ChatClient, data: dict) -> Outcome:
     base = task.messages(data)
     messages = base
-    log: list[dict] = []
-    tokens = {"prompt": 0, "output": 0}
+    out = Outcome()
     for attempt in range(settings.AI_MAX_FIXES + 1):
-        run.retries = attempt
+        out.retries = attempt
         try:
             reply = client.chat(messages, task.schema)
         except AiError as e:
-            log.append({"attempt": attempt, "errors": [str(e)]})
+            out.errors.append({"attempt": attempt, "errors": [str(e)]})
             break
-        tokens["prompt"] += reply.prompt_tokens or 0
-        tokens["output"] += reply.output_tokens or 0
-        result, errors = task.check(reply.content, data)
+        out.prompt_tokens += reply.prompt_tokens or 0
+        out.output_tokens += reply.output_tokens or 0
+        out.max_prompt_tokens = max(out.max_prompt_tokens, reply.prompt_tokens or 0)
+        if reply.truncated:
+            out.truncated += 1
+            result, errors = None, ["Kết quả bị cắt vì quá dài: viết ngắn gọn hơn"]
+        else:
+            result, errors = task.check(reply.content, data)
         if not errors:
-            task.save(db, run, result)
-            run.status = "ok" if attempt == 0 else "fixed"
-            run.output = {"result": result, "tokens": tokens}
-            run.errors = log or None
-            return
-        log.append({"attempt": attempt, "errors": errors, "raw": reply.content[:RAW_KEEP]})
+            out.result = result
+            return out
+        out.errors.append({"attempt": attempt, "errors": errors, "raw": reply.content[:RAW_KEEP]})
         # Chỉ gửi lại lần trả lời gần nhất kèm lỗi, để câu lệnh không dài dần qua mỗi lần sửa
         messages = [
             *base,
             {"role": "assistant", "content": reply.content},
             {"role": "user", "content": task.fix_message(errors)},
         ]
-    run.status = "failed"
-    run.output = {"result": None, "tokens": tokens}
-    run.errors = log
+    return out

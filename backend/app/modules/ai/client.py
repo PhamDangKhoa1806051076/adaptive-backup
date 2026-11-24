@@ -18,6 +18,7 @@ class Reply:
     content: str
     prompt_tokens: int | None = None
     output_tokens: int | None = None
+    truncated: bool = False  # bị cắt vì chạm giới hạn token trả lời
 
 
 class ChatClient(Protocol):
@@ -38,7 +39,11 @@ class OllamaClient:
             "format": schema,  # Ollama ép đầu ra theo JSON schema
             "stream": False,
             "keep_alive": settings.AI_KEEP_ALIVE,
-            "options": {"temperature": settings.AI_TEMPERATURE, "num_ctx": settings.AI_NUM_CTX},
+            "options": {
+                "temperature": settings.AI_TEMPERATURE,
+                "num_ctx": settings.AI_NUM_CTX,
+                "num_predict": settings.AI_NUM_PREDICT,
+            },
         }
         try:
             r = httpx.post(f"{self.url}/api/chat", json=body, timeout=settings.AI_TIMEOUT_SEC)
@@ -46,11 +51,18 @@ class OllamaClient:
             raise AiError(f"Không gọi được Ollama ở {self.url}: {e}") from e
         if r.status_code != 200:
             raise AiError(f"Ollama trả lỗi {r.status_code}: {r.text[:300]}")
-        data = r.json()
+        try:
+            data = r.json()
+            content = data["message"]["content"]
+        except (ValueError, TypeError, KeyError) as e:
+            raise AiError(f"Ollama trả về nội dung không đọc được: {r.text[:200]}") from e
+        if not isinstance(content, str):
+            raise AiError("Ollama trả về nội dung không phải chữ")
         return Reply(
-            content=data.get("message", {}).get("content", ""),
+            content=content,
             prompt_tokens=data.get("prompt_eval_count"),
             output_tokens=data.get("eval_count"),
+            truncated=data.get("done_reason") == "length",
         )
 
 
