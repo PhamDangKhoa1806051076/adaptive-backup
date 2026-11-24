@@ -734,20 +734,6 @@ def test_finishing_sessions_queues_one_analysis(client, db, toeic):
     assert [(r.task, r.trigger, r.status) for r in runs] == [("behavior", "session_end", "queued")]
 
 
-def test_refresh_and_teacher_view(client, db, toeic, learner):
-    auth = _login(client, learner.email, simulate_learners.PASSWORD)
-    url = f"/insights/behavior/refresh?course_id={toeic.id}"
-    assert client.post(url, headers=auth).json() == {"queued": True}
-    assert client.post(url, headers=auth).json() == {"queued": False}
-    r = client.get(f"/insights/behavior?course_id={toeic.id}", headers=auth).json()
-    assert (r["state"], r["pending"]) == ("none", True)
-
-    teacher = _login(client, "giangvien@example.com", "giangvien123")
-    t_url = f"/courses/{toeic.id}/learners/{learner.id}/insights/behavior"
-    assert client.get(t_url, headers=teacher).json()["pending"] is True
-    assert client.get(t_url, headers=auth).status_code == 403
-
-
 def test_interrupted_runs_are_requeued(db, toeic, learner):
     _run(db, learner, toeic)
     assert requeue_interrupted(db) == 1

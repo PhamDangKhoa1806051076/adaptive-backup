@@ -13,7 +13,7 @@ import json
 from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -34,6 +34,7 @@ from app.modules.ai.checks import (
 from app.modules.ai.thresholds import DEFAULT_THRESHOLDS, BehaviorThresholds, thresholds_for
 from app.modules.content.course_config import parse_course_config
 from app.modules.profile.builder import build_profile
+from app.modules.profile.fingerprint import data_fingerprint
 
 PROMPT_VERSION = "behavior-v7"
 # Ít hơn chừng này câu trong 30 ngày thì không gọi AI: chưa đủ dữ liệu để nhận xét cách học
@@ -252,6 +253,19 @@ def last_result(db: Session, user_id: int, course_id: int) -> AiRun | None:
     )
 
 
+def behavior_fingerprint(
+    db: Session, user_id: int, course_id: int, now: datetime | None = None
+) -> str:
+    """Không đổi nghĩa là phân tích lại cũng đọc đúng dữ liệu cũ."""
+    model = "fake" if settings.AI_PROVIDER == "fake" else settings.AI_MODEL
+    feedback = db.scalar(
+        select(func.max(BehaviorInsight.feedback_at)).where(
+            BehaviorInsight.user_id == user_id, BehaviorInsight.course_id == course_id
+        )
+    )
+    return data_fingerprint(db, user_id, course_id, now, PROMPT_VERSION, model, feedback)
+
+
 def _previous(db: Session, run: AiRun) -> tuple[list[str], list[dict]]:
     """Các loại đã nêu và phản hồi "chưa đúng" ở lần trước. Chỉ dùng mã lý do chọn sẵn: ghi chú tự
     do của người học không được vào prompt (chèn lệnh, biến số họ gõ thành số hợp lệ)."""
@@ -273,6 +287,8 @@ def _previous(db: Session, run: AiRun) -> tuple[list[str], list[dict]]:
 
 def build_input(db: Session, run: AiRun, now: datetime | None = None) -> dict | None:
     """Phần hồ sơ AI cần đọc; None nếu chưa đủ dữ liệu trong 30 ngày (khi đó không gọi AI)."""
+    # Lấy trước khi đọc dữ liệu: lỡ có dữ liệu mới chen vào thì lần sau vẫn được phân tích lại
+    fingerprint = behavior_fingerprint(db, run.user_id, run.course_id, now)
     p = build_profile(db, run.user_id, run.course_id, now=now)
     if p["behavior"]["answers"] < MIN_ANSWERS:
         return None
@@ -291,6 +307,7 @@ def build_input(db: Session, run: AiRun, now: datetime | None = None) -> dict | 
         left = []
     previous_kinds, feedback = _previous(db, run)
     data = {
+        "_fingerprint": fingerprint,
         "today": p["today"],
         "course": {"code": course.code, "subject": config.subject or course.title},
         "definitions": {
@@ -309,7 +326,7 @@ def build_input(db: Session, run: AiRun, now: datetime | None = None) -> dict | 
         "activity": {k: v for k, v in p["activity"].items() if k != "sessions"},
         "behavior": behavior,
         "week": {
-            c["metric"]: {k: c[k] for k in ("prev", "now", "n_prev", "n_now", "trend")}
+            c["metric"]: {k: c[k] for k in ("prev", "now", "n_prev", "n_now", "trend", "better")}
             for c in p["week_compare"]
         },
         "skills": {
@@ -540,7 +557,8 @@ def signals(data: dict, t: BehaviorThresholds = DEFAULT_THRESHOLDS) -> list[dict
 def messages(data: dict) -> list[dict]:
     kinds = "\n".join(f"- {k}: {v}" for k, v in KIND_INFO.items())
     system = SYSTEM_PROMPT.replace("<<SUBJECT>>", data["course"]["subject"])
-    profile = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+    shown = {k: v for k, v in data.items() if not k.startswith("_")}
+    profile = json.dumps(shown, ensure_ascii=False, separators=(",", ":"))
     return [
         {"role": "system", "content": system.replace("<<KINDS>>", kinds)},
         {"role": "user", "content": f"HỒ SƠ HÀNH VI:\n{profile}"},
