@@ -22,7 +22,7 @@ Hiện có hai khóa mô phỏng: TOEIC (ngữ pháp Part 5) và SQL cơ bản. 
 - **Backend**: `/health`, xác thực JWT (`/auth`), đọc nội dung khóa học (`/courses`, `/courses/{id}`, `/lessons/{id}`). Database bản v2: 26 bảng trong 5 nhóm (người dùng, nội dung, kho tri thức, hoạt động, kết quả AI), migration nền `0001_v2_base` và các migration nhỏ tới `0004_behavior_feedback`. Script `scripts/seed.py` nạp các khóa trong `data/courses/` và tài khoản mẫu; `scripts/reset_db.py` xoá sạch database rồi tạo lại và nạp.
   - Thu thập hành vi: mục tiêu (`/courses/{id}/goal`), sự kiện và tiến độ bài học (`/lessons/{id}/events`, `/lessons/{id}/progress`), phiên làm bài (`/practice/sessions`: mở phiên, trả lời, ghi thao tác, nộp/bỏ dở; trả lời dưới 3 giây bị đánh dấu đoán mò). Học viên tự được ghi danh khi bắt đầu học một khóa.
   - Hồ sơ người học (`/profile?course_id=`, giảng viên xem qua `/courses/{id}/learners/{user_id}/profile`): số liệu đã tính sẵn để AI đọc ở bước sau. Script `scripts/simulate_learners.py` tạo 11 học viên mẫu với các kiểu học khác nhau.
-  - Khung gọi AI (LLM chạy local qua Ollama, mặc định `qwen2.5:7b`): mỗi lần gọi ghi một dòng `ai_runs`, chạy nền trong backend, kết quả được code kiểm lại (đúng mẫu JSON, bằng chứng là chỉ số có thật, không bịa số), sai thì cho AI sửa tối đa 2 lần, vẫn sai thì giữ kết quả cũ. Việc đầu tiên: phân tích hành vi sau mỗi phiên (code so chỉ số với mức tham khảo thành các tín hiệu kèm ngữ cảnh; AI giữ hoặc bác từng tín hiệu, nêu nguyên nhân có thể, ảnh hưởng và gợi ý; nghỉ học lâu do code tính lúc mở trang). API: `GET /insights/behavior?course_id=`, `POST /insights/behavior/refresh`, `PATCH /insights/behavior/{id}/feedback`, giảng viên: `GET /courses/{id}/insights/behavior/attention`. Quy ước nghiệp vụ ở `docs/behavior_spec.md`. `AI_PROVIDER=fake` chạy với AI giả khi không có Ollama.
+  - Khung gọi AI (LLM chạy local qua Ollama, mặc định `qwen3:4b-instruct`, gọi được Ollama ở nhiều máy, model riêng theo việc): mỗi lần gọi ghi một dòng `ai_runs`, chạy nền trong backend, kết quả được code kiểm lại (đúng mẫu JSON, bằng chứng là chỉ số có thật, không bịa số), sai thì cho AI sửa tối đa 2 lần, vẫn sai thì giữ kết quả cũ. Việc đầu tiên: phân tích hành vi sau mỗi phiên (code so chỉ số với mức tham khảo thành các tín hiệu kèm ngữ cảnh; AI giữ hoặc bác từng tín hiệu, nêu nguyên nhân có thể, ảnh hưởng và gợi ý; nghỉ học lâu do code tính lúc mở trang). API: `GET /insights/behavior?course_id=`, `POST /insights/behavior/refresh`, `PATCH /insights/behavior/{id}/feedback`, giảng viên: `GET /courses/{id}/insights/behavior/attention`. Quy ước nghiệp vụ ở `docs/behavior_spec.md`. `AI_PROVIDER=fake` chạy với AI giả khi không có Ollama.
   - Đánh giá năng lực, lộ trình, gia sư sẽ xây ở bước sau.
 - **Frontend**: giao diện luma: đăng nhập, tạo tài khoản, dashboard; trang Thư viện và Bài học tạm (Bài học đã ghi hành vi xem video, rời tab, treo màn hình, hoàn thành bài).
 - **CI**: chưa bật.
@@ -89,11 +89,13 @@ python -m scripts.simulate_learners --dump ../data/sim_profiles
 ```
 
 Chấm AI phân tích hành vi trên 11 học viên mẫu (cần Ollama đang chạy và đã tải model; tắt backend
-trước khi chấm). Bảng kết quả in ra màn hình, bản chi tiết ghi vào `data/ai_eval/`:
+trước khi chấm). Mỗi lần chấm một model, cùng seed và cùng ngưỡng đạt cho mọi máy; bảng kết quả và
+kết luận ĐẠT/CHƯA ĐẠT in ra màn hình, bản chi tiết (kèm model, máy, thông số) ghi vào `data/ai_eval/`:
 
 ```bash
-ollama pull qwen2.5:7b
-python -m scripts.eval_ai --models qwen2.5:7b qwen2.5:3b
+python -m scripts.eval_ai                      # model đang dùng (mặc định qwen3:4b-instruct)
+python -m scripts.eval_ai --model gemma3:4b    # chấm model khác
+python -m scripts.eval_ai --host may_ban       # chạy trên máy khác trong AI_HOSTS
 ```
 
 Thêm 3 ca biên (cùng chỉ số, khác ngữ cảnh) và so AI với cách chỉ dùng luật:
@@ -107,9 +109,10 @@ API mặc định chạy tại `http://localhost:8000` (Swagger UI tại `http:/
 
 ### 3. Cài Ollama (AI chạy local)
 
-Backend gọi model qua HTTP API của Ollama (`OLLAMA_URL`, mặc định `http://127.0.0.1:11434`). Cách
-cài giống nhau trên mọi máy: Ollama tự dùng card NVIDIA nếu có, không có thì chạy bằng CPU. Phần
-khác nhau giữa các máy chỉ nằm trong `backend/.env` của từng người (file này không đẩy lên GitHub).
+Backend gọi model qua HTTP API của Ollama (`/api/chat`, `/api/embed`; mặc định
+`http://127.0.0.1:11434`). Cách cài giống nhau trên mọi máy: Ollama tự dùng card NVIDIA nếu có,
+không có thì chạy bằng CPU. Mọi thông số chạy model nằm trong code và `backend/.env` (không dùng
+Modelfile); phần khác nhau giữa các máy chỉ là vài dòng trong `.env` của từng người.
 
 1. Cài Ollama:
    - Linux: `curl -fsSL https://ollama.com/install.sh | sh`. Máy có card NVIDIA cần có driver
@@ -118,22 +121,39 @@ khác nhau giữa các máy chỉ nằm trong `backend/.env` của từng ngư�
 2. Kiểm tra, tải model và đo tốc độ (trong `backend/`, đã kích hoạt `.venv`):
 
    ```bash
-   python -m scripts.setup_ai                     # model trong AI_MODEL (mặc định qwen2.5:7b)
-   python -m scripts.setup_ai --model qwen2.5:3b  # thử model nhỏ hơn
+   python -m scripts.setup_ai                    # model trong AI_MODEL (mặc định qwen3:4b-instruct)
+   python -m scripts.setup_ai --model gemma3:4b  # thử model khác
    ```
 
-   Script tự tải model nếu thiếu (`qwen2.5:7b` khoảng 4,7 GB, `qwen2.5:3b` khoảng 1,9 GB), gọi thử
-   một lần, báo model chạy trên card hay CPU, ước thời gian một lần phân tích hành vi, rồi in các
-   dòng nên ghi vào `backend/.env`.
+   Script liệt kê các máy Ollama đang bật, tự tải model nếu thiếu, gọi thử với đúng thông số backend
+   dùng, báo model chạy trên card hay CPU, ước thời gian một lần phân tích hành vi, rồi in các dòng
+   nên ghi vào `backend/.env` (vd `AI_TIMEOUT_SEC`, `AI_NUM_THREAD` cho máy chỉ có CPU).
 
-| Máy | `AI_MODEL` | Ghi chú |
+Các biến thường chỉnh (đầy đủ trong `backend/.env.example`, mặc định ở `app/core/config.py`):
+
+| Biến | Mặc định | Dùng khi |
 |---|---|---|
-| Có card NVIDIA từ 8 GB (vd GTX 1080) | `qwen2.5:7b` (mặc định) | Giữ cấu hình mặc định |
-| Chỉ CPU, RAM từ 16 GB | `qwen2.5:3b`, hoặc `qwen2.5:7b` nếu chịu chờ | 7b mất vài phút mỗi lần, tăng `AI_TIMEOUT_SEC` theo gợi ý của script |
-| Chỉ CPU, RAM 8 GB | `qwen2.5:3b` | |
+| `AI_MODEL` | `qwen3:4b-instruct` | Đổi model cho mọi việc AI |
+| `AI_TASK_MODELS` | `{}` | Model riêng theo việc, vd `{"explain": "gemma3:4b"}`. Máy yếu nên để trống |
+| `AI_NUM_CTX` | `8192` | Độ dài ngữ cảnh; prompt phân tích hành vi khoảng 3 nghìn token |
+| `AI_NUM_THREAD` | Ollama tự chọn | Máy chỉ CPU: số nhân thật (vd 4) |
+| `AI_TIMEOUT_SEC` | `300` | Máy chỉ CPU thường cần lâu hơn, theo gợi ý của `setup_ai` |
+| `AI_THINK` | không gửi | Model có chế độ suy nghĩ (vd `qwen3.5`): đặt `false` để tắt |
+| `AI_EMBED_MODEL` | `bge-m3` | Model tạo vector cho kho tri thức (RAG) |
 
-Kết quả chấm AI (`scripts.eval_ai`) đưa vào báo cáo nên chạy trên máy có card với `qwen2.5:7b`;
-máy chỉ có CPU dùng model nhỏ để phát triển hằng ngày.
+**Dùng Ollama ở máy khác** (máy bạn có card, khi máy mình yếu):
+
+1. Máy host cho Ollama nghe trên mạng: `sudo systemctl edit ollama`, thêm
+   `Environment="OLLAMA_HOST=0.0.0.0:11434"` dưới `[Service]`, rồi `sudo systemctl restart ollama`.
+   Chỉ mở cổng cho mạng nội bộ (vd `sudo ufw allow from 192.168.0.0/16 to any port 11434`).
+   Ollama không có mật khẩu: **không mở cổng 11434 ra internet**.
+2. Máy mình thêm vào `backend/.env`: `AI_HOSTS={"may_ban": "http://<IP máy host>:11434"}`.
+   Backend thử `OLLAMA_URL` trước rồi tới các máy trong `AI_HOSTS`; máy tắt hoặc chưa có model thì
+   bỏ qua. Muốn ưu tiên máy bạn, đặt luôn `OLLAMA_URL` là địa chỉ máy đó. Mỗi lần gọi ghi tên máy
+   đã trả lời vào `ai_runs.output.host`.
+3. Chung wifi là gọi được, trừ wifi trường hoặc quán (thường chặn các máy thấy nhau). IP trong wifi
+   hay đổi; dùng [Tailscale](https://tailscale.com) thì mỗi máy có IP cố định và gọi được cả khi
+   không cùng mạng.
 
 ### 4. Chạy Frontend
 

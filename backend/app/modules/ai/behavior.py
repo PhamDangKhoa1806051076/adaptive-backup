@@ -31,6 +31,7 @@ from app.modules.ai.checks import (
     strip_advice,
     text_errors,
 )
+from app.modules.ai.client import model_for
 from app.modules.ai.thresholds import DEFAULT_THRESHOLDS, BehaviorThresholds, thresholds_for
 from app.modules.content.course_config import parse_course_config
 from app.modules.profile.builder import build_profile
@@ -257,7 +258,7 @@ def behavior_fingerprint(
     db: Session, user_id: int, course_id: int, now: datetime | None = None
 ) -> str:
     """Không đổi nghĩa là phân tích lại cũng đọc đúng dữ liệu cũ."""
-    model = "fake" if settings.AI_PROVIDER == "fake" else settings.AI_MODEL
+    model = "fake" if settings.AI_PROVIDER == "fake" else model_for("behavior")
     # Chỉ "chưa đúng" mới vào prompt (_previous); bấm "đúng với mình" thì không có gì mới để đọc
     feedback = db.execute(
         select(func.count(), func.max(BehaviorInsight.feedback_at)).where(

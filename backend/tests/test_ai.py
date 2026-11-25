@@ -693,6 +693,14 @@ def test_too_little_data_skips_ai(client, db, toeic):
     assert r["state"] == "insufficient_data"
 
 
+def test_run_records_which_host_answered(db, toeic, learner):
+    fake = FakeClient(default=behavior.fake_reply)
+    fake.host = "may_ban"
+    run = _run(db, learner, toeic)
+    execute(db, run, client=fake, now=NOW)
+    assert run.status == "ok" and run.output["host"] == "may_ban"
+
+
 def test_ollama_unreachable_marks_failed(db, toeic, learner):
     run = _run(db, learner, toeic)
     execute(db, run, client=OllamaClient(url="http://127.0.0.1:9"), now=NOW)

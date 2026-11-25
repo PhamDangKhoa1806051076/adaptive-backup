@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.models.ai import AiRun
 from app.modules.ai import behavior
-from app.modules.ai.client import AiError, ChatClient, get_client
+from app.modules.ai.client import AiError, ChatClient, get_client, model_for
 
 log = logging.getLogger(__name__)
 CTX_WARN = 0.9  # câu lệnh chiếm chừng này ngữ cảnh thì ghi cảnh báo
@@ -64,6 +64,7 @@ class Outcome:
     output_tokens: int = 0
     max_prompt_tokens: int = 0
     truncated: int = 0
+    host: str | None = None  # máy Ollama đã trả lời
 
     def output(self) -> dict:
         out: dict = {
@@ -74,6 +75,8 @@ class Outcome:
             out["context_warning"] = self.max_prompt_tokens
         if self.truncated:
             out["truncated"] = self.truncated
+        if self.host:
+            out["host"] = self.host
         return out
 
 
@@ -94,11 +97,12 @@ def execute(
     data = task.build_input(db, run, now)
     outcome: Outcome | None = None
     if data is not None:
-        client = client or get_client(task.fake_reply)
+        client = client or get_client(task.fake_reply, model_for(run.task))
         run.input = data
         run.model = client.model
         db.commit()
         outcome = _call(task, client, data)
+        outcome.host = getattr(client, "host", None)
     else:
         db.commit()
 

@@ -151,3 +151,36 @@ def test_evaluate_compares_rules_with_ai(db, toeic, capsys):
 
     plain = eval_ai.evaluate(db, FakeClient(default=behavior.fake_reply), toeic, keys)
     assert {r["persona"] for r in plain if not r["pass"]} == {"nhanhvung", "nuocrut"}
+    assert eval_ai.gate(smart, repeat=2)["passed"]
+    verdict = eval_ai.gate(plain, repeat=1)
+    assert not verdict["passed"]
+    assert [c["name"] for c in verdict["checks"] if not c["ok"]] == ["edge_pass"]
+
+
+def _row(persona, edge=False, ok=True, status="ok", wrong=0, found=()):
+    return {
+        "persona": persona,
+        "edge": edge,
+        "pass": ok,
+        "called": True,
+        "status": status,
+        "wrong_dismissals": wrong,
+        "found": list(found),
+        "dismissed": [],
+    }
+
+
+def test_gate_checks_every_threshold():
+    rows = [_row(f"p{i}") for i in range(10)] + [_row("e", edge=True)]
+    assert eval_ai.gate(rows, repeat=1) == {
+        "passed": True,
+        "checks": [
+            {"name": "base_pass", "value": 1.0, "need": 0.85, "at_most": False, "ok": True},
+            {"name": "edge_pass", "value": 1.0, "need": 0.8, "at_most": False, "ok": True},
+            {"name": "wrong_dismissals", "value": 0, "need": 0, "at_most": True, "ok": True},
+            {"name": "failed", "value": 0.0, "need": 0.05, "at_most": True, "ok": True},
+        ],
+    }
+    bad = [_row("a", status="failed", ok=False), _row("a", wrong=1, found=["x"]), _row("b")]
+    failing = {c["name"] for c in eval_ai.gate(bad, repeat=2)["checks"] if not c["ok"]}
+    assert failing == {"base_pass", "wrong_dismissals", "failed", "stable"}

@@ -4,11 +4,13 @@ Máy có card NVIDIA hay chỉ có CPU đều cài Ollama như nhau (Ollama tự
 giữa các máy chỉ là vài dòng trong backend/.env (không đẩy lên GitHub). Chạy từ thư mục backend/:
 
     python -m scripts.setup_ai                    # kiểm tra model trong AI_MODEL, thiếu thì tải
-    python -m scripts.setup_ai --model qwen2.5:3b # thử model khác
+    python -m scripts.setup_ai --model gemma3:4b  # thử model khác
+    python -m scripts.setup_ai --host may_ban     # đo trên máy khác trong AI_HOSTS
     python -m scripts.setup_ai --no-pull          # không tự tải model
 
-Script gọi thử model một lần, đo tốc độ, xem model nằm trên card hay CPU, rồi ước thời gian một
-lần phân tích hành vi và in các dòng nên ghi vào .env.
+Script liệt kê các máy Ollama đã cấu hình (OLLAMA_URL, AI_HOSTS) đang bật hay tắt, gọi thử
+model một lần với đúng thông số backend dùng, đo tốc độ, xem model nằm trên card hay CPU, rồi ước
+thời gian một lần phân tích hành vi và in các dòng nên ghi vào .env.
 """
 
 import argparse
@@ -16,16 +18,17 @@ import json
 import math
 import sys
 from dataclasses import dataclass
+from pathlib import Path
 
 import httpx
 
 from app.core.config import settings
+from app.modules.ai.client import hosts, options
 
 # Cỡ một lần phân tích hành vi thật: prompt ~2,5-3,5k token, trả lời thường dưới 1.200 token
 PROMPT_TOKENS_EST = 3500
 OUTPUT_TOKENS_EST = 900
-CPU_MODEL = "qwen2.5:3b"
-SLOW_SEC = 60  # quá chừng này mỗi lần phân tích thì gợi ý model nhỏ hơn
+SLOW_SEC = 60  # quá chừng này mỗi lần phân tích thì gợi ý cách tăng tốc
 INSTALL_HINT = """Chưa gọi được Ollama ở {url}.
   - Linux:   curl -fsSL https://ollama.com/install.sh | sh
   - Windows/macOS: tải ở https://ollama.com/download rồi mở ứng dụng Ollama
@@ -52,8 +55,27 @@ def estimate_sec(m: Measure) -> float:
     return PROMPT_TOKENS_EST / m.prompt_tps + OUTPUT_TOKENS_EST / m.gen_tps
 
 
-def advise(m: Measure, model: str, timeout_sec: int) -> tuple[list[str], dict[str, str]]:
-    """Nhận xét và các dòng .env nên đặt cho máy này."""
+def physical_cores() -> int | None:
+    """Số nhân thật của máy đang chạy script (Linux), None nếu không đọc được."""
+    try:
+        text = Path("/proc/cpuinfo").read_text()
+    except OSError:
+        return None
+    cores = set()
+    for chunk in text.split("\n\n"):
+        info = {
+            k.strip(): v.strip() for k, _, v in (ln.partition(":") for ln in chunk.splitlines())
+        }
+        if "core id" in info:
+            cores.add((info.get("physical id"), info["core id"]))
+    return len(cores) or None
+
+
+def advise(
+    m: Measure, model: str, timeout_sec: int, cores: int | None = None
+) -> tuple[list[str], dict[str, str]]:
+    """Nhận xét và các dòng .env nên đặt cho máy này. `cores`: số nhân thật nếu model chạy ở
+    chính máy này."""
     notes: list[str] = []
     env = {"AI_PROVIDER": "ollama", "AI_MODEL": model}
     if m.gpu_ratio >= 0.99:
@@ -68,16 +90,17 @@ def advise(m: Measure, model: str, timeout_sec: int) -> tuple[list[str], dict[st
             "Model chạy bằng CPU. Nếu máy có card NVIDIA, kiểm tra `nvidia-smi` và "
             "`journalctl -u ollama` xem Ollama có nhận card không."
         )
+        if cores and not settings.AI_NUM_THREAD:
+            env["AI_NUM_THREAD"] = str(cores)
     est = estimate_sec(m)
     notes.append(f"Ước một lần phân tích hành vi: ~{est:.0f} giây (chưa tính lần AI phải sửa).")
     need = (est + m.load_sec) * 1.5  # mỗi lần gọi model (kể cả lần đầu phải nạp) có dư 50%
     if need > timeout_sec:
         env["AI_TIMEOUT_SEC"] = str(math.ceil(need / 60) * 60)
-    if est > SLOW_SEC and m.gpu_ratio < 0.99 and model != CPU_MODEL:
+    if est > SLOW_SEC and m.gpu_ratio < 0.99:
         notes.append(
-            f"Chậm cho việc phát triển hằng ngày. Có thể dùng {CPU_MODEL} (nhẹ, nhanh hơn, "
-            f"kém chính xác hơn): python -m scripts.setup_ai --model {CPU_MODEL}. "
-            "Kết quả chấm AI chính thức nên chạy trên máy có card với model mặc định."
+            "Khá chậm. Muốn nhanh hơn: nhờ máy có card qua AI_HOSTS (README mục 3) hoặc thử "
+            "model nhỏ hơn bằng --model."
         )
     return notes, env
 
@@ -122,7 +145,7 @@ def measure(client: httpx.Client, model: str, timeout_sec: int) -> Measure:
         "format": schema,
         "stream": False,
         "keep_alive": settings.AI_KEEP_ALIVE,
-        "options": {"temperature": 0, "num_ctx": settings.AI_NUM_CTX, "num_predict": 200},
+        "options": options(num_predict=200),
     }
     data = client.post("/api/chat", json=body, timeout=timeout_sec).raise_for_status().json()
     ps = client.get("/api/ps").json().get("models", [])
@@ -139,19 +162,32 @@ def measure(client: httpx.Client, model: str, timeout_sec: int) -> Measure:
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--model", default=settings.AI_MODEL)
+    p.add_argument("--host", help="tên máy trong AI_HOSTS (mặc định: máy đầu tiên đang bật)")
     p.add_argument("--no-pull", action="store_true", help="không tự tải model còn thiếu")
     args = p.parse_args()
 
     if settings.AI_PROVIDER == "fake":
         print("Đang đặt AI_PROVIDER=fake (AI giả). Xóa dòng đó trong .env để dùng Ollama.")
-    url = settings.OLLAMA_URL.rstrip("/")
-    with httpx.Client(base_url=url, timeout=10) as client:
+    urls = hosts().urls
+    if args.host and args.host not in urls:
+        print(f"Không có máy '{args.host}'. Các máy: {', '.join(urls)}")
+        return 1
+    up = []
+    for name, url in urls.items():
         try:
-            version = client.get("/api/version").json()["version"]
+            version = httpx.get(f"{url}/api/version", timeout=5).json()["version"]
+            up.append(name)
+            print(f"[bật] {name}: Ollama {version} ở {url}")
         except (httpx.HTTPError, ValueError, KeyError):
-            print(INSTALL_HINT.format(url=url))
-            return 1
-        print(f"Ollama {version} đang chạy ở {url}.")
+            print(f"[tắt] {name}: không gọi được {url}")
+    target = args.host or (up[0] if up else None)
+    if target is None or target not in up:
+        print(INSTALL_HINT.format(url=urls[target or "local"]))
+        return 1
+    url = urls[target]
+    local = url.split("//")[-1].split(":")[0] in ("127.0.0.1", "localhost")
+    with httpx.Client(base_url=url, timeout=10) as client:
+        print(f"\nĐo trên máy {target} ({url}):")
         if not ensure_model(client, args.model, pull=not args.no_pull):
             return 1
         print("Gọi thử model (lần đầu phải nạp model, có thể mất một lúc)...")
@@ -164,7 +200,8 @@ def main() -> int:
 
     print(f"  Nạp model: {m.load_sec:.0f} giây")
     print(f"  Đọc prompt: {m.prompt_tps:.0f} token/giây, viết trả lời: {m.gen_tps:.1f} token/giây")
-    notes, env = advise(m, args.model, settings.AI_TIMEOUT_SEC)
+    cores = physical_cores() if local else None
+    notes, env = advise(m, args.model, settings.AI_TIMEOUT_SEC, cores)
     for n in notes:
         print(f"- {n}")
     print("\nGhi các dòng sau vào backend/.env (dòng nào đã có thì sửa lại):")
