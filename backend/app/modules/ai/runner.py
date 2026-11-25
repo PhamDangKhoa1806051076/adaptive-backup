@@ -5,6 +5,7 @@ Trạng thái kết thúc:
 - ok: đạt ngay lần đầu; fixed: đạt sau khi sửa;
 - failed: vẫn sai sau khi sửa hoặc không gọi được model. Khi đó không lưu gì mới, màn hình tiếp
   tục hiện kết quả lần trước.
+- fallback: AI sai hoặc lỗi nhưng việc có phương án do code lập (lộ trình): lưu kết quả của code.
 """
 
 import logging
@@ -18,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.ai import AiRun
-from app.modules.ai import behavior, mastery
+from app.modules.ai import behavior, mastery, plan
 from app.modules.ai.client import AiError, ChatClient, get_client, model_for
 
 log = logging.getLogger(__name__)
@@ -37,6 +38,8 @@ class Task:
     check: Callable[[str, dict], tuple[dict | None, list[str]]]
     save: Callable[[Session, AiRun, dict], None]
     fake_reply: Callable[[list[dict]], str]
+    # Kết quả do code lập khi AI lỗi (status "fallback"); None: giữ kết quả lần trước
+    fallback: Callable[[dict], dict] | None = None
 
 
 TASKS: dict[str, Task] = {
@@ -59,6 +62,17 @@ TASKS: dict[str, Task] = {
         check=mastery.check,
         save=mastery.save,
         fake_reply=mastery.fake_reply,
+    ),
+    "plan": Task(
+        prompt_version=plan.PROMPT_VERSION,
+        schema=plan.schema,
+        build_input=plan.build_input,
+        messages=plan.messages,
+        fix_message=plan.fix_message,
+        check=plan.check,
+        save=plan.save,
+        fake_reply=plan.fake_reply,
+        fallback=plan.fallback,
     ),
 }
 
@@ -131,11 +145,17 @@ def execute(
         row.output = {"result": None, "insufficient_data": True}
         row.status = "ok"
     else:
+        fell_back = outcome.result is None and task.fallback is not None
+        if fell_back:
+            outcome.result = task.fallback(data)
         row.retries = outcome.retries
         row.output = outcome.output()
         row.errors = outcome.errors or None
         if outcome.result is None:
             row.status = "failed"
+        elif fell_back:
+            row.status = "fallback"
+            task.save(db, row, outcome.result)
         else:
             row.status = "ok" if outcome.retries == 0 else "fixed"
             task.save(db, row, outcome.result)
