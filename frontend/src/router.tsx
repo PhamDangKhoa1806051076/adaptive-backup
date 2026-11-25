@@ -1,6 +1,7 @@
 import { createBrowserRouter } from "react-router-dom";
 import { ProtectedRoute } from "./auth/ProtectedRoute";
 import { AppLayout } from "./layouts/AppLayout";
+import { BehaviorPage } from "./pages/BehaviorPage";
 import { ComingSoonPage } from "./pages/ComingSoonPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { LessonPage } from "./pages/LessonPage";
@@ -19,11 +20,6 @@ const SOON = [
     path: "/nang-luc",
     title: "Năng lực",
     description: "Đánh giá năng lực theo từng kỹ năng sẽ có khi bạn bắt đầu luyện tập.",
-  },
-  {
-    path: "/hanh-vi",
-    title: "Hành vi học tập",
-    description: "Thời gian học, nhịp học và thói quen làm bài sẽ hiện ở đây khi có dữ liệu.",
   },
   {
     path: "/nhom",
@@ -49,6 +45,7 @@ export const router = createBrowserRouter([
           { path: "/", element: <DashboardPage /> },
           { path: "/thu-vien", element: <LibraryPage /> },
           { path: "/bai-hoc/:id", element: <LessonPage /> },
+          { path: "/hanh-vi", element: <BehaviorPage /> },
           ...SOON.map(({ path, title, description }) => ({
             path,
             element: <ComingSoonPage title={title} description={description} />,
