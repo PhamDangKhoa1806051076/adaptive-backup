@@ -1,6 +1,7 @@
 """Đọc kết quả AI cho màn hình; cảnh báo nghỉ học, tiến độ câu tính ngay lúc mở trang."""
 
 from collections import defaultdict
+from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -11,9 +12,12 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.activity import Attempt, LearnerGoal, LearningEvent, PracticeSession
-from app.models.ai import AiRun, BehaviorInsight
+from app.models.ai import AiRun, BehaviorInsight, ScorePrediction, SkillAssessment
+from app.models.content import Skill
 from app.models.user import Enrollment, User
 from app.modules.ai.behavior import MIN_ANSWERS, behavior_fingerprint
+from app.modules.ai.mastery import has_enough_data as has_enough_mastery_data
+from app.modules.ai.mastery import mastery_fingerprint
 from app.modules.ai.queue import enqueue
 from app.modules.ai.schemas import (
     AttentionItemOut,
@@ -24,7 +28,10 @@ from app.modules.ai.schemas import (
     InactivityAlertOut,
     InsightFeedbackIn,
     InsightOut,
+    MasteryOut,
+    PredictionOut,
     RefreshOut,
+    SkillAssessmentOut,
 )
 from app.modules.ai.thresholds import DEFAULT_THRESHOLDS
 from app.modules.profile.builder import BEHAVIOR_MODES, BEHAVIOR_WINDOW_DAYS
@@ -47,6 +54,8 @@ CHANGE_LABELS = {
 
 # Lần chạy có kết quả thật (không phải lần "chưa đủ dữ liệu")
 HAS_RESULT = AiRun.output["result"]["summary"].astext.is_not(None)
+HAS_MASTERY_RESULT = AiRun.output["result"]["skills"].astext.is_not(None)
+HISTORY_N = 10
 
 
 def _latest(db: Session, user_id: int, course_id: int, task: str, *conditions) -> AiRun | None:
@@ -194,14 +203,21 @@ def _insight_out(r: BehaviorInsight) -> InsightOut:
     )
 
 
+def _status_flags(db: Session, user_id: int, course_id: int, task: str) -> dict[str, bool]:
+    key = (db, user_id, course_id, task)
+    last = _latest(*key, AiRun.status.in_((*DONE, "failed")))
+    return {
+        "pending": _latest(*key, AiRun.status.in_(PENDING)) is not None,
+        "last_failed": last is not None and last.status == "failed",
+    }
+
+
 def behavior_analysis(
     db: Session, user_id: int, course_id: int, now: datetime | None = None
 ) -> BehaviorAnalysisOut:
     key = (db, user_id, course_id, "behavior")
-    last = _latest(*key, AiRun.status.in_((*DONE, "failed")))
     common = {
-        "pending": _latest(*key, AiRun.status.in_(PENDING)) is not None,
-        "last_failed": last is not None and last.status == "failed",
+        **_status_flags(*key),
         "answers_count": count_answers(db, user_id, course_id, now),
         "min_answers": MIN_ANSWERS,
         "inactivity_alert": inactivity_alerts(db, course_id, [user_id], now).get(user_id),
@@ -238,25 +254,57 @@ def behavior_analysis(
     )
 
 
-def request_behavior_refresh(
-    db: Session, user_id: int, course_id: int, now: datetime | None = None
+def _request_refresh(
+    db: Session,
+    user_id: int,
+    course_id: int,
+    task: str,
+    enough_data: bool,
+    fingerprint: Callable[[], str],
 ) -> RefreshOut:
-    """Người học xin phân tích lại: chỉ xếp việc khi có gì mới để đọc."""
-    key = (db, user_id, course_id, "behavior")
-    if count_answers(db, user_id, course_id, now) < MIN_ANSWERS:
+    """Người học xin AI chạy lại: chỉ xếp việc khi đủ dữ liệu và có gì mới để đọc."""
+    key = (db, user_id, course_id, task)
+    if not enough_data:
         return RefreshOut(queued=False, reason="insufficient_data")
     if _latest(*key, AiRun.status.in_(PENDING)) is not None:
         return RefreshOut(queued=False, reason="already_pending")
     last = _latest(*key, AiRun.status.in_((*DONE, "failed")), AiRun.trigger != "eval")
     if last is not None and last.status in DONE:
-        fingerprint = behavior_fingerprint(db, user_id, course_id, now)
-        if (last.input or {}).get("_fingerprint") == fingerprint:
+        if (last.input or {}).get("_fingerprint") == fingerprint():
             return RefreshOut(queued=False, reason="up_to_date")
-    run = enqueue(db, user_id, course_id, "behavior", "user_click")
+    run = enqueue(db, user_id, course_id, task, "user_click")
     db.commit()
     if run is None:
         return RefreshOut(queued=False, reason="already_pending")
     return RefreshOut(queued=True, reason="queued")
+
+
+def request_behavior_refresh(
+    db: Session, user_id: int, course_id: int, now: datetime | None = None
+) -> RefreshOut:
+    """Người học xin phân tích hành vi lại: chỉ xếp việc khi có gì mới để đọc."""
+    return _request_refresh(
+        db,
+        user_id,
+        course_id,
+        "behavior",
+        count_answers(db, user_id, course_id, now) >= MIN_ANSWERS,
+        lambda: behavior_fingerprint(db, user_id, course_id, now),
+    )
+
+
+def request_mastery_refresh(
+    db: Session, user_id: int, course_id: int, now: datetime | None = None
+) -> RefreshOut:
+    """Người học xin đánh giá năng lực lại: chỉ xếp việc khi có gì mới để đọc."""
+    return _request_refresh(
+        db,
+        user_id,
+        course_id,
+        "mastery",
+        has_enough_mastery_data(db, user_id, course_id, now),
+        lambda: mastery_fingerprint(db, user_id, course_id, now),
+    )
 
 
 def save_insight_feedback(
@@ -353,3 +401,69 @@ def attention_learners(
         )
     out.sort(key=lambda x: (SEVERITY_RANK[x.top_severity], x.full_name, x.user_id))
     return out
+
+
+# --- Kết quả đánh giá năng lực và dự đoán ------------------------------------------------------
+
+
+def _prediction_out(p: ScorePrediction) -> PredictionOut:
+    return PredictionOut(
+        low=p.predicted_low,
+        high=p.predicted_high,
+        reason=p.reason,
+        created_at=p.created_at,
+        actual_percent=p.actual_percent,
+    )
+
+
+def mastery_analysis(db: Session, user_id: int, course_id: int) -> MasteryOut:
+    key = (db, user_id, course_id, "mastery")
+    flags = _status_flags(*key)
+    done = _latest(*key, AiRun.status.in_(DONE), HAS_MASTERY_RESULT)
+    if done is None:
+        empty = _latest(*key, AiRun.status.in_(DONE))
+        if empty is None:
+            return MasteryOut(state="none", **flags)
+        return MasteryOut(
+            state="insufficient_data",
+            generated_at=empty.finished_at,
+            model=empty.model,
+            **flags,
+        )
+    common = {"generated_at": done.finished_at, "model": done.model, **flags}
+    rows = db.execute(
+        select(SkillAssessment, Skill)
+        .join(Skill, Skill.id == SkillAssessment.skill_id)
+        .where(SkillAssessment.run_id == done.id)
+        .order_by(Skill.position, Skill.id)
+    ).all()
+    prediction = db.scalar(select(ScorePrediction).where(ScorePrediction.run_id == done.id))
+    history = db.scalars(
+        select(ScorePrediction)
+        .where(
+            ScorePrediction.user_id == user_id,
+            ScorePrediction.course_id == course_id,
+            ScorePrediction.actual_percent.is_not(None),
+        )
+        .order_by(ScorePrediction.id.desc())
+        .limit(HISTORY_N)
+    ).all()
+    return MasteryOut(
+        state="ready",
+        skills=[
+            SkillAssessmentOut(
+                skill_id=sk.id,
+                skill=sk.code,
+                name=sk.name,
+                level=a.level,
+                confidence=a.confidence,
+                main_error=a.main_error,
+                reason=a.reason,
+                evidence=a.evidence,
+            )
+            for a, sk in rows
+        ],
+        prediction=_prediction_out(prediction) if prediction else None,
+        history=[_prediction_out(p) for p in history],
+        **common,
+    )

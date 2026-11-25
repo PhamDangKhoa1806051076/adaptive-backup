@@ -9,7 +9,7 @@ from app.models.content import Course, Lesson, Question, QuestionOption, Skill
 from app.models.user import User
 from app.modules.practice import service as practice_service
 from app.modules.practice.schemas import AnswerIn, StartSessionIn
-from app.modules.profile.builder import build_profile
+from app.modules.profile.builder import PROFILE_VERSION, build_profile
 from app.modules.profile.fingerprint import data_fingerprint
 from scripts import seed, simulate_learners
 
@@ -38,7 +38,7 @@ def test_empty_profile_says_no_data(client, auth, toeic):
     r = client.get(f"/profile?course_id={toeic.id}", headers=auth)
     assert r.status_code == 200
     p = r.json()
-    assert p["profile_version"] == 2 and p["goal"] is None
+    assert p["profile_version"] == PROFILE_VERSION and p["goal"] is None
     assert [s["skill"] for s in p["skills"]] == ["pos_noun", "pos_adverb", "verb_tense_basic"]
     assert all(s["sample"] == "none" and s["correct_rate"] is None for s in p["skills"])
     assert all(lesson["state"] == "not_started" for lesson in p["lessons"])
@@ -158,6 +158,8 @@ def test_sample_learners_show_their_patterns(db):
             .limit(1)
         )
         assert w["chosen"] == first_wrong
+    assert tense["repeated_wrong"]["questions"] >= 2
+    assert tense["repeated_wrong"]["same_choice"] == tense["repeated_wrong"]["questions"]
     assert p["bodo"]["activity"]["sessions"]["abandon_rate"] >= 0.5
     assert p["xaonhang"]["behavior"]["focus_lost_per_session"] >= 0.5
     assert p["chamchac"]["behavior"]["median_answer_sec"] >= 45

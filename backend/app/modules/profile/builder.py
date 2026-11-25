@@ -38,7 +38,7 @@ from app.models.content import (
 from app.models.user import Enrollment, User
 from app.modules.practice.service import close_stale_sessions
 
-PROFILE_VERSION = 2
+PROFILE_VERSION = 3
 MIN_SAMPLE = 5  # dưới mức này tỉ lệ đúng chỉ để tham khảo
 RECENT_N = 5  # số câu gần nhất để xem xu hướng
 TOP_WRONG = 3  # số đáp án sai hay chọn nhất mỗi kỹ năng
@@ -534,15 +534,21 @@ def build_profile(db: Session, user_id: int, course_id: int, now: datetime | Non
             by_diff[d][1] += a.is_correct
         wrong_count: Counter[int] = Counter()
         wrong_last: dict[int, tuple[datetime, int]] = {}
+        # Câu sai từ 2 lần trở lên: lần nào cũng chọn cùng một đáp án sai là dấu hiệu hiểu sai
+        wrong_by_q: dict[int, set[int]] = defaultdict(set)
+        wrong_times: Counter[int] = Counter()
         for a in answered:
             if not a.is_correct and a.selected_option_id is not None:
                 wrong_count[a.selected_option_id] += 1
                 wrong_last[a.selected_option_id] = (a.answered_at, a.id)
+                wrong_by_q[a.question_id].add(a.selected_option_id)
+                wrong_times[a.question_id] += 1
         top_wrong = sorted(
             wrong_count.items(),
             key=lambda item: (item[1], wrong_last[item[0]]),
             reverse=True,
         )[:TOP_WRONG]
+        repeated = [q for q, n in wrong_times.items() if n >= 2]
         last = all_a[-1].answered_at if all_a else None
         skills_out.append(
             {
@@ -566,6 +572,10 @@ def build_profile(db: Session, user_id: int, course_id: int, now: datetime | Non
                 "rapid_guesses_excluded": len(all_a) - len(v),
                 "last_practiced": local_date(last).isoformat() if last else None,
                 "days_since_practice": (today - local_date(last)).days if last else None,
+                "repeated_wrong": {
+                    "questions": len(repeated),
+                    "same_choice": sum(len(wrong_by_q[q]) == 1 for q in repeated),
+                },
                 "frequent_wrong_choices": [
                     {
                         "question": questions[options[oid].question_id].code,

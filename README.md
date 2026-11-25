@@ -23,8 +23,9 @@ Hiện có hai khóa mô phỏng: TOEIC (ngữ pháp Part 5) và SQL cơ bản. 
   - Thu thập hành vi: mục tiêu (`/courses/{id}/goal`), sự kiện và tiến độ bài học (`/lessons/{id}/events`, `/lessons/{id}/progress`), phiên làm bài (`/practice/sessions`: mở phiên, trả lời, ghi thao tác, nộp/bỏ dở; trả lời dưới 3 giây bị đánh dấu đoán mò). Học viên tự được ghi danh khi bắt đầu học một khóa.
   - Hồ sơ người học (`/profile?course_id=`, giảng viên xem qua `/courses/{id}/learners/{user_id}/profile`): số liệu đã tính sẵn để AI đọc ở bước sau. Script `scripts/simulate_learners.py` tạo 11 học viên mẫu với các kiểu học khác nhau.
   - Khung gọi AI (LLM chạy local qua Ollama, mặc định `qwen3:4b-instruct`, gọi được Ollama ở nhiều máy, model riêng theo việc): mỗi lần gọi ghi một dòng `ai_runs`, chạy nền trong backend, kết quả được code kiểm lại (đúng mẫu JSON, bằng chứng là chỉ số có thật, không bịa số), sai thì cho AI sửa tối đa 2 lần, vẫn sai thì giữ kết quả cũ. Việc đầu tiên: phân tích hành vi sau mỗi phiên (code so chỉ số với mức tham khảo thành các tín hiệu kèm ngữ cảnh; AI giữ hoặc bác từng tín hiệu, nêu nguyên nhân có thể, ảnh hưởng và gợi ý; nghỉ học lâu do code tính lúc mở trang). API: `GET /insights/behavior?course_id=`, `POST /insights/behavior/refresh`, `PATCH /insights/behavior/{id}/feedback`, giảng viên: `GET /courses/{id}/insights/behavior/attention`. Quy ước nghiệp vụ ở `docs/behavior_spec.md`. `AI_PROVIDER=fake` chạy với AI giả khi không có Ollama.
-  - Đánh giá năng lực, lộ trình, gia sư sẽ xây ở bước sau.
-- **Frontend**: giao diện luma (thanh chức năng bên trái thu gọn/mở rộng được): đăng nhập, tạo tài khoản, dashboard; trang Thư viện học liệu (`/thu-vien`) dạng sơ đồ cây khóa → chương → bài học & bài tập; trang Bài học (`/bai-hoc/:id`) ghi hành vi xem video, rời tab, treo màn hình, hoàn thành bài và mở bài tập theo bài; trang Luyện tập (`/luyen-tap`, `/luyen-tap/:sessionId`) hỗ trợ luyện theo kỹ năng và bài tập trong bài, thu gọn cả hai thanh bên, đồng hồ chủ động từng câu, đếm đổi đáp án, nhắc đoán mò, gợi ý theo kỹ năng, lời giải chi tiết từng phương án, bảo vệ phiên đang dở và màn hình tổng kết/xem lại. Trang Hành vi học tập (`/hanh-vi`): nhận xét của AI kèm nguyên nhân có thể, ảnh hưởng, gợi ý và số liệu dẫn chứng; nút "Đúng với mình" / "Chưa đúng" (kèm lý do, AI đọc ở lần phân tích sau); cảnh báo nghỉ học lâu, thay đổi so với tuần trước, tín hiệu AI đã xem nhưng bác; nút phân tích lại, số liệu hệ thống ghi nhận và các phiên làm bài gần đây.
+  - Đánh giá năng lực sau mỗi phiên nộp bài: code tính mức tham khảo của từng kỹ năng theo tỉ lệ đúng và một khoảng dự đoán % câu đúng cho phiên tới theo thống kê; AI chọn mức (lệch tối đa một bậc khi có xu hướng), kiểu lỗi chính, khoảng dự đoán nằm trong khoảng của code và giải thích. Khi nộp phiên kế tiếp, kết quả thật được ghi lại để so với dự đoán (`/insights/mastery?course_id=`, `POST /insights/mastery/refresh`, giảng viên: `GET /courses/{id}/learners/{user_id}/insights/mastery`).
+  - Lộ trình, gia sư sẽ xây ở bước sau.
+- **Frontend**: giao diện luma (thanh chức năng bên trái thu gọn/mở rộng được): đăng nhập, tạo tài khoản, dashboard; trang Thư viện học liệu (`/thu-vien`) dạng sơ đồ cây khóa → chương → bài học & bài tập; trang Bài học (`/bai-hoc/:id`) ghi hành vi xem video, rời tab, treo màn hình, hoàn thành bài và mở bài tập theo bài; trang Luyện tập (`/luyen-tap`, `/luyen-tap/:sessionId`) hỗ trợ luyện theo kỹ năng và bài tập trong bài, thu gọn cả hai thanh bên, đồng hồ chủ động từng câu, đếm đổi đáp án, nhắc đoán mò, gợi ý theo kỹ năng, lời giải chi tiết từng phương án, bảo vệ phiên đang dở và màn hình tổng kết/xem lại. Trang Hành vi học tập (`/hanh-vi`): nhận xét của AI kèm nguyên nhân có thể, ảnh hưởng, gợi ý và số liệu dẫn chứng; nút "Đúng với mình" / "Chưa đúng" (kèm lý do, AI đọc ở lần phân tích sau); cảnh báo nghỉ học lâu, thay đổi so với tuần trước, tín hiệu AI đã xem nhưng bác; nút phân tích lại, số liệu hệ thống ghi nhận và các phiên làm bài gần đây. Trang Năng lực (`/nang-luc`): mức từng kỹ năng kèm lý do, dự đoán phiên tới và lịch sử dự đoán so với kết quả thật.
 - **CI**: chưa bật.
 
 ## Yêu cầu môi trường
@@ -88,12 +89,14 @@ mật khẩu `sim12345`; `--dump` ghi hồ sơ từng người ra file JSON đ�
 python -m scripts.simulate_learners --dump ../data/sim_profiles
 ```
 
-Chấm AI phân tích hành vi trên 11 học viên mẫu (cần Ollama đang chạy và đã tải model; tắt backend
-trước khi chấm). Mỗi lần chấm một model, cùng seed và cùng ngưỡng đạt cho mọi máy; bảng kết quả và
-kết luận ĐẠT/CHƯA ĐẠT in ra màn hình, bản chi tiết (kèm model, máy, thông số) ghi vào `data/ai_eval/`:
+Chấm AI trên 11 học viên mẫu (cần Ollama đang chạy và đã tải model; tắt backend trước khi chấm).
+`--task behavior` (mặc định) chấm phân tích hành vi, `--task mastery` chấm đánh giá năng lực.
+Mỗi lần chấm một model, cùng seed và cùng ngưỡng đạt cho mọi máy; bảng kết quả và kết luận
+ĐẠT/CHƯA ĐẠT in ra màn hình, bản chi tiết (kèm model, máy, thông số) ghi vào `data/ai_eval/`:
 
 ```bash
 python -m scripts.eval_ai                      # model đang dùng (mặc định qwen3:4b-instruct)
+python -m scripts.eval_ai --task mastery       # chấm đánh giá năng lực + dự đoán
 python -m scripts.eval_ai --model gemma3:4b    # chấm model khác
 python -m scripts.eval_ai --host may_ban       # chạy trên máy khác trong AI_HOSTS
 ```

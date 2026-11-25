@@ -744,7 +744,10 @@ def test_finishing_sessions_queues_one_analysis(client, db, toeic):
         s = client.post("/practice/sessions", json=body, headers=auth).json()
         client.post(f"/practice/sessions/{s['id']}/finish", json={}, headers=auth)
     runs = db.scalars(select(AiRun).where(AiRun.user_id == user.id)).all()
-    assert [(r.task, r.trigger, r.status) for r in runs] == [("behavior", "session_end", "queued")]
+    assert [(r.task, r.trigger, r.status) for r in runs] == [
+        ("behavior", "session_end", "queued"),
+        ("mastery", "session_end", "queued"),
+    ]
 
 
 def test_interrupted_runs_are_requeued(db, toeic, learner):
