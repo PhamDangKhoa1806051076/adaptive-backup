@@ -6,6 +6,7 @@ import type {
   SessionOut,
   SessionSummaryOut,
 } from "../api/types";
+import { AiAfterSession } from "./AiAfterSession";
 import { IconChevronLeft } from "./Icons";
 import { PassageBlock } from "./PassageBlock";
 import {
@@ -178,7 +179,7 @@ export function SessionSummaryReview({
             </h1>
             <p className="mt-1 text-[13px] text-muted">
               {course ? `${course.title} · ` : ""}
-              Phiên đã được lưu; phân tích hành vi sẽ tự cập nhật nền.
+              Phiên đã được lưu. AI tự phân tích nền, kết quả ở khung bên dưới.
             </p>
           </div>
           <div className="flex flex-wrap gap-2.5">
@@ -195,6 +196,12 @@ export function SessionSummaryReview({
               className="inline-flex h-[40px] items-center rounded-full border border-field bg-white px-4 text-[13px] font-medium text-ink hover:bg-page"
             >
               Luyện phiên mới
+            </Link>
+            <Link
+              to={`/nang-luc?khoa=${session.course_id}`}
+              className="inline-flex h-[40px] items-center rounded-full border border-field bg-white px-4 text-[13px] font-medium text-ink hover:bg-page"
+            >
+              Xem năng lực
             </Link>
             <Link
               to={`/hanh-vi?khoa=${session.course_id}`}
@@ -215,6 +222,12 @@ export function SessionSummaryReview({
           <MetricTile value={`${rapidGuesses} câu`} label="trả lời quá nhanh" />
         </div>
       </section>
+
+      <AiAfterSession
+        courseId={session.course_id}
+        submitted={endReason === "submitted"}
+        finishedAt={session.finished_at}
+      />
 
       <section className="rounded-[22px] bg-white px-6 py-6 sm:px-7">
         <div className="flex flex-wrap items-center justify-between gap-3">

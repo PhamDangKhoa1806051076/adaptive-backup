@@ -309,7 +309,10 @@ export function PracticePage() {
   const startSession = useStartSession();
   const abandonCurrent = useAbandonCurrentSession(courseId);
 
-  const [pickedSkillId, setPickedSkillId] = useState<number | null>(null);
+  // ?ky-nang=id: mở sẵn kỹ năng được gợi ý (từ Dashboard, trang Năng lực)
+  const [pickedSkillId, setPickedSkillId] = useState<number | null>(
+    () => Number(params.get("ky-nang")) || null
+  );
   const [difficulty, setDifficulty] = useState<1 | 2 | 3 | null>(null);
   const [size, setSize] = useState<number>(5);
   const [pendingStart, setPendingStart] = useState<StartSessionIn | null>(null);

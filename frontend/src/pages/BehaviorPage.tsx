@@ -21,6 +21,7 @@ import type {
   ProfileSession,
 } from "../api/types";
 import { IconRefresh } from "../components/Icons";
+import { JourneyBar } from "../components/LearningJourney";
 
 const KIND_LABEL: Record<string, string> = {
   cramming: "Học dồn",
@@ -827,6 +828,8 @@ export function BehaviorPage() {
           {courses.error ? "Không tải được danh sách khóa học." : "Chưa có khóa học nào."}
         </Panel>
       )}
+
+      {selected && <JourneyBar current="hanh-vi" courseId={courseId} />}
 
       {selected && (
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_362px]">

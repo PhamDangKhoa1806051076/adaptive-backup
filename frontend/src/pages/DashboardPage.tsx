@@ -1,9 +1,12 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { flattenLessons, useCourseDetails, type LessonEntry } from "../api/content";
+import type { DayPart } from "../api/types";
 import { useAuth } from "../auth/useAuth";
 import { Avatar } from "../components/Avatar";
+import { JourneyOverview } from "../components/JourneyOverview";
 import { givenName } from "../components/names";
+import { useLearnerOverview, type CourseOverview } from "../hooks/useLearnerOverview";
 import {
   IconArrowRight,
   IconBook,
@@ -30,7 +33,7 @@ function Panel({ className = "", children }: { className?: string; children: Rea
 
 /* ---------------- Cột chính ---------------- */
 
-function Banner({ firstLesson }: { firstLesson?: LessonEntry }) {
+function Banner({ firstLesson, started }: { firstLesson?: LessonEntry; started: boolean }) {
   return (
     <section className="relative overflow-hidden rounded-[24px] bg-brand px-6 py-7 text-white sm:px-[26px] sm:py-[26px]">
       <BannerSparkles />
@@ -40,14 +43,16 @@ function Banner({ firstLesson }: { firstLesson?: LessonEntry }) {
           Biến kiến thức của bạn thành sự tự tin.
         </h1>
         <p className="mt-4 text-[14px] text-[#E7E1FF]">
-          Bước nhỏ hôm nay. Kỹ năng vững ngày mai.
+          {firstLesson && started
+            ? `Bài tiếp theo: ${firstLesson.title}`
+            : "Bước nhỏ hôm nay. Kỹ năng vững ngày mai."}
         </p>
         {firstLesson ? (
           <Link
             to={`/bai-hoc/${firstLesson.lessonId}`}
             className="mt-6 inline-flex h-[42px] items-center gap-6 rounded-full bg-ink pl-[18px] pr-[6px] text-[13px] font-medium text-white transition hover:bg-black"
           >
-            Bắt đầu học
+            {started ? "Học tiếp" : "Bắt đầu học"}
             <span className="flex h-[30px] w-[30px] items-center justify-center rounded-full bg-white text-ink">
               <IconChevronRight size={16} />
             </span>
@@ -67,14 +72,19 @@ function StatCard({
   tone,
   title,
   sub,
+  to,
 }: {
   icon: ReactNode;
   tone: string;
   title: string;
   sub: string;
+  to: string;
 }) {
   return (
-    <Panel className="flex items-center gap-4 px-3.5 py-4">
+    <Link
+      to={to}
+      className="flex items-center gap-4 rounded-[22px] bg-white px-3.5 py-4 transition hover:shadow-[0_10px_28px_rgb(24_23_31/0.07)]"
+    >
       <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] ${tone}`}>
         {icon}
       </span>
@@ -82,11 +92,20 @@ function StatCard({
         <p className="text-[16px] font-medium text-ink">{title}</p>
         <p className="mt-1.5 text-[12px] text-muted">{sub}</p>
       </div>
-    </Panel>
+    </Link>
   );
 }
 
-function LessonCard({ lesson, index }: { lesson: LessonEntry; index: number }) {
+function LessonCard({
+  lesson,
+  index,
+  progress,
+}: {
+  lesson: LessonEntry;
+  index: number;
+  /** 0–100; 100 là đã hoàn thành */
+  progress: number;
+}) {
   return (
     <Link
       to={`/bai-hoc/${lesson.lessonId}`}
@@ -117,7 +136,12 @@ function LessonCard({ lesson, index }: { lesson: LessonEntry; index: number }) {
       <p className="mt-3 line-clamp-2 min-h-[44px] text-[16px] font-medium leading-[1.4] text-ink">
         {lesson.title}
       </p>
-      <span className="mt-3 h-[3px] rounded-full bg-track" aria-hidden="true" />
+      <span className="mt-3 h-[3px] overflow-hidden rounded-full bg-track" aria-hidden="true">
+        <span
+          className={`block h-full rounded-full ${progress >= 100 ? "bg-ok" : "bg-brand"}`}
+          style={{ width: `${progress}%` }}
+        />
+      </span>
       <div className="mt-3 flex items-center gap-2.5">
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-soft text-[10px] font-semibold text-brand-ink">
           {lesson.courseTitle.slice(0, 2).toUpperCase()}
@@ -126,6 +150,7 @@ function LessonCard({ lesson, index }: { lesson: LessonEntry; index: number }) {
           <p className="truncate text-[11px] text-ink">{lesson.courseTitle}</p>
           <p className="text-[10px] text-muted">
             {lesson.estMinutes} phút{lesson.hasVideo ? " · Video" : ""}
+            {progress >= 100 ? " · Đã xong" : progress > 0 ? ` · Đã xem ${progress}%` : ""}
           </p>
         </div>
       </div>
@@ -135,10 +160,12 @@ function LessonCard({ lesson, index }: { lesson: LessonEntry; index: number }) {
 
 function ContinueLearning({
   lessons,
+  progress,
   isPending,
   failed,
 }: {
   lessons: LessonEntry[];
+  progress: Map<string, number>;
   isPending: boolean;
   failed: boolean;
 }) {
@@ -152,7 +179,9 @@ function ContinueLearning({
       <div className="flex items-end justify-between gap-4">
         <div>
           <h2 className="text-[22px] font-medium text-ink">Tiếp tục học</h2>
-          <p className="mt-1 text-[12px] text-muted">Các bài trong khóa đang mở, theo thứ tự.</p>
+          <p className="mt-1 text-[12px] text-muted">
+            Bài chưa xong được xếp lên trước, theo thứ tự trong khóa.
+          </p>
         </div>
         <div className="flex gap-2.5">
           <button
@@ -182,7 +211,12 @@ function ContinueLearning({
           ))}
         {!isPending &&
           visible.map((l, i) => (
-            <LessonCard key={l.lessonId} lesson={l} index={current * PAGE_SIZE + i} />
+            <LessonCard
+              key={l.lessonId}
+              lesson={l}
+              index={current * PAGE_SIZE + i}
+              progress={progress.get(l.lessonCode) ?? 0}
+            />
           ))}
       </div>
       {!isPending && lessons.length === 0 && (
@@ -228,133 +262,229 @@ function LearningPathTable() {
 
 /* ---------------- Cột phải ---------------- */
 
-const WEEKDAYS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+const DAY_PARTS: { key: DayPart; label: string }[] = [
+  { key: "sang", label: "Sáng" },
+  { key: "chieu", label: "Chiều" },
+  { key: "toi", label: "Tối" },
+  { key: "khuya", label: "Khuya" },
+];
 
-function currentWeekLabel(): string {
-  const now = new Date();
-  const monday = new Date(now);
-  monday.setDate(now.getDate() - ((now.getDay() + 6) % 7));
-  const sunday = new Date(monday);
-  sunday.setDate(monday.getDate() + 6);
-  const fmt = (d: Date) =>
-    `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
-  return `${fmt(monday)}–${fmt(sunday)}`;
-}
-
-function LearningRhythm() {
+/** Nhịp học: số câu làm theo buổi trong 30 ngày, số phút học 7 ngày (từ hồ sơ người học). */
+function LearningRhythm({ focus, minutes7d }: { focus?: CourseOverview; minutes7d: number }) {
+  const parts = focus?.profile?.behavior.time_of_day ?? {};
+  const counts = DAY_PARTS.map((d) => parts[d.key] ?? 0);
+  const max = Math.max(...counts);
+  const top = max > 0 ? DAY_PARTS[counts.indexOf(max)].label.toLowerCase() : null;
   return (
     <div className="rounded-[18px] bg-page px-4 pb-3.5 pt-4">
       <div className="flex items-baseline justify-between">
         <h3 className="text-[15px] font-medium text-ink">Nhịp học</h3>
-        <span className="text-[12px] text-brand-ink">— giờ</span>
+        <span className="text-[12px] text-brand-ink">{minutes7d} phút / 7 ngày</span>
       </div>
-      <div className="relative mt-4 grid grid-cols-[22px_1fr] gap-2">
-        <div className="flex h-[88px] flex-col justify-between text-[9px] text-muted">
-          <span>80</span>
-          <span>40</span>
-          <span>0</span>
-        </div>
-        <div className="relative h-[88px]">
-          {[0, 50, 100].map((top) => (
-            <span
-              key={top}
-              className="absolute inset-x-0 h-px bg-[#E4E1EC]"
-              style={{ top: `${top}%` }}
-            />
-          ))}
+      <div className="relative mt-4 h-[96px]">
+        {max === 0 ? (
           <span className="absolute inset-0 flex items-center justify-center">
-            <span className="bg-page px-2 text-[12px] text-muted">Chưa có dữ liệu</span>
+            <span className="px-2 text-[12px] text-muted">Chưa có dữ liệu</span>
           </span>
-        </div>
-        <span />
-        <div className="grid grid-cols-7 text-center text-[9px] text-muted">
-          {WEEKDAYS.map((d) => (
-            <span key={d}>{d}</span>
-          ))}
-        </div>
-      </div>
-      <p className="mt-3 text-[10px] text-muted">Số phút tập trung · {currentWeekLabel()}</p>
-      <p className="mt-0.5 text-[10px] text-brand-ink">Học vài bài để thấy nhịp học của bạn.</p>
-    </div>
-  );
-}
-
-function CompetencyPrediction({ subjects }: { subjects: string[] }) {
-  return (
-    <div>
-      <h3 className="text-[20px] font-medium text-ink">Dự đoán năng lực</h3>
-      <p className="mt-1 text-[13px] text-muted">4 tuần tới, nhìn nhanh.</p>
-      <div className="mt-4 space-y-4">
-        {subjects.map((s) => (
-          <div key={s}>
-            <div className="flex justify-between text-[12px]">
-              <span className="truncate pr-3 text-ink">{s}</span>
-              <span className="text-faint">— → —</span>
-            </div>
-            <span className="mt-2 block h-[3px] rounded-full bg-track" />
+        ) : (
+          <div className="grid h-full grid-cols-4 items-end gap-3">
+            {DAY_PARTS.map((d, i) => (
+              <div key={d.key} className="flex h-full flex-col items-center justify-end gap-1">
+                <span className="text-[10px] text-muted">{counts[i]}</span>
+                <span
+                  className={`w-full max-w-[34px] rounded-t-[6px] ${
+                    counts[i] === max ? "bg-brand" : "bg-brand-bar"
+                  }`}
+                  style={{ height: `${Math.max(4, (counts[i] / max) * 64)}px` }}
+                />
+              </div>
+            ))}
           </div>
+        )}
+      </div>
+      <div className="mt-1.5 grid grid-cols-4 text-center text-[10px] text-muted">
+        {DAY_PARTS.map((d) => (
+          <span key={d.key}>{d.label}</span>
         ))}
       </div>
-      <p className="mt-6 text-[10px] text-muted">Chưa có dữ liệu luyện tập để dự đoán.</p>
+      <p className="mt-3 text-[10px] text-muted">Số câu đã làm theo buổi · 30 ngày</p>
+      <p className="mt-0.5 text-[10px] text-brand-ink">
+        {top ? `Bạn hay làm bài vào buổi ${top}.` : "Làm vài phiên luyện tập để thấy nhịp học."}
+      </p>
     </div>
   );
 }
 
-function SmallStep() {
+function CompetencyPrediction({ items }: { items: CourseOverview[] }) {
+  const pending = items.some((it) => it.mastery?.pending);
+  return (
+    <div>
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="text-[20px] font-medium text-ink">Dự đoán năng lực</h3>
+        <Link to="/nang-luc" className="text-[12px] text-brand-ink hover:text-brand-deep">
+          Chi tiết
+        </Link>
+      </div>
+      <p className="mt-1 text-[13px] text-muted">% câu đúng AI dự đoán cho phiên tới.</p>
+      <div className="mt-4 space-y-4">
+        {items.length === 0 && <p className="text-[12px] text-faint">—</p>}
+        {items.map((it) => {
+          const p = it.mastery?.state === "ready" ? it.mastery.prediction : null;
+          const open = p && p.actual_percent === null ? p : null;
+          return (
+            <Link
+              key={it.course.id}
+              to={`/nang-luc?khoa=${it.course.id}`}
+              className="block rounded-[10px] transition hover:bg-page"
+            >
+              <div className="flex justify-between text-[12px]">
+                <span className="truncate pr-3 text-ink">{it.course.title}</span>
+                {open ? (
+                  <span className="whitespace-nowrap font-medium text-brand-ink">
+                    {open.low}–{open.high}%
+                  </span>
+                ) : (
+                  <span className="whitespace-nowrap text-faint">
+                    {it.mastery?.pending ? "đang tính…" : "— → —"}
+                  </span>
+                )}
+              </div>
+              <span className="relative mt-2 block h-[5px] rounded-full bg-track">
+                {open && (
+                  <span
+                    className="absolute inset-y-0 rounded-full bg-brand"
+                    style={{ left: `${open.low}%`, width: `${Math.max(2, open.high - open.low)}%` }}
+                  />
+                )}
+                {it.score !== null && (
+                  <span
+                    title={`Điểm năng lực ${it.score}`}
+                    className="absolute -top-[3px] h-[11px] w-[3px] rounded-full bg-ink"
+                    style={{ left: `calc(${it.score}% - 1px)` }}
+                  />
+                )}
+              </span>
+            </Link>
+          );
+        })}
+      </div>
+      <p className="mt-6 text-[10px] text-muted">
+        {pending
+          ? "AI đang cập nhật dự đoán từ phiên vừa nộp…"
+          : items.some((it) => it.score !== null)
+            ? "Vạch tím: khoảng dự đoán · vạch đen: điểm năng lực hiện tại."
+            : "Nộp một phiên luyện tập để AI dự đoán."}
+      </p>
+    </div>
+  );
+}
+
+const LEVEL_LABEL: Record<string, string> = {
+  attempted: "mới làm",
+  familiar: "làm quen",
+  proficient: "khá",
+};
+
+function SmallStep({ focus }: { focus?: CourseOverview }) {
+  const skill = focus?.weakestSkill ?? null;
+  const tip =
+    focus?.behavior?.state === "ready"
+      ? (focus.behavior.insights.find((i) => i.suggestion)?.suggestion ?? null)
+      : null;
   return (
     <div className="rounded-[18px] bg-brand-tint px-4 pb-3.5 pt-5">
       <p className="text-[14px] font-medium text-ink">Một bước nhỏ. Một kỹ năng vững hơn.</p>
-      <p className="mt-2 text-[11px] text-muted">Chưa có gợi ý cho bạn.</p>
-      <button
-        type="button"
-        disabled
-        title="Chưa có"
-        className="mt-3 flex h-[30px] w-full cursor-not-allowed items-center justify-between rounded-full bg-white px-4 text-[11px] text-brand-ink/70"
+      <p className="mt-2 text-[11px] leading-relaxed text-muted">
+        {skill
+          ? `AI đánh giá "${skill.name}" đang ở mức ${LEVEL_LABEL[skill.level] ?? skill.level}. Luyện thêm kỹ năng này trước.`
+          : "Học một bài rồi luyện tập để nhận gợi ý cho riêng bạn."}
+      </p>
+      {tip && <p className="mt-2 text-[11px] leading-relaxed text-ink-2">Gợi ý từ AI: {tip}</p>}
+      <Link
+        to={
+          skill && focus
+            ? `/luyen-tap?khoa=${focus.course.id}&ky-nang=${skill.skill_id}`
+            : focus
+              ? `/luyen-tap?khoa=${focus.course.id}`
+              : "/luyen-tap"
+        }
+        className="mt-3 flex h-[30px] w-full items-center justify-between rounded-full bg-white px-4 text-[11px] text-brand-ink transition hover:bg-brand-soft"
       >
-        <span className="flex-1 text-center">Bắt đầu luyện 10 phút</span>
+        <span className="flex-1 truncate text-center">
+          {skill ? `Luyện ${skill.name} 10 phút` : "Bắt đầu luyện 10 phút"}
+        </span>
         <IconArrowRight size={14} />
-      </button>
+      </Link>
     </div>
   );
 }
 
-function YourLearning({ name, subjects }: { name: string; subjects: string[] }) {
+function YourLearning({
+  name,
+  overview,
+}: {
+  name: string;
+  overview: ReturnType<typeof useLearnerOverview>;
+}) {
+  const { focus, items, overallScore, activeDays7d, studyMinutes7d } = overview;
   return (
     <Panel className="px-[22px] pb-5 pt-6">
       <h2 className="text-[20px] font-medium text-ink">Việc học của bạn</h2>
 
       <div className="relative mx-auto mt-5 h-[150px] w-[150px]">
-        <svg viewBox="0 0 150 150" className="absolute inset-0" aria-hidden="true">
+        <svg viewBox="0 0 150 150" className="absolute inset-0 -rotate-90" aria-hidden="true">
           <circle cx="75" cy="75" r="72" fill="none" stroke="#E9E5F7" strokeWidth="2" />
+          {overallScore !== null && (
+            <circle
+              cx="75"
+              cy="75"
+              r="72"
+              fill="none"
+              stroke="var(--color-brand)"
+              strokeWidth="3"
+              strokeLinecap="round"
+              strokeDasharray={`${(overallScore / 100) * 452.4} 452.4`}
+            />
+          )}
         </svg>
         <Avatar name={name} size={118} className="absolute left-4 top-4" />
-        <span className="absolute -right-6 top-3 rounded-full bg-brand px-2 py-1 text-[10px] font-medium text-white">
-          —%
+        <span
+          title="Điểm năng lực trung bình"
+          className="absolute -right-6 top-3 rounded-full bg-brand px-2 py-1 text-[10px] font-medium text-white"
+        >
+          {overallScore === null ? "—" : overallScore}%
         </span>
       </div>
 
       <p className="mt-6 text-center text-[20px] font-medium text-ink">
         Chào mừng trở lại, {givenName(name)}
       </p>
-      <p className="mt-2 text-center text-[12px] text-muted">Chưa đặt mục tiêu tuần.</p>
+      <p className="mt-2 text-center text-[12px] text-muted">
+        {focus?.score != null
+          ? `Năng lực ${focus.course.title}: ${focus.score}/100`
+          : "Chưa có đánh giá năng lực."}
+      </p>
 
       <div className="mt-7 flex items-center justify-between">
-        <span className="text-[11px] text-muted">— / — ngày học</span>
+        <span className="text-[11px] text-muted">{activeDays7d} / 7 ngày học tuần này</span>
         <span className="flex gap-1.5" aria-hidden="true">
-          {Array.from({ length: 6 }, (_, i) => (
-            <span key={i} className="h-[3px] w-3.5 rounded-full bg-[#E4E1EC]" />
+          {Array.from({ length: 7 }, (_, i) => (
+            <span
+              key={i}
+              className={`h-[3px] w-3.5 rounded-full ${i < activeDays7d ? "bg-brand" : "bg-[#E4E1EC]"}`}
+            />
           ))}
         </span>
       </div>
 
       <div className="mt-5">
-        <LearningRhythm />
+        <LearningRhythm focus={focus} minutes7d={studyMinutes7d} />
       </div>
       <div className="mt-9">
-        <CompetencyPrediction subjects={subjects} />
+        <CompetencyPrediction items={items} />
       </div>
       <div className="mt-5">
-        <SmallStep />
+        <SmallStep focus={focus} />
       </div>
     </Panel>
   );
@@ -365,38 +495,71 @@ function YourLearning({ name, subjects }: { name: string; subjects: string[] }) 
 export function DashboardPage() {
   const { user } = useAuth();
   const { data: courses, isPending, error } = useCourseDetails();
-  const lessons = useMemo(() => flattenLessons(courses), [courses]);
-  const subjects = courses.map((c) => c.title);
+  const overview = useLearnerOverview(courses);
+  const { items, focus, overallScore, completedLessons, activeDays7d } = overview;
+
+  // Tiến độ từng bài (theo mã bài) từ hồ sơ người học của mọi khóa
+  const progress = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const it of items) {
+      for (const l of it.profile?.lessons ?? []) {
+        map.set(l.lesson, l.state === "completed" ? 100 : Math.min(99, l.watched_percent ?? 0));
+      }
+    }
+    return map;
+  }, [items]);
+  const lessons = useMemo(() => {
+    const all = flattenLessons(courses);
+    // Bài chưa xong lên trước, giữ nguyên thứ tự trong khóa
+    return [
+      ...all.filter((l) => (progress.get(l.lessonCode) ?? 0) < 100),
+      ...all.filter((l) => (progress.get(l.lessonCode) ?? 0) >= 100),
+    ];
+  }, [courses, progress]);
+  const started = [...progress.values()].some((v) => v > 0);
+  const scoreSub =
+    overallScore === null
+      ? "Điểm năng lực · nộp một phiên để AI đánh giá"
+      : `Điểm năng lực · TB ${items.reduce((n, it) => n + it.assessedSkills, 0)} kỹ năng`;
 
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_362px]">
       <div className="min-w-0 space-y-6">
-        <Banner firstLesson={lessons[0]} />
+        <Banner firstLesson={lessons[0]} started={started} />
         <div className="grid gap-6 md:grid-cols-3">
           <StatCard
+            to={focus ? `/nang-luc?khoa=${focus.course.id}` : "/nang-luc"}
             tone="bg-brand-soft text-brand"
             icon={<IconTrend size={22} />}
-            title="— / 100"
-            sub="Điểm năng lực · chưa có"
+            title={`${overallScore ?? "—"} / 100`}
+            sub={overview.aiPending ? "Điểm năng lực · AI đang cập nhật…" : scoreSub}
           />
           <StatCard
+            to="/thu-vien"
             tone="bg-pink-soft text-pink"
             icon={<IconRoute size={22} />}
-            title={`— / ${lessons.length || "—"} bài học`}
-            sub="Đã hoàn thành · chưa có"
+            title={`${completedLessons} / ${lessons.length || "—"} bài học`}
+            sub="Đã hoàn thành"
           />
           <StatCard
+            to={focus ? `/hanh-vi?khoa=${focus.course.id}` : "/hanh-vi"}
             tone="bg-sky-soft text-sky"
             icon={<IconClock size={22} />}
-            title="— ngày liên tiếp"
-            sub="Chuỗi ngày học · chưa có"
+            title={`${activeDays7d} / 7 ngày`}
+            sub="Số ngày có học trong tuần qua"
           />
         </div>
-        <ContinueLearning lessons={lessons} isPending={isPending} failed={Boolean(error)} />
+        <ContinueLearning
+          lessons={lessons}
+          progress={progress}
+          isPending={isPending}
+          failed={Boolean(error)}
+        />
+        <JourneyOverview focus={focus} />
         <LearningPathTable />
       </div>
       <div className="min-w-0">
-        <YourLearning name={user?.full_name ?? ""} subjects={subjects.length ? subjects : ["—"]} />
+        <YourLearning name={user?.full_name ?? ""} overview={overview} />
       </div>
     </div>
   );

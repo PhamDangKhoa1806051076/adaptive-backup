@@ -60,6 +60,7 @@ export function invalidateSessionRelated(
   if (courseId !== undefined) {
     void queryClient.invalidateQueries({ queryKey: ["practice-current", courseId] });
     void queryClient.invalidateQueries({ queryKey: ["behavior-analysis", courseId] });
+    void queryClient.invalidateQueries({ queryKey: ["mastery", courseId] });
     void queryClient.invalidateQueries({ queryKey: ["profile", courseId] });
   }
 }
