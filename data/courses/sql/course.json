@@ -1,6 +1,32 @@
 {
   "code": "sql",
-  "title": "SQL cơ bản",
-  "description": "Truy vấn dữ liệu với SQL (PostgreSQL): chọn cột, lọc dòng, gộp nhóm và thống kê. Bản mô phỏng: 2 chương, 3 bài, 50 câu.",
-  "status": "published"
+  "title": "SQL thực chiến với PostgreSQL: Từ cơ bản đến nâng cao",
+  "description": "Khóa học SQL chuẩn hóa theo lộ trình W3Schools, freeCodeCamp và tài liệu PostgreSQL: từ truy vấn một bảng (SELECT, WHERE, hàm xử lý, CASE), gộp nhóm (GROUP BY, HAVING), kết hợp nhiều bảng (JOIN, UNION/INTERSECT/EXCEPT), truy vấn nâng cao (Subquery, CTE, Window Functions) đến thao tác dữ liệu và thiết kế bảng (DML, DDL, Constraints, Index). Gồm 5 chương, 12 kỹ năng, 12 bài giảng, 3 bộ bảng mẫu kiểm chứng trên PostgreSQL và 240 câu hỏi trắc nghiệm.",
+  "status": "published",
+  "ai": {
+    "subject": "SQL và truy vấn cơ sở dữ liệu quan hệ (PostgreSQL)",
+    "rapid_guess_ms": 3000,
+    "behavior_thresholds": {
+      "rush_sec": 15,
+      "slow_sec": 60
+    },
+    "errors": {
+      "syntax_error": "Sai cú pháp hoặc nhầm phương ngữ SQL",
+      "execution_order": "Nhầm thứ tự xử lý mệnh đề trong câu truy vấn SQL",
+      "null_misconception": "Hiểu sai cách xử lý giá trị NULL trong so sánh, logic hoặc hàm tổng hợp",
+      "logic_precedence": "Sai logic điều kiện lọc (AND/OR thiếu ngoặc, biên BETWEEN, LIKE/ILIKE)",
+      "distinct_order_error": "Hiểu sai DISTINCT, ORDER BY nhiều cột hoặc LIMIT/OFFSET",
+      "group_by_error": "Vi phạm quy tắc GROUP BY hoặc hiểu sai COUNT/SUM/AVG",
+      "where_vs_having": "Nhầm lẫn vai trò giữa WHERE (lọc dòng) và HAVING (lọc nhóm)",
+      "case_func_error": "Sai cú pháp hoặc kết quả của CASE WHEN, COALESCE, ép kiểu hoặc hàm chuỗi/ngày",
+      "join_type_error": "Chọn sai loại JOIN (INNER/LEFT/RIGHT/FULL/SELF) làm mất hoặc dư dòng",
+      "join_on_vs_where": "Nhầm điều kiện lọc đặt ở ON và WHERE trong LEFT JOIN hoặc quên điều kiện nối",
+      "set_op_error": "Nhầm UNION với UNION ALL, INTERSECT với EXCEPT hoặc quy tắc khớp cột",
+      "subquery_error": "Sai truy vấn con (nhiều dòng cho '=', lỗi NOT IN với NULL, hiểu sai EXISTS/tương quan)",
+      "cte_scope_error": "Sai cú pháp hoặc phạm vi tồn tại của CTE (WITH)",
+      "window_func_error": "Nhầm hàm cửa sổ (ROW_NUMBER/RANK/DENSE_RANK, PARTITION BY/ORDER BY, hoặc nhầm với GROUP BY)",
+      "dml_safety_error": "Sai câu lệnh INSERT/UPDATE/DELETE, thiếu WHERE hoặc hiểu sai giao dịch (Transaction)",
+      "ddl_constraint_error": "Hiểu sai kiểu dữ liệu, ràng buộc bảng (PK, FK, UNIQUE, CHECK, CASCADE/RESTRICT) hoặc Index"
+    }
+  }
 }

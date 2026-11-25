@@ -4,10 +4,10 @@ Mỗi thư mục con có `course.json` là một khóa. Nạp tất cả bằng 
 `backend/`). Script kiểm tra toàn bộ dữ liệu trước khi ghi; gặp lỗi thì dừng và báo mã gây lỗi,
 không ghi gì. Chạy lại nhiều lần không sinh bản ghi trùng.
 
-| Khóa | Thư mục | Chương | Bài | Câu |
-|---|---|---|---|---|
-| TOEIC Reading: Ngữ pháp Part 5 | `toeic/` | 2 | 3 | 50 |
-| SQL cơ bản | `sql/` | 2 | 3 | 50 |
+| Khóa | Thư mục | Chương | Bài | Kỹ năng | Ngữ liệu | Câu |
+|---|---|---|---|---|---|---|
+| TOEIC Reading: Ngữ pháp, Từ vựng & Đọc hiểu (Part 5–7) | `toeic/` | 5 | 16 | 16 | 18 | 336 |
+| SQL thực chiến với PostgreSQL: Từ cơ bản đến nâng cao | `sql/` | 5 | 12 | 12 | 3 | 240 |
 
 ## Các file của một khóa
 
@@ -86,15 +86,44 @@ Câu hoặc bài bị xoá khỏi file sẽ bị ẩn (`status = hidden`), khôn
 ## Nguồn nội dung
 
 - Câu hỏi do nhóm tự soạn theo dạng đề, **không chép đề ETS hay sách luyện thi**.
-- TOEIC: 50 câu lấy từ ngân hàng 210 câu tự soạn của bản trước, thuộc 3 kỹ năng (danh từ,
-  trạng từ, thì cơ bản), đủ 3 mức độ khó.
-- SQL: 50 câu soạn mới, dùng chung bảng mẫu `employees` (`sql/passages.json`). Đáp án các câu
-  tính trên bảng mẫu đã được kiểm bằng cách chạy truy vấn thật trên PostgreSQL 16.
-- Video bài giảng TOEIC là video YouTube công khai, nhúng bằng trình phát YouTube, không tải về;
-  đã kiểm (tồn tại, cho phép nhúng, đúng thời lượng) ngày 17/11/2026. Khóa SQL chưa có video.
+- **TOEIC (`toeic/`):** 336 câu (65 câu bài tập trong bài + 271 câu kho luyện tập/kiểm tra) phủ đủ 16 kỹ năng thuộc 5 chương (Part 5 ngữ pháp & từ vựng thương mại, Part 6 hoàn thành đoạn văn 8 đoạn × 4 chỗ trống, Part 7 đọc hiểu 6 đoạn đơn + 4 cặp đoạn kép), đủ 3 mức độ khó, khai báo 20 mã lỗi tư duy trong `ai.errors`.
+- **SQL (`sql/`):** 240 câu (48 câu bài tập trong bài + 192 câu kho luyện tập/kiểm tra) biên soạn theo lộ trình W3Schools, freeCodeCamp và tài liệu PostgreSQL 16; phủ đủ 12 kỹ năng thuộc 5 chương (truy vấn một bảng, hàm & `CASE`, gộp nhóm, JOIN & tập hợp, Subquery/CTE/Window Functions, DML/DDL & Index). Dùng 3 bộ bảng mẫu (`sql/passages.json`); các câu tính toán/truy vấn đã được kiểm chứng chạy thật trên PostgreSQL 16; khai báo 16 mã lỗi tư duy trong `ai.errors`.
+- Video bài giảng cả hai khóa đều là video YouTube công khai, nhúng bằng trình phát YouTube, không tải về; đã kiểm (tồn tại, cho phép nhúng, khớp thời lượng `duration_sec`) ngày 25/11/2026.
+
+### Video khóa TOEIC (`toeic/`)
 
 | Bài | Video | Kênh |
 |---|---|---|
-| Danh từ | `WaQQG-f6gzo` | engVid – ENGLISH with James |
-| Trạng từ | `VGYmavJYvA4` | engVid – Learn English with Rebecca |
-| Thì cơ bản | `aUJO_0phvbw` | engVid – Learn English with Rebecca |
+| Danh từ (`pos_noun_01`) | `WaQQG-f6gzo` | engVid – ENGLISH with James |
+| Tính từ & phân từ (`pos_adjective_01`) | `4J9vt7dbdvs` | engVid – Adam's English Lessons |
+| Trạng từ (`pos_adverb_01`) | `VGYmavJYvA4` | engVid – Learn English with Rebecca |
+| Đại từ (`pronoun_01`) | `boxixZkx0WU` | engVid – Learn English with Rebecca |
+| Hòa hợp chủ – vị (`verb_sva_01`) | `wq7RYyhwfBA` | engVid – Learn English with Rebecca |
+| Thì động từ (`verb_tense_basic_01`) | `aUJO_0phvbw` | engVid – Learn English with Rebecca |
+| Câu bị động (`verb_passive_01`) | `C6pHfjH0Efg` | engVid – Adam's English Lessons |
+| `to-V`, `V-ing` & phân từ (`verb_nonfinite_01`) | `O0DsFTWlWRI` | engVid – English with Alex |
+| Giới từ công sở (`preposition_01`) | `G01SFcou6P4` | engVid – Learn English with Rebecca |
+| Liên từ hay giới từ (`conj_vs_prep_01`) | `UFuxlnUeGmg` | engVid – English with Emma |
+| Mệnh đề quan hệ (`relative_clause_01`) | `Ht_Lb2djZ4o` | engVid – English with Alex |
+| So sánh (`comparative_01`) | `cpQbmdKkNFs` | engVid – Learn English with Rebecca |
+| Từ vựng & cụm cố định (`vocab_collocation_01`) | `lvKA9rH_WlU` | engVid – ENGLISH with James |
+| Part 6 – Hoàn thành đoạn văn (`p6_text_completion_01`) | `7NZbbc_JzbI` | English Exam Essentials |
+| Part 7 – Đọc hiểu đoạn đơn (`p7_single_passage_01`) | `tg1LOFHRTa0` | English Exam Essentials |
+| Part 7 – Đọc hiểu đa đoạn (`p7_double_passage_01`) | `HVD7h5VNT5A` | E2 TOEIC |
+
+### Video khóa SQL (`sql/`)
+
+| Bài | Video | Kênh |
+|---|---|---|
+| SELECT (`sql_select_01`) | `HYD8KjPB9F8` | Alex The Analyst |
+| WHERE (`sql_where_01`) | `MARn_mssG4A` | Alex The Analyst |
+| Hàm chuỗi, ngày, NULL & CASE (`sql_expressions_01`) | `Twusw__OzA8` | Alex The Analyst |
+| Hàm tổng hợp & GROUP BY (`sql_aggregate_01`) | `jOziX0hiHpM` | Alex The Analyst |
+| INNER JOIN (`sql_inner_join_01`) | `G3lJAxg1cy8` | Bro Code |
+| LEFT/RIGHT/FULL/SELF JOIN (`sql_outer_join_01`) | `9URM1_2S0ho` | Alex The Analyst |
+| Toán tử tập hợp (`sql_set_ops_01`) | `lYKkro6rKm0` | Alex The Analyst |
+| Subquery & EXISTS (`sql_subquery_01`) | `m1KcNV-Zhmc` | Alex The Analyst |
+| CTE / WITH (`sql_cte_01`) | `LJC8277LONg` | Maven Analytics |
+| Hàm cửa sổ (`sql_window_01`) | `wp8f2ShK9Ro` | Alex The Analyst |
+| DML & Transaction (`sql_dml_01`) | `Oy2NpxfV9ok` | Unwired |
+| DDL, Ràng buộc & Index (`sql_ddl_constraints_01`) | `rFssfx37UJw` | Bro Code |

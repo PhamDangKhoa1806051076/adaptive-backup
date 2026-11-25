@@ -21,6 +21,7 @@ import random
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
+from functools import lru_cache
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -102,7 +103,7 @@ PERSONAS = (
         accuracy=(0.6, 0.55, 0.55),
         goal=(80, 40, 30),
         answer_sec=(6, 15),
-        rapid_rate=0.45,
+        rapid_rate=0.52,
     ),
     Persona(
         "saikhainiem",
@@ -321,28 +322,39 @@ class Simulator:
 
     # --- Bài học ----------------------------------------------------------------------------
 
-    def _lesson_event(self, user: User, lesson: Lesson, t: datetime, type_: str, **kw) -> None:
-        learning.record_lesson_events(
-            self.db, user, lesson.id, [LessonEventIn(type=type_, **kw)], now=t
-        )
-
     def study_lesson(self, user: User, lesson: Lesson, t: datetime) -> datetime:
-        self._lesson_event(user, lesson, t, "open")
+        batch: list[LessonEventIn] = []
+        batch_start = t
+
+        def flush(now_t: datetime) -> None:
+            nonlocal batch, batch_start
+            if batch:
+                learning.record_lesson_events(self.db, user, lesson.id, batch, now=now_t)
+                batch = []
+            batch_start = now_t
+
+        def emit(at: datetime, type_: str, **kw) -> None:
+            nonlocal batch_start
+            if batch and at - batch_start > timedelta(minutes=10):
+                flush(batch[-1].at)
+            if not batch:
+                batch_start = at
+            batch.append(LessonEventIn(type=type_, at=at, **kw))
+
+        emit(t, "open")
         t += timedelta(seconds=self.rng.uniform(5, 20))
         ratio: float | None = None
         if lesson.duration_sec:
             ratio = self.rng.uniform(*self.p.watch_ratio)
             end = int(lesson.duration_sec * min(ratio, 1.0))
             for pos in range(0, end, HEARTBEAT_SEC):
-                self._lesson_event(user, lesson, t, "play", position_sec=pos)
+                emit(t, "play", position_sec=pos)
                 t += timedelta(seconds=HEARTBEAT_SEC)
                 if self.rng.random() < self.p.focus_lost_rate / 10:
                     away = self.rng.uniform(30, 240)
-                    self._lesson_event(user, lesson, t, "focus_lost", position_sec=pos)
+                    emit(t, "focus_lost", position_sec=pos)
                     t += timedelta(seconds=away)
-                    self._lesson_event(
-                        user, lesson, t, "focus_back", payload={"away_ms": int(away * 1000)}
-                    )
+                    emit(t, "focus_back", payload={"away_ms": int(away * 1000)})
             if self.p.seek_count[1] > 0 and lesson.duration_sec - end > 60:
                 seeks = self.rng.randint(*self.p.seek_count)
                 cur_pos = end
@@ -351,32 +363,31 @@ class Simulator:
                     target = min(lesson.duration_sec - 5, cur_pos + step)
                     if target <= cur_pos:
                         break
-                    self._lesson_event(
-                        user, lesson, t, "seek", position_sec=target, payload={"from": cur_pos}
-                    )
+                    emit(t, "seek", position_sec=target, payload={"from": cur_pos})
                     t += timedelta(seconds=self.rng.uniform(3, 10))
-                    self._lesson_event(user, lesson, t, "play", position_sec=target)
+                    emit(t, "play", position_sec=target)
                     cur_pos = target
                     t += timedelta(seconds=self.rng.uniform(5, 12))
-                self._lesson_event(user, lesson, t, "pause", position_sec=cur_pos)
+                emit(t, "pause", position_sec=cur_pos)
             elif ratio >= 0.98:
-                self._lesson_event(user, lesson, t, "ended", position_sec=lesson.duration_sec)
+                emit(t, "ended", position_sec=lesson.duration_sec)
             else:
-                self._lesson_event(user, lesson, t, "pause", position_sec=end)
+                emit(t, "pause", position_sec=end)
         else:
             t += timedelta(seconds=lesson.est_minutes * 60 * self.rng.uniform(0.4, 1.1))
         if self.rng.random() < self.p.idle_rate * 3:
-            self._lesson_event(user, lesson, t, "idle_start")
+            emit(t, "idle_start")
             t += timedelta(seconds=self.rng.uniform(90, 400))
-            self._lesson_event(user, lesson, t, "idle_end")
+            emit(t, "idle_end")
         if self.p.manual_complete_chance is not None:
             if self.rng.random() < self.p.manual_complete_chance:
-                self._lesson_event(user, lesson, t, "complete")
+                emit(t, "complete")
         elif ratio is None:
             if self.rng.uniform(*self.p.watch_ratio) >= 0.9:
-                self._lesson_event(user, lesson, t, "complete")
+                emit(t, "complete")
         elif 0.9 <= ratio < 0.98:
-            self._lesson_event(user, lesson, t, "complete")
+            emit(t, "complete")
+        flush(t)
         return t + timedelta(seconds=self.rng.uniform(10, 60))
 
     # --- Làm bài ----------------------------------------------------------------------------
@@ -487,11 +498,18 @@ class Simulator:
         hour = self.rng.randint(*self.p.hours)
         t = datetime.combine(day, time(hour, self.rng.randint(0, 50)), tzinfo=self.tz)
         t = t.astimezone(UTC)
+        # Với kiểu sai khái niệm: học xong tới kỹ năng bị kẹt thì tập trung luyện lại các kỹ năng
+        # đầu (ưu tiên kỹ năng sai khái niệm) thay vì đi tiếp hết các bài sau, để lộ rõ câu sai lặp.
+        lesson_pool = self.lessons
+        focus_skill_id = None
+        if self.p.misconception_skill is not None and self.p.misconception_skill < len(self.skills):
+            focus_skill_id = self.skills[self.p.misconception_skill].id
+            lesson_pool = self.lessons[: self.p.misconception_skill + 1]
         for _ in range(self.rng.randint(*self.p.sessions_per_day)):
             if self._done():
                 return
             done = self._completed(user)
-            todo = [x for x in self.lessons if x.id not in done]
+            todo = [x for x in lesson_pool if x.id not in done]
             if todo and (not done or self.rng.random() < 0.5):
                 lesson = todo[0]
                 t = self.study_lesson(user, lesson, t)
@@ -500,9 +518,12 @@ class Simulator:
                 )
             else:
                 studied = [
-                    sid for x in self.lessons if x.id in done for sid in self.lesson_skills[x.id]
+                    sid for x in lesson_pool if x.id in done for sid in self.lesson_skills[x.id]
                 ]
-                skill_id = self.rng.choice(studied or [self.skills[0].id])
+                if focus_skill_id in studied and self.rng.random() < 0.5:
+                    skill_id = focus_skill_id
+                else:
+                    skill_id = self.rng.choice(studied or [self.skills[0].id])
                 body = StartSessionIn(
                     course_id=self.course.id,
                     mode="practice",
@@ -564,6 +585,11 @@ def _clear_course(db: Session, course_id: int) -> None:
     db.commit()
 
 
+@lru_cache(maxsize=4)
+def _sim_password_hash(password: str) -> str:
+    return hash_password(password)
+
+
 def simulate(
     db: Session,
     course_code: str = "toeic",
@@ -578,7 +604,7 @@ def simulate(
     if course is None:
         raise SystemExit(f"Chưa có khóa '{course_code}'. Chạy python -m scripts.seed trước.")
     _clear_course(db, course.id)
-    password_hash = hash_password(PASSWORD)
+    password_hash = _sim_password_hash(PASSWORD)
     users = {}
     for p in personas:
         email = EMAIL.format(key=p.key)

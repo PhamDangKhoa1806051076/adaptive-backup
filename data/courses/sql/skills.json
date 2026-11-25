@@ -9,12 +9,92 @@
     "code": "sql_where",
     "name": "WHERE: lọc dòng theo điều kiện",
     "description": "Lọc dòng bằng WHERE: toán tử so sánh (=, <>, <, >, <=, >=), chuỗi và ngày trong nháy đơn, nối điều kiện bằng AND/OR/NOT và thứ tự ưu tiên (AND trước OR, dùng ngoặc), IN, BETWEEN (gồm hai đầu), LIKE/ILIKE với % và _, xử lý NULL bằng IS NULL / IS NOT NULL. WHERE chạy trước SELECT nên không dùng được bí danh.",
-    "prerequisites": ["sql_select"]
+    "prerequisites": [
+      "sql_select"
+    ]
+  },
+  {
+    "code": "sql_expressions",
+    "name": "Hàm chuỗi, ngày tháng, NULL và CASE WHEN",
+    "description": "Xử lý và biến đổi giá trị cột ngay trong câu truy vấn: COALESCE và NULLIF xử lý NULL và tránh chia cho 0; biểu thức điều kiện CASE WHEN ... THEN ... ELSE ... END (lưu ý rẽ nhánh dừng ở điều kiện đúng đầu tiên và trả NULL khi thiếu ELSE); hàm chuỗi (LOWER, UPPER, LENGTH, TRIM, SUBSTRING, CONCAT/||), hàm ngày (EXTRACT, DATE_TRUNC), làm tròn (ROUND) và ép kiểu (CAST / ::).",
+    "prerequisites": [
+      "sql_where"
+    ]
   },
   {
     "code": "sql_aggregate",
-    "name": "Hàm tổng hợp và GROUP BY",
+    "name": "Hàm tổng hợp, GROUP BY và HAVING",
     "description": "Dùng COUNT, SUM, AVG, MIN, MAX; phân biệt COUNT(*), COUNT(cột) (bỏ NULL) và COUNT(DISTINCT cột); AVG bỏ qua NULL. Gộp nhóm bằng GROUP BY: mỗi cột trong SELECT phải nằm trong GROUP BY hoặc trong hàm tổng hợp. Lọc nhóm bằng HAVING, phân biệt với WHERE (lọc dòng trước khi gộp). Thứ tự xử lý FROM → WHERE → GROUP BY → HAVING → SELECT → ORDER BY → LIMIT.",
-    "prerequisites": ["sql_where"]
+    "prerequisites": [
+      "sql_where"
+    ]
+  },
+  {
+    "code": "sql_inner_join",
+    "name": "INNER JOIN và nối nhiều bảng",
+    "description": "Hiểu mối quan hệ giữa các bảng qua khóa chính (Primary Key) và khóa ngoại (Foreign Key). Dùng INNER JOIN ... ON để ghép các dòng khớp nhau từ hai hay nhiều bảng, đặt bí danh bảng để tránh mơ hồ tên cột (ambiguous column), hiểu vì sao dòng có khóa ngoại NULL hoặc không có cặp khớp bị loại khỏi kết quả và hiện tượng nhân dòng khi nối quan hệ một-nhiều.",
+    "prerequisites": [
+      "sql_where"
+    ]
+  },
+  {
+    "code": "sql_outer_join",
+    "name": "LEFT JOIN, RIGHT JOIN, FULL JOIN và SELF JOIN",
+    "description": "Giữ lại các dòng chưa khớp bằng LEFT JOIN, RIGHT JOIN, FULL OUTER JOIN (cột không khớp mang giá trị NULL). Nhận diện mẫu anti-join (LEFT JOIN ... WHERE bảng_phải.khóa IS NULL) để tìm bản ghi chưa phát sinh liên kết. Phân biệt rõ điều kiện đặt trong ON với điều kiện đặt trong WHERE khi dùng LEFT JOIN, và dùng SELF JOIN để truy vấn dữ liệu phân cấp (nhân viên – quản lý).",
+    "prerequisites": [
+      "sql_inner_join"
+    ]
+  },
+  {
+    "code": "sql_set_ops",
+    "name": "Toán tử tập hợp: UNION, INTERSECT, EXCEPT",
+    "description": "Gộp kết quả theo chiều dọc từ nhiều câu SELECT có cùng số cột và kiểu dữ liệu tương thích: UNION (gộp và loại dòng trùng) so với UNION ALL (giữ toàn bộ dòng, nhanh hơn), INTERSECT (lấy phần giao có ở cả hai tập), EXCEPT (lấy phần thuộc tập trên nhưng không thuộc tập dưới). Lưu ý tên cột lấy theo SELECT đầu và ORDER BY đặt ở cuối toàn bộ phép toán.",
+    "prerequisites": [
+      "sql_select",
+      "sql_where"
+    ]
+  },
+  {
+    "code": "sql_subquery",
+    "name": "Truy vấn con (Subquery) và EXISTS",
+    "description": "Lồng câu SELECT bên trong câu SELECT khác: truy vấn con vô hướng (1 dòng, 1 cột cho =, >, <), truy vấn con trả danh sách (IN / NOT IN — cảnh giác bẫy NULL trong NOT IN), truy vấn con tương quan (correlated subquery) với EXISTS / NOT EXISTS, và bảng dẫn xuất trong FROM (bắt buộc có bí danh trong PostgreSQL).",
+    "prerequisites": [
+      "sql_aggregate",
+      "sql_inner_join"
+    ]
+  },
+  {
+    "code": "sql_cte",
+    "name": "CTE (WITH) và truy vấn nhiều bước",
+    "description": "Dùng Common Table Expression (WITH ten_cte AS (...)) để tách truy vấn phức tạp thành từng bước dễ đọc, dễ bảo trì. Nối tiếp nhiều CTE ngăn cách bằng dấu phẩy (CTE sau tham chiếu được CTE trước), kết hợp CTE với GROUP BY và JOIN. Hiểu phạm vi tồn tại của CTE chỉ trong đúng câu lệnh đi kèm và không lưu bảng vật lý trong cơ sở dữ liệu.",
+    "prerequisites": [
+      "sql_subquery"
+    ]
+  },
+  {
+    "code": "sql_window",
+    "name": "Hàm cửa sổ (Window Functions)",
+    "description": "Tính toán trên tập dòng liên quan mà vẫn giữ nguyên từng dòng gốc bằng mệnh đề OVER(PARTITION BY ... ORDER BY ...). Phân biệt nhóm hàm xếp hạng ROW_NUMBER(), RANK() (nhảy số khi bằng điểm), DENSE_RANK() (không nhảy số); hàm dịch chuyển LAG(), LEAD(); hàm tổng hợp cửa sổ SUM()/AVG() OVER tính tổng tích lũy (running total). Biết dùng CTE + ROW_NUMBER() để lấy Top-N mỗi nhóm.",
+    "prerequisites": [
+      "sql_aggregate",
+      "sql_cte"
+    ]
+  },
+  {
+    "code": "sql_dml",
+    "name": "Thay đổi dữ liệu (INSERT, UPDATE, DELETE) và Transaction",
+    "description": "Thêm dòng bằng INSERT INTO ... VALUES (một hoặc nhiều dòng, liệt kê cột rõ ràng), sửa dữ liệu bằng UPDATE ... SET ... WHERE, xóa dòng bằng DELETE FROM ... WHERE (cảnh giác quên WHERE sẽ sửa/xóa toàn bảng). Dùng mệnh đề RETURNING của PostgreSQL, phân biệt DELETE với TRUNCATE, và kiểm soát tính toàn vẹn bằng giao dịch BEGIN / COMMIT / ROLLBACK.",
+    "prerequisites": [
+      "sql_where"
+    ]
+  },
+  {
+    "code": "sql_ddl_constraints",
+    "name": "Thiết kế bảng, Ràng buộc và Index",
+    "description": "Tạo và chỉnh sửa cấu trúc bảng bằng CREATE TABLE, ALTER TABLE, DROP TABLE với kiểu dữ liệu PostgreSQL chuẩn (INTEGER, NUMERIC, TEXT/VARCHAR, DATE, BOOLEAN). Áp dụng ràng buộc toàn vẹn PRIMARY KEY, FOREIGN KEY (kèm ON DELETE RESTRICT/CASCADE/SET NULL), UNIQUE, NOT NULL, CHECK, DEFAULT. Hiểu nguyên lý và đánh đổi của CREATE INDEX (tăng tốc đọc/lọc nhưng tốn thêm dung lượng và chi phí ghi).",
+    "prerequisites": [
+      "sql_dml",
+      "sql_inner_join"
+    ]
   }
 ]

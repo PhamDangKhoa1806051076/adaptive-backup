@@ -35,8 +35,16 @@ def test_list_courses(client, auth):
     assert r.status_code == 200
     by_code = {c["code"]: c for c in r.json()}
     assert set(by_code) == {"toeic", "sql"}
-    for c in by_code.values():
-        assert (c["unit_count"], c["lesson_count"], c["question_count"]) == (2, 3, 50)
+    assert (
+        by_code["toeic"]["unit_count"],
+        by_code["toeic"]["lesson_count"],
+        by_code["toeic"]["question_count"],
+    ) == (5, 16, 336)
+    assert (
+        by_code["sql"]["unit_count"],
+        by_code["sql"]["lesson_count"],
+        by_code["sql"]["question_count"],
+    ) == (5, 12, 240)
 
 
 def test_course_detail_has_units_lessons_and_skill_graph(client, db, auth):
@@ -44,16 +52,23 @@ def test_course_detail_has_units_lessons_and_skill_graph(client, db, auth):
     r = client.get(f"/courses/{sql.id}", headers=auth)
     assert r.status_code == 200
     body = r.json()
-    assert [u["code"] for u in body["units"]] == ["single_table", "aggregation"]
+    assert [u["code"] for u in body["units"]] == [
+        "single_table",
+        "aggregation",
+        "joins_sets",
+        "subqueries_cte",
+        "dml_ddl",
+    ]
     assert [lesson["code"] for lesson in body["units"][0]["lessons"]] == [
         "sql_select_01",
         "sql_where_01",
+        "sql_expressions_01",
     ]
     skills = {s["code"]: s for s in body["skills"]}
     assert skills["sql_where"]["prerequisite_ids"] == [skills["sql_select"]["id"]]
     assert skills["sql_aggregate"]["prerequisite_ids"] == [skills["sql_where"]["id"]]
-    assert sum(s["question_count"] for s in body["skills"]) == 50
-    assert sum(s["practice_question_count"] for s in body["skills"]) == 38
+    assert sum(s["question_count"] for s in body["skills"]) == 240
+    assert sum(s["practice_question_count"] for s in body["skills"]) == 192
     assert all(lesson["exercise_count"] == 4 for u in body["units"] for lesson in u["lessons"])
     assert "body" not in body["units"][0]["lessons"][0]
 
@@ -69,6 +84,15 @@ def test_lesson_detail(client, db, auth):
     assert body["exercise_count"] == 4
 
     sql_lesson = db.scalar(select(Lesson).where(Lesson.code == "sql_select_01"))
+    sql_body = client.get(f"/lessons/{sql_lesson.id}", headers=auth).json()
+    assert sql_body["video"]["provider"] == "youtube"
+
+    # Bài không có video trả về video=None
+    sql_lesson.video_provider = None
+    sql_lesson.video_id = None
+    sql_lesson.video_source = None
+    sql_lesson.duration_sec = None
+    db.commit()
     assert client.get(f"/lessons/{sql_lesson.id}", headers=auth).json()["video"] is None
 
 
