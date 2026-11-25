@@ -306,6 +306,8 @@ export interface StartSessionIn {
   skill_id?: number | null;
   difficulty?: 1 | 2 | 3 | null;
   size?: number;
+  /** Phiên mở từ một việc luyện tập trong lộ trình */
+  plan_item_id?: number | null;
 }
 
 export interface OptionOut {
@@ -419,4 +421,90 @@ export interface MasteryOut {
   model: string | null;
   pending: boolean;
   last_failed: boolean;
+}
+
+/* ---- Mục tiêu học (backend app/modules/learning) ---- */
+
+export interface GoalIn {
+  target_percent: number;
+  exam_date: string | null;
+  daily_minutes: number;
+}
+
+export interface GoalOut extends GoalIn {
+  course_id: number;
+  updated_at: string;
+}
+
+/* ---- Lộ trình cá nhân hóa (backend app/modules/plan, app/modules/ai/plan.py) ---- */
+
+export type LessonPlanStatus =
+  | "continue"
+  | "skip_mastered"
+  | "review_urgent"
+  | "extra_practice"
+  | "locked";
+export type PlanItemKind = "new_lesson" | "review" | "practice" | "unit_test" | "mock";
+export type PlanItemStatus = "todo" | "done" | "skipped";
+
+export interface LessonStateOut {
+  lesson_id: number | null;
+  code: string;
+  title: string;
+  unit: string | null;
+  minutes: number | null;
+  status: LessonPlanStatus;
+  reason: string;
+  done: boolean;
+}
+
+export interface PlanItemOut {
+  id: number;
+  day: string;
+  position: number;
+  kind: PlanItemKind;
+  lesson_id: number | null;
+  lesson_title: string | null;
+  skill_id: number | null;
+  skill_name: string | null;
+  difficulty: 1 | 2 | 3 | null;
+  minutes: number;
+  reason: string;
+  status: PlanItemStatus;
+}
+
+export interface PlanDayOut {
+  day: string;
+  minutes: number;
+  items: PlanItemOut[];
+}
+
+export interface PlanGoalOut {
+  daily_minutes: number;
+  days_left: number | null;
+  target_percent: number | null;
+  set_by_learner: boolean;
+}
+
+export interface PlanOut {
+  state: "none" | "ready";
+  pending: boolean;
+  last_failed: boolean;
+  version: number | null;
+  source: "ai" | "fallback" | null;
+  on_track: boolean | null;
+  summary: string | null;
+  goal: PlanGoalOut | null;
+  lessons: LessonStateOut[];
+  days: PlanDayOut[];
+  generated_at: string | null;
+  model: string | null;
+  adjusted: string[];
+}
+
+export type PlanItemFeedback = "done" | "too_hard" | "todo";
+
+export interface PlanItemFeedbackOut {
+  item: PlanItemOut;
+  replan_queued: boolean;
 }

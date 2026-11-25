@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { extractApiErrorMessage } from "../api/errors";
 import { getMastery, useMastery, useProfile, useRefreshMastery } from "../api/insights";
 import type {
@@ -11,7 +12,9 @@ import type {
   SkillAssessmentOut,
 } from "../api/types";
 import { formatTime } from "../components/format";
+import { IconArrowRight } from "../components/Icons";
 import { InsightPageShell, RerunButton } from "../components/InsightPage";
+import { JourneyBar } from "../components/LearningJourney";
 import { useInsightCourse } from "../hooks/useInsightCourse";
 
 // Khớp backend app/modules/ai/mastery.py
@@ -98,7 +101,15 @@ function skillMeta(a: SkillAssessmentOut, stats?: ProfileSkill): string | null {
   return base;
 }
 
-function SkillCard({ a, stats }: { a: SkillAssessmentOut; stats?: ProfileSkill }) {
+function SkillCard({
+  a,
+  stats,
+  courseId,
+}: {
+  a: SkillAssessmentOut;
+  stats?: ProfileSkill;
+  courseId: number;
+}) {
   const level = LEVELS.find((l) => l.key === a.level) ?? NOT_STARTED;
   const repeated = (stats?.frequent_wrong_choices ?? []).filter((w) => w.times >= 2).slice(0, 2);
   const meta = skillMeta(a, stats);
@@ -129,6 +140,14 @@ function SkillCard({ a, stats }: { a: SkillAssessmentOut; stats?: ProfileSkill }
             </li>
           ))}
         </ul>
+      )}
+      {a.level !== "mastered" && (
+        <Link
+          to={`/luyen-tap?khoa=${courseId}&ky-nang=${a.skill_id}`}
+          className="mt-4 inline-flex h-[34px] items-center gap-2 rounded-full bg-brand-soft px-3.5 text-[12px] font-medium text-brand-ink hover:bg-brand-tint"
+        >
+          Luyện kỹ năng này <IconArrowRight size={14} />
+        </Link>
       )}
     </article>
   );
@@ -214,7 +233,7 @@ function SkillsPanel({
         {data?.state === "ready" && (
           <div className="grid gap-4 lg:grid-cols-2">
             {data.skills.map((a) => (
-              <SkillCard key={a.skill_id} a={a} stats={stats.get(a.skill)} />
+              <SkillCard key={a.skill_id} a={a} stats={stats.get(a.skill)} courseId={courseId} />
             ))}
           </div>
         )}
@@ -317,18 +336,21 @@ function MasteryContent({ courseId }: { courseId: number }) {
   const { data, isPending, error } = useMastery(courseId);
   const profile = useProfile(courseId);
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_362px]">
-      <div className="min-w-0">
-        <SkillsPanel
-          courseId={courseId}
-          data={data}
-          isPending={isPending}
-          error={error}
-          skills={profile.data?.skills ?? []}
-        />
-      </div>
-      <div className="min-w-0">
-        <PredictionPanel data={data} />
+    <div className="space-y-6">
+      <JourneyBar current="nang-luc" courseId={courseId} />
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_362px]">
+        <div className="min-w-0">
+          <SkillsPanel
+            courseId={courseId}
+            data={data}
+            isPending={isPending}
+            error={error}
+            skills={profile.data?.skills ?? []}
+          />
+        </div>
+        <div className="min-w-0">
+          <PredictionPanel data={data} />
+        </div>
       </div>
     </div>
   );

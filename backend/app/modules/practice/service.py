@@ -26,6 +26,7 @@ from app.modules.ai.queue import enqueue_safely
 from app.modules.content.course_config import parse_course_config
 from app.modules.enrollment import ensure_learning, published_course
 from app.modules.learning.service import event_time
+from app.modules.plan.items import has_plan, mark_item_done, practice_item
 from app.modules.practice.schemas import (
     AnswerIn,
     AnswerResultOut,
@@ -182,6 +183,10 @@ def start_session(
         )
     if not questions:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Chưa có câu hỏi phù hợp")
+    plan_item = None
+    if data.plan_item_id is not None:
+        plan_item = practice_item(db, user.id, data.course_id, data.plan_item_id)
+    origin = "ai_plan" if plan_item is not None else "self"
 
     # Mỗi người một phiên mở trong một khóa: phiên cũ lâu không động tới thì timeout,
     # còn lại coi như bỏ dở để mở phiên mới.
@@ -202,7 +207,8 @@ def start_session(
         course_id=data.course_id,
         lesson_id=data.lesson_id if data.mode == "lesson_exercise" else None,
         mode=data.mode,
-        origin="self",
+        origin=origin,
+        plan_item_id=plan_item.id if plan_item is not None else None,
         started_at=now,
         total=len(questions),
         correct=0,
@@ -213,7 +219,7 @@ def start_session(
         db.flush()
         for i, q in enumerate(questions, start=1):
             db.add(PracticeSessionQuestion(session_id=s.id, question_id=q.id, position=i))
-        payload = {"mode": data.mode, "origin": "self", "size": len(questions)}
+        payload = {"mode": data.mode, "origin": origin, "size": len(questions)}
         if data.mode == "practice" and data.skill_id:
             payload["skill_id"] = data.skill_id
         _log(db, s, "session_start", now, payload)
@@ -452,8 +458,12 @@ def finish(
     # Phiên nộp bài: đối chiếu dự đoán trước đó với kết quả thật trong cùng giao dịch đóng phiên
     if s.end_reason == "submitted":
         record_actual(db, s)
+        mark_item_done(db, s.plan_item_id)
     db.commit()
-    # Sau mỗi phiên, AI phân tích lại cách học (chạy nền); phiên nộp bài đánh giá thêm năng lực
+    # Sau mỗi phiên, AI phân tích lại cách học (chạy nền); phiên nộp bài đánh giá thêm năng lực,
+    # rồi lập lại lộ trình nếu người học đã có lộ trình (chạy sau mastery nên đọc kết quả mới)
     tasks = ("behavior", "mastery") if s.end_reason == "submitted" else ("behavior",)
+    if s.end_reason == "submitted" and has_plan(db, user_id, course_id):
+        tasks = (*tasks, "plan")
     enqueue_safely(db, user_id, {course_id}, "session_end", tasks=tasks)
     return out

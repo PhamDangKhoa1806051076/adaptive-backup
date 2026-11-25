@@ -15,6 +15,8 @@ class StartSessionIn(BaseModel):
     skill_id: int | None = None
     difficulty: int | None = Field(default=None, ge=1, le=3)
     size: int = Field(default=5, ge=1, le=20)
+    # Phiên mở từ một việc luyện tập trong lộ trình (origin = ai_plan)
+    plan_item_id: int | None = None
 
 
 class OptionOut(BaseModel):

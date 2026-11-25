@@ -57,6 +57,8 @@ export interface LessonEntry {
   courseTitle: string;
   unitTitle: string;
   lessonId: number;
+  /** mã bài, khớp `lessons[].lesson` trong hồ sơ người học */
+  lessonCode: string;
   title: string;
   estMinutes: number;
   hasVideo: boolean;
@@ -71,6 +73,7 @@ export function flattenLessons(courses: CourseDetailOut[]): LessonEntry[] {
         courseTitle: c.title,
         unitTitle: u.title,
         lessonId: l.id,
+        lessonCode: l.code,
         title: l.title,
         estMinutes: l.est_minutes,
         hasVideo: l.has_video,
