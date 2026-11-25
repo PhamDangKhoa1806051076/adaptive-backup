@@ -1,0 +1,78 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiClient } from "./client";
+import type {
+  BehaviorAnalysisOut,
+  InsightFeedbackIn,
+  InsightOut,
+  LearnerProfileOut,
+  RefreshOut,
+} from "./types";
+
+export async function getBehaviorAnalysis(courseId: number): Promise<BehaviorAnalysisOut> {
+  return (
+    await apiClient.get<BehaviorAnalysisOut>("/insights/behavior", {
+      params: { course_id: courseId },
+    })
+  ).data;
+}
+
+export async function refreshBehaviorAnalysis(courseId: number): Promise<RefreshOut> {
+  return (
+    await apiClient.post<RefreshOut>("/insights/behavior/refresh", null, {
+      params: { course_id: courseId },
+    })
+  ).data;
+}
+
+export async function sendInsightFeedback(
+  insightId: number,
+  data: InsightFeedbackIn
+): Promise<InsightOut> {
+  return (await apiClient.patch<InsightOut>(`/insights/behavior/${insightId}/feedback`, data)).data;
+}
+
+export async function getProfile(courseId: number): Promise<LearnerProfileOut> {
+  return (
+    await apiClient.get<LearnerProfileOut>("/profile", { params: { course_id: courseId } })
+  ).data;
+}
+
+/** Nhận xét mới nhất; khi đang có lần phân tích chờ chạy thì hỏi lại mỗi 3 giây. */
+export function useBehaviorAnalysis(courseId: number | undefined) {
+  return useQuery({
+    queryKey: ["behavior-analysis", courseId],
+    queryFn: () => getBehaviorAnalysis(courseId as number),
+    enabled: courseId !== undefined,
+    refetchInterval: (query) => (query.state.data?.pending ? 3000 : false),
+  });
+}
+
+export function useRefreshBehavior(courseId: number | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => refreshBehaviorAnalysis(courseId as number),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["behavior-analysis", courseId] });
+    },
+  });
+}
+
+/** Người học bấm "Đúng với mình" / "Chưa đúng"; lần phân tích sau AI đọc mã lý do. */
+export function useInsightFeedback(courseId: number | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, data }: { id: number; data: InsightFeedbackIn }) =>
+      sendInsightFeedback(id, data),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["behavior-analysis", courseId] });
+    },
+  });
+}
+
+export function useProfile(courseId: number | undefined) {
+  return useQuery({
+    queryKey: ["profile", courseId],
+    queryFn: () => getProfile(courseId as number),
+    enabled: courseId !== undefined,
+  });
+}

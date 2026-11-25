@@ -129,3 +129,146 @@ export interface LessonProgressOut {
   completed_at: string | null;
   completed_via: "video" | "manual" | null;
 }
+
+/* ---- Nhận xét của AI về cách học (khớp backend app/modules/ai/schemas.py) ---- */
+
+export type InsightSeverity = "low" | "medium" | "high";
+
+export type InsightFeedback = "agree" | "disagree";
+export type FeedbackReason = "not_true" | "already_fixed" | "special_reason" | "unclear";
+
+export interface InsightOut {
+  id: number;
+  kind: string;
+  severity: InsightSeverity;
+  summary: string;
+  /** nguyên nhân có thể (AI phỏng đoán) */
+  cause: string | null;
+  /** điều bị ảnh hưởng (kỹ năng, mục tiêu) */
+  impact: string | null;
+  suggestion: string | null;
+  /** chỉ số trong hồ sơ → giá trị, vd. "behavior.abandon_rate_30d": 0.75 */
+  evidence: Record<string, number>;
+  user_feedback: InsightFeedback | null;
+  feedback_reason_code: FeedbackReason | null;
+  feedback_note: string | null;
+}
+
+export interface InsightFeedbackIn {
+  feedback: InsightFeedback;
+  reason_code?: FeedbackReason | null;
+  note?: string | null;
+}
+
+/** Nghỉ học lâu: code tính lúc mở trang, không qua AI. */
+export interface InactivityAlertOut {
+  days_inactive: number;
+  days_left: number | null;
+  severity: InsightSeverity;
+  message: string;
+  suggestion: string;
+}
+
+/** Một chỉ số đổi rõ giữa tuần trước và tuần này, câu chữ do code viết. */
+export interface ChangeOut {
+  metric: string;
+  prev: number;
+  now: number;
+  n_prev: number;
+  n_now: number;
+  direction: "improved" | "worsened" | null;
+  text: string;
+}
+
+export interface DismissedSignalOut {
+  kind: string;
+  reason: string;
+}
+
+export interface BehaviorAnalysisOut {
+  state: "none" | "insufficient_data" | "ready";
+  summary: string | null;
+  insights: InsightOut[];
+  generated_at: string | null;
+  /** kết quả dựa trên dữ liệu tới lúc này */
+  analyzed_until: string | null;
+  model: string | null;
+  pending: boolean;
+  last_failed: boolean;
+  /** số câu trong 30 ngày và số câu cần để phân tích */
+  answers_count: number;
+  min_answers: number;
+  inactivity_alert: InactivityAlertOut | null;
+  changes: ChangeOut[];
+  /** tín hiệu code thấy nhưng AI bác, kèm lý do */
+  dismissed_signals: DismissedSignalOut[];
+  /** loại có tín hiệu nhưng để lần sau vì đã đủ 3 nhận định */
+  deferred: string[];
+}
+
+export interface RefreshOut {
+  queued: boolean;
+  reason: "queued" | "already_pending" | "up_to_date" | "insufficient_data";
+}
+
+/* ---- Hồ sơ học (backend app/modules/profile/builder.py), chỉ phần giao diện dùng ---- */
+
+export type DayPart = "sang" | "chieu" | "toi" | "khuya";
+
+export interface ProfileLesson {
+  lesson: string;
+  title: string;
+  state: "not_started" | "opened" | "completed";
+  watched_percent: number | null;
+}
+
+export interface ProfileSession {
+  date: string;
+  mode: string;
+  origin: string;
+  end: "submitted" | "abandoned" | "timeout" | "open";
+  total: number;
+  answered: number;
+  correct: number;
+  active_min: number;
+}
+
+export interface LearnerProfileOut {
+  generated_at: string;
+  activity: {
+    last_active: string | null;
+    days_since_last_active: number | null;
+    active_days_7d: number;
+    active_days_30d: number;
+    study_minutes_7d: number;
+    practice_minutes_7d: number;
+    video_minutes_7d: number;
+    sessions: {
+      total: number;
+      submitted: number;
+      abandoned: number;
+      timeout: number;
+      open: number;
+      abandon_rate: number | null;
+    };
+  };
+  behavior: {
+    window_days: number;
+    answers: number;
+    rapid_guess_rate: number | null;
+    skip_rate: number | null;
+    answer_change_rate: number | null;
+    hint_rate: number | null;
+    median_answer_sec: number | null;
+    practice_sessions: number;
+    focus_lost_per_session: number | null;
+    idle_per_session: number | null;
+    lesson_focus_lost: number;
+    lesson_idle: number;
+    time_of_day: Partial<Record<DayPart, number>>;
+  };
+  skills: { skill: string; name: string }[];
+  lessons: ProfileLesson[];
+  recent_sessions: ProfileSession[];
+  data_quality: { answers_total: number };
+}

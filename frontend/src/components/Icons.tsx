@@ -142,6 +142,15 @@ export const IconPlay = (p: IconProps) => (
   </Svg>
 );
 
+export const IconRefresh = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M20 11a8 8 0 0 0-14.3-4.9L4 8" />
+    <path d="M4 3.5V8h4.5" />
+    <path d="M4 13a8 8 0 0 0 14.3 4.9L20 16" />
+    <path d="M20 20.5V16h-4.5" />
+  </Svg>
+);
+
 /** Ngôi sao 4 cánh của logo luma. */
 export function Sparkle({ size = 20, ...rest }: IconProps) {
   return (
