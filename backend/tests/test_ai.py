@@ -562,9 +562,13 @@ def test_flatten_paths():
 def test_input_keeps_per_skill_numbers_and_course_from_database(db, toeic, learner):
     run = _run(db, learner, toeic)
     data = behavior.build_input(db, run, NOW)
-    assert data["course"] == {"code": "toeic", "subject": toeic.title}
+    assert data["course"] == {"code": "toeic", "subject": toeic.config["ai"]["subject"]}
     assert data["skills"]["pos_noun"]["rapid_guess_rate"] is not None
     assert "sessions" not in data["activity"]  # số từ trước tới nay không dùng để xét hiện tại
+    # Không khai báo subject riêng thì dùng tên khóa
+    toeic.config = {}
+    db.commit()
+    assert behavior.build_input(db, run, NOW)["course"] == {"code": "toeic", "subject": toeic.title}
     toeic.config = {"ai": {"subject": "Luyện thi", "rapid_guess_ms": 2500}}
     db.commit()
     data = behavior.build_input(db, run, NOW)
@@ -579,11 +583,15 @@ def test_old_answers_do_not_count_as_enough_data(db, toeic, learner):
     assert behavior.build_input(db, run, NOW + timedelta(days=40)) is None
 
 
-def test_input_for_course_without_video_has_no_video_numbers(db, toeic):
-    sql = db.scalar(select(Course).where(Course.code == "sql"))
+def test_input_for_course_without_video_has_no_video_numbers(db, tmp_path):
+    write_big_course(tmp_path, with_video=False)
+    seed.seed(db, tmp_path)
+    course = db.scalar(select(Course).where(Course.code == "lon"))
     persona = next(p for p in simulate_learners.PERSONAS if p.key == "tuavideo")
-    user = simulate_learners.simulate(db, "sql", today=TODAY, personas=(persona,))["tuavideo"]
-    data = behavior.build_input(db, AiRun(user_id=user.id, course_id=sql.id, task="behavior"), NOW)
+    user = simulate_learners.simulate(db, "lon", today=TODAY, personas=(persona,))["tuavideo"]
+    data = behavior.build_input(
+        db, AiRun(user_id=user.id, course_id=course.id, task="behavior"), NOW
+    )
     assert "skipping_video" not in _kinds(data) and data["lessons"] == {}
     assert not any("video" in k for k in data["behavior"])
 

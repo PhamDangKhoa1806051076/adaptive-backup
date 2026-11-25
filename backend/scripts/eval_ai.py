@@ -41,7 +41,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.db import SessionLocal, engine
 from app.models.ai import AiRun
-from app.models.content import Course
+from app.models.content import Course, Skill
 from app.models.user import User
 from app.modules.ai import behavior, mastery
 from app.modules.ai.client import (
@@ -92,7 +92,7 @@ assert set(EXPECTED) == {p.key for p in PERSONAS} | EDGE
 GOOD_LEVELS = {"proficient", "mastered"}
 
 
-def judge_mastery(key: str, run: AiRun | None) -> list[str]:
+def judge_mastery(key: str, run: AiRun | None, skill_order: list[str] | None = None) -> list[str]:
     """Những điểm sai ở task mastery; rỗng là đạt."""
     if run is None:
         return ["lần chạy bị xóa giữa chừng"]
@@ -115,15 +115,16 @@ def judge_mastery(key: str, run: AiRun | None) -> list[str]:
             else ["không nhận ra đoán mò"]
         )
     if key == "saikhainiem":
-        if (run.input.get("course") or {}).get("code", "toeic") != "toeic":
+        ordered = skill_order or list(assess)
+        if len(ordered) < 3:
             return []
-        verb = skills.get("verb_tense_basic", {})
+        third = skills.get(ordered[2], {})
         notes = []
-        if (verb.get("level"), verb.get("main_error")) != ("attempted", "misconception"):
-            notes.append(f"kỹ năng thứ ba: {verb.get('level')}/{verb.get('main_error')}")
+        if (third.get("level"), third.get("main_error")) != ("attempted", "misconception"):
+            notes.append(f"kỹ năng thứ ba: {third.get('level')}/{third.get('main_error')}")
         notes += [
             f"{c} chỉ {skills[c]['level']}"
-            for c in ("pos_noun", "pos_adverb")
+            for c in ordered[:2]
             if c in skills and skills[c]["level"] not in GOOD_LEVELS
         ]
         return notes
@@ -271,8 +272,17 @@ def _evaluate_one(
         db.add(run)
         db.commit()
         run = execute(db, run, client=client)
+        skill_order = (
+            db.scalars(
+                select(Skill.code).where(Skill.course_id == course.id).order_by(Skill.position)
+            ).all()
+            if task == "mastery"
+            else None
+        )
         notes = (
-            judge_run(db, key, user, course, run) if task == "behavior" else judge_mastery(key, run)
+            judge_run(db, key, user, course, run)
+            if task == "behavior"
+            else judge_mastery(key, run, skill_order=skill_order)
         )
         rules = judge_rules(key, run) if task == "behavior" else None
         output = (run.output if run else None) or {}

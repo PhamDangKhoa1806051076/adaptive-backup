@@ -17,12 +17,13 @@ import argparse
 import json
 import re
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 from pydantic import ValidationError
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.core.db import SessionLocal
 from app.core.security import hash_password
@@ -299,54 +300,82 @@ def write_course(db: Session, data: CourseData) -> Course:
     db.flush()
 
     skills: dict[str, Skill] = {}
+    existing_skills = {
+        s.code: s for s in db.scalars(select(Skill).where(Skill.course_id == course.id)).all()
+    }
     for pos, s in enumerate(data.skills, start=1):
-        skill = _get_or_new(db, Skill, course_id=course.id, code=s["code"])
+        skill = existing_skills.get(s["code"])
+        if skill is None:
+            skill = Skill(course_id=course.id, code=s["code"])
+            db.add(skill)
         _apply(skill, {"name": s["name"], "description": s.get("description"), "position": pos})
         skills[s["code"]] = skill
     db.flush()
 
     # Sơ đồ tiên quyết đồng bộ đúng như file
     skill_ids = [sk.id for sk in skills.values()]
-    current = set(
-        db.execute(
-            select(SkillPrerequisite.skill_id, SkillPrerequisite.prerequisite_id).where(
-                SkillPrerequisite.skill_id.in_(skill_ids)
-            )
+    current_prereqs = {
+        (row.skill_id, row.prerequisite_id): row
+        for row in db.scalars(
+            select(SkillPrerequisite).where(SkillPrerequisite.skill_id.in_(skill_ids))
         ).all()
-    )
+    }
     wanted = {
         (skills[s["code"]].id, skills[p].id)
         for s in data.skills
         for p in s.get("prerequisites", [])
     }
-    for skill_id, prereq_id in current - wanted:
-        db.delete(db.get(SkillPrerequisite, (skill_id, prereq_id)))
-    for skill_id, prereq_id in wanted - current:
+    for pair in set(current_prereqs) - wanted:
+        db.delete(current_prereqs[pair])
+    for skill_id, prereq_id in wanted - set(current_prereqs):
         db.add(SkillPrerequisite(skill_id=skill_id, prerequisite_id=prereq_id))
 
     passages: dict[str, Passage] = {}
+    existing_passages = {
+        p.code: p for p in db.scalars(select(Passage).where(Passage.course_id == course.id)).all()
+    }
     for p in data.passages:
-        passage = _get_or_new(db, Passage, course_id=course.id, code=p["code"])
+        passage = existing_passages.get(p["code"])
+        if passage is None:
+            passage = Passage(course_id=course.id, code=p["code"])
+            db.add(passage)
         _apply(passage, {"content": p["content"].strip()})
         passages[p["code"]] = passage
 
     # Chương và bài. Ẩn bài cũ trước để vị trí mới không đụng chỉ mục unique (chương, vị trí).
-    unit_ids_before = db.scalars(select(Unit.id).where(Unit.course_id == course.id)).all()
-    old_lessons = db.scalars(select(Lesson).where(Lesson.unit_id.in_(unit_ids_before))).all()
-    for lesson in old_lessons:
-        lesson.status = "hidden"
-    # Đổi tạm vị trí chương để tránh trùng (khóa, vị trí) khi sắp lại
-    for unit in db.scalars(select(Unit).where(Unit.course_id == course.id)).all():
-        unit.position = unit.position + 1000
+    existing_units = {
+        u.code: u for u in db.scalars(select(Unit).where(Unit.course_id == course.id)).all()
+    }
+    if existing_units:
+        unit_ids_before = [u.id for u in existing_units.values()]
+        old_lessons = db.scalars(select(Lesson).where(Lesson.unit_id.in_(unit_ids_before))).all()
+        for lesson in old_lessons:
+            lesson.status = "hidden"
+        # Đổi tạm vị trí chương để tránh trùng (khóa, vị trí) khi sắp lại
+        for unit in existing_units.values():
+            unit.position = unit.position + 1000
+        db.flush()
+
+    units: dict[str, Unit] = {}
+    for upos, u in enumerate(data.units, start=1):
+        unit = existing_units.get(u["code"])
+        if unit is None:
+            unit = Unit(course_id=course.id, code=u["code"])
+            db.add(unit)
+        _apply(unit, {"title": u["title"], "position": upos})
+        units[u["code"]] = unit
     db.flush()
 
+    all_lesson_codes = [item["code"] for u in data.units for item in u["lessons"]]
+    existing_lessons = {
+        ls.code: ls
+        for ls in db.scalars(select(Lesson).where(Lesson.code.in_(all_lesson_codes))).all()
+    }
     lessons: dict[str, Lesson] = {}
-    for upos, u in enumerate(data.units, start=1):
-        unit = _get_or_new(db, Unit, course_id=course.id, code=u["code"])
-        _apply(unit, {"title": u["title"], "position": upos})
-        db.flush()
+    for u in data.units:
+        unit = units[u["code"]]
         for lpos, item in enumerate(u["lessons"], start=1):
-            lesson = db.scalar(select(Lesson).where(Lesson.code == item["code"]))
+            lesson = existing_lessons.get(item["code"])
             if lesson is None:
                 lesson = Lesson(code=item["code"])
                 db.add(lesson)
@@ -366,28 +395,57 @@ def write_course(db: Session, data: CourseData) -> Course:
                     "status": "active",
                 },
             )
-            db.flush()
-            want = {skills[s].id for s in item["skills"]}
-            have = set(
-                db.scalars(select(LessonSkill.skill_id).where(LessonSkill.lesson_id == lesson.id))
-            )
-            for sid in have - want:
-                db.delete(db.get(LessonSkill, (lesson.id, sid)))
-            for sid in want - have:
-                db.add(LessonSkill(lesson_id=lesson.id, skill_id=sid))
             lessons[item["code"]] = lesson
     db.flush()
 
-    # Câu hỏi
+    lesson_ids = [ls.id for ls in lessons.values()]
+    current_lesson_skills = {
+        (row.lesson_id, row.skill_id): row
+        for row in db.scalars(
+            select(LessonSkill).where(LessonSkill.lesson_id.in_(lesson_ids))
+        ).all()
+    }
+    wanted_lesson_skills = {
+        (lessons[item["code"]].id, skills[s].id)
+        for u in data.units
+        for item in u["lessons"]
+        for s in item["skills"]
+    }
+    for pair in set(current_lesson_skills) - wanted_lesson_skills:
+        db.delete(current_lesson_skills[pair])
+    for lesson_id, skill_id in wanted_lesson_skills - set(current_lesson_skills):
+        db.add(LessonSkill(lesson_id=lesson_id, skill_id=skill_id))
+    db.flush()
+
+    # Câu hỏi (nạp sẵn một lượt kèm phương án để tránh N+1 truy vấn khi khóa lớn)
     in_file = {q["code"] for q in data.questions}
-    for old in db.scalars(select(Question).where(Question.course_id == course.id)).all():
+    course_questions = db.scalars(
+        select(Question)
+        .where(Question.course_id == course.id)
+        .options(selectinload(Question.options))
+    ).all()
+    by_code: dict[str, Question] = {}
+    for old in course_questions:
+        by_code[old.code] = old
         if old.code not in in_file:
             old.status = "hidden"
+    missing_codes = in_file - set(by_code)
+    if missing_codes:
+        for moved in db.scalars(
+            select(Question)
+            .where(Question.code.in_(missing_codes))
+            .options(selectinload(Question.options))
+        ).all():
+            by_code[moved.code] = moved
+
+    q_pairs: list[tuple[Question, dict[str, Any], bool]] = []
     for q in data.questions:
-        question = db.scalar(select(Question).where(Question.code == q["code"]))
-        if question is None:
+        question = by_code.get(q["code"])
+        is_new = question is None
+        if is_new:
             question = Question(code=q["code"])
             db.add(question)
+            by_code[q["code"]] = question
         _apply(
             question,
             {
@@ -403,8 +461,11 @@ def write_course(db: Session, data: CourseData) -> Course:
                 "status": "active",
             },
         )
-        db.flush()
-        existing = {o.label: o for o in question.options}
+        q_pairs.append((question, q, is_new))
+    db.flush()
+
+    for question, q, is_new in q_pairs:
+        existing = {} if is_new else {o.label: o for o in question.options}
         for label, o in zip(OPTION_LABELS, q["options"], strict=True):
             option = existing.get(label)
             if option is None:
@@ -423,21 +484,47 @@ def write_course(db: Session, data: CourseData) -> Course:
     return course
 
 
+@lru_cache(maxsize=8)
+def _demo_password_hash(password: str) -> str:
+    return hash_password(password)
+
+
 def write_demo_users(db: Session, courses: list[Course]) -> None:
+    emails = [u["email"] for u in DEMO_USERS]
+    existing_users = {
+        u.email: u for u in db.scalars(select(User).where(User.email.in_(emails))).all()
+    }
+    users: list[tuple[User, str]] = []
     for u in DEMO_USERS:
-        user = db.scalar(select(User).where(User.email == u["email"]))
+        user = existing_users.get(u["email"])
         if user is None:
             user = User(
                 email=u["email"],
-                password_hash=hash_password(u["password"]),
+                password_hash=_demo_password_hash(u["password"]),
                 full_name=u["full_name"],
                 role=u["role"],
             )
             db.add(user)
-            db.flush()
         role = "teacher" if u["role"] == "teacher" else "learner"
+        users.append((user, role))
+    db.flush()
+
+    user_ids = [user.id for user, _ in users]
+    course_ids = [course.id for course in courses]
+    existing_enrollments = {
+        (e.user_id, e.course_id): e
+        for e in db.scalars(
+            select(Enrollment).where(
+                Enrollment.user_id.in_(user_ids), Enrollment.course_id.in_(course_ids)
+            )
+        ).all()
+    }
+    for user, role in users:
         for course in courses:
-            enrollment = _get_or_new(db, Enrollment, user_id=user.id, course_id=course.id)
+            enrollment = existing_enrollments.get((user.id, course.id))
+            if enrollment is None:
+                enrollment = Enrollment(user_id=user.id, course_id=course.id)
+                db.add(enrollment)
             _apply(enrollment, {"role": role, "status": "active"})
     db.flush()
 

@@ -28,10 +28,18 @@ def test_data_files_are_valid():
     courses = seed.load_all()
     codes = {c.course["code"]: c for c in courses}
     assert set(codes) == {"toeic", "sql"}
-    for c in courses:
-        assert len(c.questions) == 50
-        assert len(c.units) == 2
-        assert sum(len(u["lessons"]) for u in c.units) == 3
+    expected = {
+        "toeic": (5, 16, 16, 336),
+        "sql": (5, 12, 12, 240),
+    }
+    for code, c in codes.items():
+        got = (
+            len(c.units),
+            sum(len(u["lessons"]) for u in c.units),
+            len(c.skills),
+            len(c.questions),
+        )
+        assert got == expected[code], code
         # Mỗi bài có bài tập trong bài, mỗi kỹ năng có câu ở đủ 3 mức độ khó
         lesson_codes = {lesson["code"] for u in c.units for lesson in u["lessons"]}
         assert {q["lesson"] for q in c.questions if q.get("lesson")} == lesson_codes
@@ -44,18 +52,18 @@ def test_seed_writes_courses_and_demo_users(db):
     seed.seed(db)
 
     assert db.scalar(select(func.count()).select_from(Course)) == 2
-    assert db.scalar(select(func.count()).select_from(Unit)) == 4
-    assert db.scalar(select(func.count()).select_from(Lesson)) == 6
-    assert db.scalar(select(func.count()).select_from(Question)) == 100
-    assert db.scalar(select(func.count()).select_from(QuestionOption)) == 400
-    assert db.scalar(select(func.count()).select_from(LessonSkill)) == 6
+    assert db.scalar(select(func.count()).select_from(Unit)) == 10
+    assert db.scalar(select(func.count()).select_from(Lesson)) == 28
+    assert db.scalar(select(func.count()).select_from(Question)) == 576
+    assert db.scalar(select(func.count()).select_from(QuestionOption)) == 2304
+    assert db.scalar(select(func.count()).select_from(LessonSkill)) == 28
     # Mỗi câu đúng một phương án đúng, phương án nào cũng có lý do
     per_question = db.execute(
         select(QuestionOption.question_id, func.count())
         .where(QuestionOption.is_correct)
         .group_by(QuestionOption.question_id)
     ).all()
-    assert len(per_question) == 100 and all(n == 1 for _, n in per_question)
+    assert len(per_question) == 576 and all(n == 1 for _, n in per_question)
     assert db.scalar(select(func.count()).where(QuestionOption.rationale == "")) == 0
 
     sql = db.scalar(select(Course).where(Course.code == "sql"))
@@ -64,7 +72,7 @@ def test_seed_writes_courses_and_demo_users(db):
         .join(SkillPrerequisite, SkillPrerequisite.skill_id == Skill.id)
         .where(Skill.course_id == sql.id)
     ).all()
-    assert len(prereqs) == 2
+    assert len(prereqs) == 15
 
     users = {u.email: u for u in db.scalars(select(User)).all()}
     assert users["giangvien@example.com"].role == "teacher"
@@ -111,7 +119,9 @@ def test_removed_question_and_lesson_are_hidden_not_deleted(db, data_copy):
     sql_dir = data_copy / "sql"
 
     def drop_where_lesson(units):
-        units[0]["lessons"] = units[0]["lessons"][:1]
+        units[0]["lessons"] = [
+            lesson for lesson in units[0]["lessons"] if lesson["code"] != "sql_where_01"
+        ]
         return units
 
     _edit(sql_dir / "units.json", drop_where_lesson)
@@ -178,12 +188,37 @@ AI_BLOCK = {
 }
 
 
-def test_current_courses_have_no_config_and_use_defaults(db):
+def test_current_courses_declare_ai_config_and_empty_uses_defaults(db, tmp_path):
     seed.seed(db, demo_users=False)
-    assert set(db.scalars(select(Course.code))) == {"toeic", "sql"}
-    for course in db.scalars(select(Course)):
-        assert course.config == {}
-        assert thresholds_for(parse_course_config(course.config).ai) == DEFAULT_THRESHOLDS
+    by_code = {c.code: c for c in db.scalars(select(Course))}
+    assert set(by_code) == {"toeic", "sql"}
+
+    toeic_ai = parse_course_config(by_code["toeic"].config).ai
+    assert toeic_ai.subject and len(toeic_ai.errors) == 20
+    t_toeic = thresholds_for(toeic_ai)
+    assert (t_toeic.rush_sec, t_toeic.slow_sec) == (12, 45)
+    assert t_toeic.cram_share == DEFAULT_THRESHOLDS.cram_share
+
+    sql_ai = parse_course_config(by_code["sql"].config).ai
+    assert sql_ai.subject and len(sql_ai.errors) == 16
+    t_sql = thresholds_for(sql_ai)
+    assert (t_sql.rush_sec, t_sql.slow_sec) == (15, 60)
+    assert t_sql.cram_share == DEFAULT_THRESHOLDS.cram_share
+
+    # Mọi phương án sai trong hai khóa chính thức đều đã gắn error_code
+    uncoded_wrong = db.scalar(
+        select(func.count())
+        .select_from(QuestionOption)
+        .where(QuestionOption.is_correct.is_(False), QuestionOption.error_code.is_(None))
+    )
+    assert uncoded_wrong == 0
+
+    # Khóa không khai báo khối ai thì dùng cấu hình mặc định
+    write_big_course(tmp_path)
+    seed.seed(db, tmp_path, demo_users=False)
+    plain = db.scalar(select(Course).where(Course.code == "lon"))
+    assert plain.config == {}
+    assert thresholds_for(parse_course_config(plain.config).ai) == DEFAULT_THRESHOLDS
 
 
 def test_big_course_with_config_loads_without_code_changes(db, tmp_path):

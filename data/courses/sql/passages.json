@@ -2,5 +2,13 @@
   {
     "code": "sql_employees",
     "content": "Bảng **employees** (lương và thưởng tính theo triệu đồng; ô trống là NULL):\n\n| id | name | department | salary | city | hire_date | bonus |\n|---|---|---|---|---|---|---|\n| 1 | An | Sales | 12 | Hà Nội | 2021-03-01 | 2 |\n| 2 | Bình | Sales | 15 | Đà Nẵng | 2019-07-15 | 3 |\n| 3 | Chi | IT | 20 | Hà Nội | 2020-01-10 | |\n| 4 | Dũng | IT | 25 | TP.HCM | 2018-05-20 | 5 |\n| 5 | Hà | IT | 9 | Hà Nội | 2023-02-01 | |\n| 6 | Lan | HR | 10 | TP.HCM | 2022-09-12 | 1 |\n| 7 | Minh | Sales | 18 | TP.HCM | 2020-11-30 | |\n| 8 | Nga | HR | 11 | Hà Nội | 2021-06-05 | 2 |"
+  },
+  {
+    "code": "sql_company_schema",
+    "content": "Bộ 3 bảng công ty (**ô trống là NULL**; lương và ngân sách tính theo triệu đồng):\n\n**departments** (phòng ban)\n\n| dept_id | dept_name | location | budget |\n|---|---|---|---|\n| 10 | Sales | Hà Nội | 200 |\n| 20 | IT | TP.HCM | 350 |\n| 30 | HR | Hà Nội | 120 |\n| 40 | Legal | Đà Nẵng | 100 |\n\n**staff** (nhân sự — `dept_id` tham chiếu `departments`, `manager_id` tham chiếu `staff.emp_id`)\n\n| emp_id | name | dept_id | manager_id | salary |\n|---|---|---|---|---|\n| 1 | An | 10 | | 20 |\n| 2 | Bình | 10 | 1 | 14 |\n| 3 | Chi | 20 | | 28 |\n| 4 | Dũng | 20 | 3 | 22 |\n| 5 | Hà | 20 | 3 | 22 |\n| 6 | Lan | | 1 | 12 |\n\n**projects** (dự án — `dept_id` tham chiếu `departments`, `lead_emp_id` tham chiếu `staff`)\n\n| proj_id | proj_name | dept_id | lead_emp_id | status |\n|---|---|---|---|---|\n| 101 | CRM | 10 | 1 | done |\n| 102 | Cloud | 20 | 3 | active |\n| 103 | Portal | 20 | 4 | active |\n| 104 | Audit | 40 | | planned |"
+  },
+  {
+    "code": "sql_orders_schema",
+    "content": "Bộ 2 bảng bán hàng (**amount** tính theo nghìn đồng):\n\n**customers** (khách hàng)\n\n| cust_id | full_name | tier | city |\n|---|---|---|---|\n| 1 | Minh | Gold | Hà Nội |\n| 2 | Nga | Silver | TP.HCM |\n| 3 | Phúc | Gold | Đà Nẵng |\n| 4 | Trang | Silver | Hà Nội |\n\n**orders** (đơn hàng — `cust_id` tham chiếu `customers`)\n\n| order_id | cust_id | order_date | amount | status |\n|---|---|---|---|---|\n| 1001 | 1 | 2025-01-10 | 500 | paid |\n| 1002 | 1 | 2025-02-05 | 300 | paid |\n| 1003 | 2 | 2025-02-14 | 400 | cancelled |\n| 1004 | 3 | 2025-03-01 | 700 | paid |\n| 1005 | 1 | 2025-03-15 | 200 | pending |\n| 1006 | 2 | 2025-03-20 | 600 | paid |"
   }
 ]
