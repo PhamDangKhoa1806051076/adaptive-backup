@@ -3,15 +3,198 @@
     "code": "single_table",
     "title": "Truy vấn một bảng",
     "lessons": [
-      {"code": "sql_select_01", "title": "SELECT: lấy cột, sắp xếp và giới hạn kết quả", "est_minutes": 20, "skills": ["sql_select"], "video": null},
-      {"code": "sql_where_01", "title": "WHERE: lọc dòng theo điều kiện", "est_minutes": 25, "skills": ["sql_where"], "video": null}
+      {
+        "code": "sql_select_01",
+        "title": "SELECT: lấy cột, sắp xếp và giới hạn kết quả",
+        "est_minutes": 21,
+        "skills": [
+          "sql_select"
+        ],
+        "video": {
+          "provider": "youtube",
+          "id": "HYD8KjPB9F8",
+          "source": "Alex The Analyst",
+          "duration_sec": 660
+        }
+      },
+      {
+        "code": "sql_where_01",
+        "title": "WHERE: lọc dòng theo điều kiện, mẫu chuỗi và NULL",
+        "est_minutes": 23,
+        "skills": [
+          "sql_where"
+        ],
+        "video": {
+          "provider": "youtube",
+          "id": "MARn_mssG4A",
+          "source": "Alex The Analyst",
+          "duration_sec": 747
+        }
+      },
+      {
+        "code": "sql_expressions_01",
+        "title": "Hàm chuỗi, ngày tháng, xử lý NULL và CASE WHEN",
+        "est_minutes": 18,
+        "skills": [
+          "sql_expressions"
+        ],
+        "video": {
+          "provider": "youtube",
+          "id": "Twusw__OzA8",
+          "source": "Alex The Analyst",
+          "duration_sec": 445
+        }
+      }
     ]
   },
   {
     "code": "aggregation",
     "title": "Gộp nhóm và thống kê",
     "lessons": [
-      {"code": "sql_aggregate_01", "title": "Hàm tổng hợp, GROUP BY và HAVING", "est_minutes": 25, "skills": ["sql_aggregate"], "video": null}
+      {
+        "code": "sql_aggregate_01",
+        "title": "Hàm tổng hợp, GROUP BY và HAVING",
+        "est_minutes": 23,
+        "skills": [
+          "sql_aggregate"
+        ],
+        "video": {
+          "provider": "youtube",
+          "id": "jOziX0hiHpM",
+          "source": "Alex The Analyst",
+          "duration_sec": 737
+        }
+      }
+    ]
+  },
+  {
+    "code": "joins_sets",
+    "title": "Kết hợp nhiều bảng (JOIN & Tập hợp)",
+    "lessons": [
+      {
+        "code": "sql_inner_join_01",
+        "title": "INNER JOIN và nối dữ liệu qua khóa ngoại",
+        "est_minutes": 16,
+        "skills": [
+          "sql_inner_join"
+        ],
+        "video": {
+          "provider": "youtube",
+          "id": "G3lJAxg1cy8",
+          "source": "Bro Code",
+          "duration_sec": 303
+        }
+      },
+      {
+        "code": "sql_outer_join_01",
+        "title": "LEFT JOIN, RIGHT JOIN, FULL JOIN và SELF JOIN",
+        "est_minutes": 26,
+        "skills": [
+          "sql_outer_join"
+        ],
+        "video": {
+          "provider": "youtube",
+          "id": "9URM1_2S0ho",
+          "source": "Alex The Analyst",
+          "duration_sec": 952
+        }
+      },
+      {
+        "code": "sql_set_ops_01",
+        "title": "Toán tử tập hợp: UNION, UNION ALL, INTERSECT, EXCEPT",
+        "est_minutes": 16,
+        "skills": [
+          "sql_set_ops"
+        ],
+        "video": {
+          "provider": "youtube",
+          "id": "lYKkro6rKm0",
+          "source": "Alex The Analyst",
+          "duration_sec": 324
+        }
+      }
+    ]
+  },
+  {
+    "code": "subqueries_cte",
+    "title": "Truy vấn con, CTE và Hàm cửa sổ",
+    "lessons": [
+      {
+        "code": "sql_subquery_01",
+        "title": "Truy vấn con (Subquery), IN và EXISTS",
+        "est_minutes": 20,
+        "skills": [
+          "sql_subquery"
+        ],
+        "video": {
+          "provider": "youtube",
+          "id": "m1KcNV-Zhmc",
+          "source": "Alex The Analyst",
+          "duration_sec": 517
+        }
+      },
+      {
+        "code": "sql_cte_01",
+        "title": "CTE (WITH): chia nhỏ và tổ chức truy vấn nhiều bước",
+        "est_minutes": 24,
+        "skills": [
+          "sql_cte"
+        ],
+        "video": {
+          "provider": "youtube",
+          "id": "LJC8277LONg",
+          "source": "Maven Analytics",
+          "duration_sec": 794
+        }
+      },
+      {
+        "code": "sql_window_01",
+        "title": "Hàm cửa sổ: OVER, PARTITION BY, RANK, LAG và tổng tích lũy",
+        "est_minutes": 25,
+        "skills": [
+          "sql_window"
+        ],
+        "video": {
+          "provider": "youtube",
+          "id": "wp8f2ShK9Ro",
+          "source": "Alex The Analyst",
+          "duration_sec": 864
+        }
+      }
+    ]
+  },
+  {
+    "code": "dml_ddl",
+    "title": "Thao tác dữ liệu và Thiết kế bảng (DML & DDL)",
+    "lessons": [
+      {
+        "code": "sql_dml_01",
+        "title": "INSERT, UPDATE, DELETE, RETURNING và Transaction",
+        "est_minutes": 16,
+        "skills": [
+          "sql_dml"
+        ],
+        "video": {
+          "provider": "youtube",
+          "id": "Oy2NpxfV9ok",
+          "source": "Unwired",
+          "duration_sec": 282
+        }
+      },
+      {
+        "code": "sql_ddl_constraints_01",
+        "title": "CREATE TABLE, Kiểu dữ liệu, Ràng buộc toàn vẹn và Index",
+        "est_minutes": 20,
+        "skills": [
+          "sql_ddl_constraints"
+        ],
+        "video": {
+          "provider": "youtube",
+          "id": "rFssfx37UJw",
+          "source": "Bro Code",
+          "duration_sec": 496
+        }
+      }
     ]
   }
 ]
