@@ -1,7 +1,8 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { flattenLessons, useCourseDetails, type LessonEntry } from "../api/content";
-import type { DayPart } from "../api/types";
+import { usePlan } from "../api/plan";
+import type { DayPart, PlanItemKind } from "../api/types";
 import { useAuth } from "../auth/useAuth";
 import { Avatar } from "../components/Avatar";
 import { JourneyOverview } from "../components/JourneyOverview";
@@ -228,12 +229,24 @@ function ContinueLearning({
   );
 }
 
-function LearningPathTable() {
+const PLAN_KIND_LABEL: Record<PlanItemKind, string> = {
+  new_lesson: "Bài mới",
+  review: "Ôn lại",
+  practice: "Luyện tập",
+  unit_test: "Kiểm tra",
+  mock: "Thi thử",
+};
+
+/** Việc của ngày gần nhất trong lộ trình AI (trang /lo-trinh có đầy đủ). */
+function LearningPathTable({ courseId }: { courseId: number | undefined }) {
+  const plan = usePlan(courseId);
+  const day = plan.data?.state === "ready" ? plan.data.days[0] : undefined;
+  const link = courseId !== undefined ? `/lo-trinh?khoa=${courseId}` : "/lo-trinh";
   return (
     <section>
       <div className="flex items-end justify-between gap-4">
         <h2 className="text-[22px] font-medium text-ink">Lộ trình của bạn</h2>
-        <Link to="/lo-trinh" className="text-[14px] text-brand-ink hover:text-brand-deep">
+        <Link to={link} className="text-[14px] text-brand-ink hover:text-brand-deep">
           Xem toàn bộ lộ trình
         </Link>
       </div>
@@ -244,17 +257,52 @@ function LearningPathTable() {
           <span>Trạng thái</span>
           <span />
         </div>
-        <div className="flex items-center gap-4 py-6">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand-ink">
-            <IconRoute size={18} />
-          </span>
-          <div>
-            <p className="text-[14px] font-medium text-ink">Chưa có lộ trình</p>
-            <p className="mt-0.5 text-[12px] text-muted">
-              Lộ trình sẽ được đề xuất sau khi bạn học và luyện tập.
-            </p>
+        {day && day.items.length > 0 ? (
+          <ul>
+            {day.items.slice(0, 4).map((item) => (
+              <li key={item.id}>
+                <Link
+                  to={link}
+                  className="grid grid-cols-[1.6fr_0.8fr_0.8fr_16px] items-center gap-4 border-b border-line py-3 text-[14px] last:border-0"
+                >
+                  <span className="min-w-0 truncate text-ink">
+                    {item.kind === "practice"
+                      ? (item.skill_name ?? "Kỹ năng")
+                      : (item.lesson_title ?? "Bài học")}
+                    <span className="ml-2 text-[12px] text-muted">{item.minutes} phút</span>
+                  </span>
+                  <span className="text-[12px] text-muted">{PLAN_KIND_LABEL[item.kind]}</span>
+                  <span
+                    className={`text-[12px] ${item.status === "done" ? "text-ok" : "text-muted"}`}
+                  >
+                    {item.status === "done"
+                      ? "Xong"
+                      : item.status === "skipped"
+                        ? "Bỏ qua"
+                        : "Chưa làm"}
+                  </span>
+                  <IconChevronRight size={14} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="flex items-center gap-4 py-6">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand-ink">
+              <IconRoute size={18} />
+            </span>
+            <div>
+              <p className="text-[14px] font-medium text-ink">
+                {plan.data?.pending ? "AI đang lập lộ trình…" : "Chưa có lộ trình"}
+              </p>
+              <p className="mt-0.5 text-[12px] text-muted">
+                {plan.data?.pending
+                  ? "Lộ trình sẽ hiện ở đây khi AI xếp xong."
+                  : "Mở trang Lộ trình học để đặt mục tiêu và để AI lập lộ trình cho bạn."}
+              </p>
+            </div>
           </div>
-        </div>
+        )}
       </Panel>
     </section>
   );
@@ -556,7 +604,7 @@ export function DashboardPage() {
           failed={Boolean(error)}
         />
         <JourneyOverview focus={focus} />
-        <LearningPathTable />
+        <LearningPathTable courseId={focus?.course.id} />
       </div>
       <div className="min-w-0">
         <YourLearning name={user?.full_name ?? ""} overview={overview} />
