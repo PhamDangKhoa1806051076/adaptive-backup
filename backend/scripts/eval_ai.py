@@ -1,9 +1,10 @@
-"""Chấm AI phân tích hành vi trên các học viên mẫu: giữ đúng vấn đề thật, bác đúng ca biên.
+"""Chấm AI trên các học viên mẫu: giữ đúng vấn đề thật, bác đúng ca biên, đánh giá năng lực.
 
 Chạy từ thư mục backend/, sau scripts.simulate_learners (thêm --edge để có ca biên), khi Ollama
 đang chạy và backend đang TẮT (để luồng nền của backend không tranh việc):
 
     python -m scripts.eval_ai                                  # model đang dùng cho hành vi
+    python -m scripts.eval_ai --task mastery                   # đánh giá năng lực + dự đoán
     python -m scripts.eval_ai --model gemma3:4b                # chấm model khác (mỗi lần một model)
     python -m scripts.eval_ai --host may_ban                   # chạy trên máy trong AI_HOSTS
     python -m scripts.eval_ai --compare-rules                  # so AI với chỉ dùng luật
@@ -11,7 +12,7 @@ Chạy từ thư mục backend/, sau scripts.simulate_learners (thêm --edge đ�
     python -m scripts.eval_ai --only doanmo bodo
     python -m scripts.eval_ai --fake                           # AI giả, chỉ để thử script
 
-Mỗi lần chạy ghi ai_runs (trigger "eval") và nhận định như khi chạy thật, nên sau khi chấm có thể
+Mỗi lần chạy ghi ai_runs (trigger "eval") và kết quả như khi chạy thật, nên sau khi chấm có thể
 đăng nhập tài khoản sim-* để xem. Báo cáo chi tiết (cả câu chữ AI viết) ghi vào --out.
 
 Chuẩn chấm giống nhau cho mọi model và mọi máy: cùng bộ học viên mẫu, cùng seed (--seed, lần lặp
@@ -42,7 +43,7 @@ from app.core.db import SessionLocal, engine
 from app.models.ai import AiRun
 from app.models.content import Course
 from app.models.user import User
-from app.modules.ai import behavior
+from app.modules.ai import behavior, mastery
 from app.modules.ai.client import (
     AiError,
     ChatClient,
@@ -86,6 +87,53 @@ EXPECTED: dict[str, Expect] = {
 }
 EDGE = {p.key for p in EDGE_PERSONAS}
 assert set(EXPECTED) == {p.key for p in PERSONAS} | EDGE
+
+
+GOOD_LEVELS = {"proficient", "mastered"}
+
+
+def judge_mastery(key: str, run: AiRun | None) -> list[str]:
+    """Những điểm sai ở task mastery; rỗng là đạt."""
+    if run is None:
+        return ["lần chạy bị xóa giữa chừng"]
+    insufficient = bool((run.output or {}).get("insufficient_data"))
+    if key == "moi" or insufficient:
+        if key == "moi" and insufficient:
+            return []
+        return ["báo thiếu dữ liệu sai" if insufficient else "lẽ ra báo thiếu dữ liệu"]
+    if run.status not in ("ok", "fixed"):
+        return ["AI lỗi"]
+    assess = run.input["assess"]
+    skills = {s["skill"]: s for s in run.output["result"]["skills"] if s["skill"] in assess}
+    if key == "vung":
+        bad = [c for c, s in skills.items() if s["level"] not in GOOD_LEVELS]
+        return [f"mức thấp ở {', '.join(bad)}"] if bad else []
+    if key == "doanmo":
+        return (
+            []
+            if any(s["main_error"] == "guessing" for s in skills.values())
+            else ["không nhận ra đoán mò"]
+        )
+    if key == "saikhainiem":
+        if (run.input.get("course") or {}).get("code", "toeic") != "toeic":
+            return []
+        verb = skills.get("verb_tense_basic", {})
+        notes = []
+        if (verb.get("level"), verb.get("main_error")) != ("attempted", "misconception"):
+            notes.append(f"kỹ năng thứ ba: {verb.get('level')}/{verb.get('main_error')}")
+        notes += [
+            f"{c} chỉ {skills[c]['level']}"
+            for c in ("pos_noun", "pos_adverb")
+            if c in skills and skills[c]["level"] not in GOOD_LEVELS
+        ]
+        return notes
+    if key == "tienbo":
+        raised = any(
+            mastery.LEVELS.index(s["level"]) > mastery.LEVELS.index(assess[c]["reference_level"])
+            for c, s in skills.items()
+        )
+        return [] if raised else ["không nâng mức kỹ năng nào dù tiến bộ"]
+    return []
 
 
 def judge(exp: Expect, kept: set[str], dismissed: set[str]) -> list[str]:
@@ -135,7 +183,27 @@ def judge_rules(key: str, run: AiRun | None) -> list[str] | None:
     return judge(EXPECTED[key], {s["kind"] for s in run.input["signals"]}, set())
 
 
-# Ngưỡng đạt cho phân tích hành vi; model nào qua hết mới nên dùng
+def summarize(task: str, run: AiRun | None) -> tuple[list[str], list[str], str | None, list]:
+    """(kết luận chính, mục bác, câu tóm tắt, chi tiết) để in và ghi báo cáo."""
+    result = ((run.output if run else None) or {}).get("result") or {}
+    if task == "behavior":
+        insights = result.get("insights", [])
+        dismissed = [i["kind"] for i in result.get("dismissed_signals", [])]
+        return [i["kind"] for i in insights], dismissed, result.get("summary"), insights
+    skills = result.get("skills", [])
+    found = [f"{s['skill'][:8]}:{s['level']}/{s['main_error']}" for s in skills]
+    pred = result.get("prediction")
+    ref = result.get("reference") or {}
+    summary = (
+        f"{pred['low']}-{pred['high']}% (tham khảo {ref.get('reference_low')}-"
+        f"{ref.get('reference_high')}): {pred['reason']}"
+        if pred
+        else None
+    )
+    return found, [], summary, skills
+
+
+# Ngưỡng đạt cho đánh giá AI; model nào qua hết mới nên dùng
 GATE = {
     "base_pass": 0.85,  # tỉ lệ đạt ở học viên mẫu cơ bản
     "edge_pass": 0.80,  # tỉ lệ đạt ở ca biên (phải bác đúng tín hiệu)
@@ -152,19 +220,26 @@ def evaluate(
     keys: list[str],
     repeat: int = 1,
     seed: int | None = None,
+    task: str = "behavior",
 ) -> list[dict]:
     rows = []
     seed_before = settings.AI_SEED
     try:
         for key in keys:
-            rows += _evaluate_one(db, client, course, key, repeat, seed)
+            rows += _evaluate_one(db, client, course, key, repeat, seed, task)
     finally:
         settings.AI_SEED = seed_before
     return rows
 
 
 def _evaluate_one(
-    db: Session, client: ChatClient, course: Course, key: str, repeat: int, seed: int | None
+    db: Session,
+    client: ChatClient,
+    course: Course,
+    key: str,
+    repeat: int,
+    seed: int | None,
+    task: str = "behavior",
 ) -> list[dict]:
     rows = []
     user = db.scalar(select(User).where(User.email == EMAIL.format(key=key)))
@@ -181,14 +256,14 @@ def _evaluate_one(
             delete(AiRun).where(
                 AiRun.user_id == user.id,
                 AiRun.course_id == course.id,
-                AiRun.task == "behavior",
+                AiRun.task == task,
                 AiRun.status.in_(("queued", "running")),
             )
         )
         run = AiRun(
             user_id=user.id,
             course_id=course.id,
-            task="behavior",
+            task=task,
             trigger="eval",
             status="running",
             started_at=datetime.now().astimezone(),
@@ -196,12 +271,14 @@ def _evaluate_one(
         db.add(run)
         db.commit()
         run = execute(db, run, client=client)
-        notes = judge_run(db, key, user, course, run)
-        rules = judge_rules(key, run)
+        notes = (
+            judge_run(db, key, user, course, run) if task == "behavior" else judge_mastery(key, run)
+        )
+        rules = judge_rules(key, run) if task == "behavior" else None
         output = (run.output if run else None) or {}
         result = output.get("result") or {}
-        found = [i["kind"] for i in result.get("insights", [])]
-        dismissed = [i["kind"] for i in result.get("dismissed_signals", [])]
+        found, dismissed, summary, details = summarize(task, run)
+        adjusted = result.get("adjusted", [])
         rows.append(
             {
                 "persona": key,
@@ -217,24 +294,36 @@ def _evaluate_one(
                 "found": found,
                 "dismissed": dismissed,
                 "deferred": result.get("deferred", []),
-                "right_dismissals": len(set(dismissed) & EXPECTED[key].dismiss),
-                "wrong_dismissals": len(set(dismissed) & EXPECTED[key].keep),
+                "right_dismissals": (
+                    len(set(dismissed) & EXPECTED[key].dismiss) if task == "behavior" else 0
+                ),
+                "wrong_dismissals": (
+                    len(set(dismissed) & EXPECTED[key].keep) if task == "behavior" else 0
+                ),
                 "blocked": sum(len(e["errors"]) for e in (run.errors if run else None) or []),
                 "tokens": output.get("tokens"),
                 "truncated": output.get("truncated", 0),
                 "context_warning": output.get("context_warning"),
-                "summary": result.get("summary"),
-                "insights": result.get("insights", []),
-                "dismissed_signals": result.get("dismissed_signals", []),
+                "summary": summary,
+                "details": details,
+                "adjusted": adjusted,
+                "insights": result.get("insights", []) if task == "behavior" else [],
+                "dismissed_signals": (
+                    result.get("dismissed_signals", []) if task == "behavior" else []
+                ),
                 "errors": run.errors if run else None,
                 "run_id": run.id if run else None,
             }
         )
         row = rows[-1]
+        if task == "behavior":
+            extra = f"bác: {', '.join(dismissed) or '-':<10} {row['note']}"
+        else:
+            code_note = f" (code chỉnh {len(adjusted)})" if adjusted else ""
+            extra = f"{row['note']}{code_note}"
         print(
             f"{'ĐẠT ' if row['pass'] else 'SAI '} {key:<13} {row['status']:<7} "
-            f"sửa {row['retries']} {row['seconds']:>6}s  {', '.join(found) or '-':<32} "
-            f"bác: {', '.join(dismissed) or '-':<10} {row['note']}"
+            f"sửa {row['retries']} {row['seconds']:>6}s  {', '.join(found) or '-':<32} {extra}"
         )
     return rows
 
@@ -272,7 +361,7 @@ def report(model: str, rows: list[dict], compare_rules: bool, repeat: int) -> No
         )
     if repeat > 1:
         print(f"   ổn định qua {repeat} lần chạy: {stable(rows)} học viên mẫu")
-    if compare_rules:
+    if compare_rules and any(r.get("rules_pass") is not None for r in rows):
         print(f"   {'nhóm':<10} {'chỉ luật':>9} {'AI':>9}")
         for name, edge in (("cơ bản", False), ("ca biên", True)):
             group = [r for r in rows if r["edge"] == edge and r["called"]]
@@ -368,8 +457,9 @@ def warm_up(client: ChatClient, model: str) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--task", choices=("behavior", "mastery"), default="behavior")
     parser.add_argument("--course", default="toeic")
-    parser.add_argument("--model", default=model_for("behavior"), help="model cần chấm")
+    parser.add_argument("--model", help="model cần chấm (mặc định theo việc đang chọn)")
     parser.add_argument("--host", help="tên máy trong AI_HOSTS (mặc định: chọn như khi chạy thật)")
     parser.add_argument("--only", nargs="+", choices=list(EXPECTED), help="chỉ chấm các kiểu này")
     parser.add_argument("--edge", action="store_true", help="chấm cả ca biên")
@@ -380,12 +470,13 @@ def main() -> None:
     parser.add_argument("--out", type=Path, default=Path("../data/ai_eval"))
     args = parser.parse_args()
 
+    task_mod = behavior if args.task == "behavior" else mastery
     base = [p.key for p in PERSONAS]
     keys = args.only or (base + sorted(EDGE) if args.edge else base)
-    model = "fake" if args.fake else args.model
+    model = "fake" if args.fake else (args.model or model_for(args.task))
     url = None
     if args.fake:
-        client: ChatClient = FakeClient(default=behavior.fake_reply)
+        client: ChatClient = FakeClient(default=task_mod.fake_reply)
     else:
         pool = hosts()
         if args.host and args.host not in pool.urls:
@@ -401,19 +492,19 @@ def main() -> None:
         course = db.scalar(select(Course).where(Course.code == args.course))
         if course is None:
             raise SystemExit(f"Chưa có khóa '{args.course}'.")
-        print(f"\n== {model}{f' trên {url}' if url else ''} ==")
+        print(f"\n== {args.task} · {model}{f' trên {url}' if url else ''} ==")
         if url:
             unload_others(url, model)
             warm_up(client, model)
-        rows = evaluate(db, client, course, keys, args.repeat, seed=args.seed)
+        rows = evaluate(db, client, course, keys, args.repeat, seed=args.seed, task=args.task)
         report(model, rows, args.compare_rules, args.repeat)
         verdict = gate(rows, args.repeat)
         print_gate(verdict)
 
     result = {
-        "task": "behavior",
+        "task": args.task,
         "model": model,
-        "prompt_version": behavior.PROMPT_VERSION,
+        "prompt_version": task_mod.PROMPT_VERSION,
         "finished_at": datetime.now().astimezone().isoformat(timespec="seconds"),
         "machine": machine_info(url, model),
         "settings": {
@@ -428,7 +519,7 @@ def main() -> None:
     }
     args.out.mkdir(parents=True, exist_ok=True)
     name = model.replace(":", "_").replace("/", "_")
-    path = args.out / f"behavior-{name}-{datetime.now():%Y%m%d-%H%M}.json"
+    path = args.out / f"{args.task}-{name}-{datetime.now():%Y%m%d-%H%M}.json"
     path.write_text(json.dumps(result, ensure_ascii=False, indent=2, default=str), "utf-8")
     print(f"\nBáo cáo chi tiết: {path}")
     if not verdict["passed"]:

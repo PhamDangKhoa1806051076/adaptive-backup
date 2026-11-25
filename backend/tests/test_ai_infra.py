@@ -355,4 +355,4 @@ def test_work_is_queued_only_after_answers_are_committed(db, toeic, me, monkeypa
 
     monkeypatch.setattr(ai_queue, "enqueue", spy)
     practice.finish(db, me, s.id, "submitted", now=T0 + timedelta(minutes=1))
-    assert visible == ["submitted"]
+    assert visible == ["submitted", "submitted"]

@@ -40,14 +40,21 @@ def enqueue(db: Session, user_id: int, course_id: int, task: str, trigger: str) 
     return None if run_id is None else db.get(AiRun, run_id)
 
 
-def enqueue_safely(db: Session, user_id: int, course_ids: set[int], trigger: str) -> None:
-    """Xếp việc phân tích hành vi sau khi dữ liệu đã commit; lỗi thì chỉ ghi log.
+def enqueue_safely(
+    db: Session,
+    user_id: int,
+    course_ids: set[int],
+    trigger: str,
+    tasks: tuple[str, ...] = ("behavior",),
+) -> None:
+    """Xếp việc phân tích AI sau khi dữ liệu đã commit; lỗi thì chỉ ghi log.
 
     Dùng trong luồng học: AI hỏng không được làm hỏng việc nộp bài.
     """
     try:
         for course_id in course_ids:
-            enqueue(db, user_id, course_id, "behavior", trigger)
+            for task in tasks:
+                enqueue(db, user_id, course_id, task, trigger)
         db.commit()
     except Exception:  # noqa: BLE001
         db.rollback()

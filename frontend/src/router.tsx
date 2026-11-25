@@ -7,6 +7,7 @@ import { DashboardPage } from "./pages/DashboardPage";
 import { LessonPage } from "./pages/LessonPage";
 import { LibraryPage } from "./pages/LibraryPage";
 import { LoginPage } from "./pages/LoginPage";
+import { MasteryPage } from "./pages/MasteryPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { PracticePage } from "./pages/PracticePage";
 import { PracticeSessionPage } from "./pages/PracticeSessionPage";
@@ -17,11 +18,6 @@ const SOON = [
     path: "/lo-trinh",
     title: "Lộ trình học",
     description: "Lộ trình cá nhân sẽ được đề xuất sau khi hệ thống thu thập đủ dữ liệu học của bạn.",
-  },
-  {
-    path: "/nang-luc",
-    title: "Năng lực",
-    description: "Đánh giá năng lực theo từng kỹ năng sẽ có khi bạn bắt đầu luyện tập.",
   },
   {
     path: "/nhom",
@@ -50,6 +46,7 @@ export const router = createBrowserRouter([
           { path: "/luyen-tap", element: <PracticePage /> },
           { path: "/luyen-tap/:sessionId", element: <PracticeSessionPage /> },
           { path: "/hanh-vi", element: <BehaviorPage /> },
+          { path: "/nang-luc", element: <MasteryPage /> },
           ...SOON.map(({ path, title, description }) => ({
             path,
             element: <ComingSoonPage title={title} description={description} />,

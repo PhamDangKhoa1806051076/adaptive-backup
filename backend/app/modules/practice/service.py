@@ -21,6 +21,7 @@ from app.models.activity import (
 )
 from app.models.content import Course, Lesson, Question, QuestionOption, Skill, Unit
 from app.models.user import User
+from app.modules.ai.predictions import record_actual
 from app.modules.ai.queue import enqueue_safely
 from app.modules.content.course_config import parse_course_config
 from app.modules.enrollment import ensure_learning, published_course
@@ -448,7 +449,11 @@ def finish(
         active_sec=s.active_sec,
     )
     user_id, course_id = user.id, s.course_id
+    # Phiên nộp bài: đối chiếu dự đoán trước đó với kết quả thật trong cùng giao dịch đóng phiên
+    if s.end_reason == "submitted":
+        record_actual(db, s)
     db.commit()
-    # Sau mỗi phiên, AI phân tích lại cách học (chạy nền); xếp sau khi bài làm đã được commit
-    enqueue_safely(db, user_id, {course_id}, "session_end")
+    # Sau mỗi phiên, AI phân tích lại cách học (chạy nền); phiên nộp bài đánh giá thêm năng lực
+    tasks = ("behavior", "mastery") if s.end_reason == "submitted" else ("behavior",)
+    enqueue_safely(db, user_id, {course_id}, "session_end", tasks=tasks)
     return out
