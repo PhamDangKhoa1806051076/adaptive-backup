@@ -101,6 +101,20 @@ export const IconChevronLeft = (p: IconProps) => (
     <path d="M14.5 6l-6 6 6 6" />
   </Svg>
 );
+export const IconChevronDown = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M6 9.5l6 6 6-6" />
+  </Svg>
+);
+export const IconPanelToggle = ({
+  side = "left",
+  ...p
+}: IconProps & { side?: "left" | "right" }) => (
+  <Svg {...p}>
+    <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
+    <path d={side === "right" ? "M14.5 4.5v15" : "M9.5 4.5v15"} />
+  </Svg>
+);
 export const IconArrowRight = (p: IconProps) => (
   <Svg {...p}>
     <path d="M5 12h14M13 6l6 6-6 6" />
@@ -148,6 +162,19 @@ export const IconRefresh = (p: IconProps) => (
     <path d="M4 3.5V8h4.5" />
     <path d="M4 13a8 8 0 0 0 14.3 4.9L20 16" />
     <path d="M20 20.5V16h-4.5" />
+  </Svg>
+);
+
+export const IconPractice = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="4.5" y="3.5" width="15" height="17" rx="2.5" />
+    <path d="M8.5 8.5h7M8.5 12.5h7M8.5 16.5h4.5" />
+  </Svg>
+);
+
+export const IconCheck = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M5.5 12.5l4.2 4.2L18.5 7.5" />
   </Svg>
 );
 

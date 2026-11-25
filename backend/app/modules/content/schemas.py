@@ -23,6 +23,7 @@ class SkillOut(BaseModel):
     position: int
     prerequisite_ids: list[int] = []
     question_count: int = 0
+    practice_question_count: int = 0
 
 
 class LessonBriefOut(BaseModel):
@@ -35,6 +36,7 @@ class LessonBriefOut(BaseModel):
     est_minutes: int
     has_video: bool
     skill_ids: list[int]
+    exercise_count: int = 0
 
 
 class UnitOut(BaseModel):
@@ -70,3 +72,4 @@ class LessonOut(BaseModel):
     est_minutes: int
     video: VideoOut | None = None
     skill_ids: list[int]
+    exercise_count: int = 0

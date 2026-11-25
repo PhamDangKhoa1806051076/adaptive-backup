@@ -134,3 +134,31 @@ apiClient.interceptors.response.use(
     return Promise.reject(error);
   }
 );
+
+/** Giới hạn tối đa mỗi lô sự kiện hành vi gửi lên backend. */
+export const MAX_EVENT_BATCH = 50;
+
+/**
+ * Gửi sự kiện khi đóng tab hoặc rời trang bằng fetch keepalive (axios không chạy
+ * được sau khi trang đóng). Tự chia lô tối đa 50 sự kiện và bỏ qua lỗi mạng.
+ */
+export function sendEventsOnExit(path: string, events: readonly unknown[]): void {
+  const token = getAccessToken();
+  if (!token || events.length === 0) {
+    return;
+  }
+  const url = `${apiClient.defaults.baseURL}${path}`;
+  for (let i = 0; i < events.length; i += MAX_EVENT_BATCH) {
+    const batch = events.slice(i, i + MAX_EVENT_BATCH);
+    try {
+      void fetch(url, {
+        method: "POST",
+        keepalive: true,
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ events: batch }),
+      }).catch(() => undefined);
+    } catch {
+      // Trình duyệt không hỗ trợ keepalive: bỏ qua
+    }
+  }
+}

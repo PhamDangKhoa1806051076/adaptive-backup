@@ -53,6 +53,8 @@ def test_course_detail_has_units_lessons_and_skill_graph(client, db, auth):
     assert skills["sql_where"]["prerequisite_ids"] == [skills["sql_select"]["id"]]
     assert skills["sql_aggregate"]["prerequisite_ids"] == [skills["sql_where"]["id"]]
     assert sum(s["question_count"] for s in body["skills"]) == 50
+    assert sum(s["practice_question_count"] for s in body["skills"]) == 38
+    assert all(lesson["exercise_count"] == 4 for u in body["units"] for lesson in u["lessons"])
     assert "body" not in body["units"][0]["lessons"][0]
 
 
@@ -64,6 +66,7 @@ def test_lesson_detail(client, db, auth):
     assert body["video"]["provider"] == "youtube"
     assert body["body"].strip()
     assert len(body["skill_ids"]) == 1
+    assert body["exercise_count"] == 4
 
     sql_lesson = db.scalar(select(Lesson).where(Lesson.code == "sql_select_01"))
     assert client.get(f"/lessons/{sql_lesson.id}", headers=auth).json()["video"] is None
