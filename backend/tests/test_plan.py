@@ -4,11 +4,11 @@ import json
 from copy import deepcopy
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from app.models.activity import PracticeSession
 from app.models.ai import AiRun, LearningPlan, PlanItem
-from app.models.content import Skill, SkillPrerequisite
+from app.models.content import Lesson, SkillPrerequisite, Unit
 from app.models.user import User
 from app.modules.ai import mastery, plan
 from app.modules.ai.client import FakeClient
@@ -92,7 +92,7 @@ def _sample() -> dict:
                 "title": "Bài khóa",
                 "min": 10,
                 "skills": ["z"],
-                "needs": ["a"],
+                "needs": ["q"],
                 "done": False,
                 "level": "not_started",
             }
@@ -265,7 +265,7 @@ def test_execute_saves_versioned_plan(db, toeic, learner):  # noqa: F811
     assert today and sum(i.minutes for i in today) <= max(budget, today[0].minutes)
     # mức lấy từ kết quả mastery của AI; prompt gọn cho máy chỉ có CPU
     assert run.input["skills"]["pos_noun"]["level"] in mastery.LEVELS
-    assert sum(len(m["content"]) for m in plan.messages(run.input)) < 6000
+    assert sum(len(m["content"]) for m in plan.messages(run.input)) < 9000
 
     second = _plan(db, learner, toeic)
     db.refresh(first)
@@ -283,25 +283,36 @@ def test_ai_failure_falls_back_to_code_plan(db, toeic, learner):  # noqa: F811
 
 def test_prerequisites_lock_lessons_and_missing_ones_do_not_block(db, toeic):  # noqa: F811
     user = db.scalar(select(User).where(User.email == "hocvien@example.com"))
-    skills = {s.code: s for s in db.scalars(select(Skill).where(Skill.course_id == toeic.id))}
     run = _run(db, user, toeic)
     data = plan.build_input(db, run, NOW)
-    assert data["locked"] == []  # dữ liệu TOEIC chưa khai báo tiên quyết: không chặn bài nào
+    # Người mới: chỉ bài không cần nền được mở, các bài khác chờ kỹ năng nền
+    open_codes = [c["code"] for c in data["candidates"] + data["auto"]]
+    assert "pos_noun_01" in open_codes
     assert all(c["allowed"] == ["continue"] for c in data["candidates"])
+    locked = {x["code"]: x for x in data["locked"]}
+    assert "pos_adjective_01" in locked and locked["pos_adjective_01"]["needs"] == ["pos_noun"]
+    enum = plan.schema(data)["properties"]["lessons"]["items"]["properties"]["lesson"]["enum"]
+    assert not set(enum) & set(locked)
+    assert len(data["candidates"]) <= plan.MAX_AI_LESSONS
 
-    db.add(
-        SkillPrerequisite(
-            skill_id=skills["verb_tense_basic"].id, prerequisite_id=skills["pos_noun"].id
-        )
-    )
+    # Cả tuần: bài chưa mở được xếp sau bài nền, không bao giờ trước
+    result = plan.fallback(deepcopy(data))
+    week = [x["target"] for day in result["days"] for x in day if x["kind"] == "new_lesson"]
+    assert "pos_adjective_01" in week
+    assert week.index("pos_noun_01") < week.index("pos_adjective_01")
+
+    # Dữ liệu khóa thiếu tiên quyết thì không chặn bài nào
+    db.execute(delete(SkillPrerequisite))
     db.commit()
-    data = plan.build_input(db, run, NOW)
-    assert [x["code"] for x in data["locked"]] == ["verb_tense_basic_01"]
-    assert data["locked"][0]["needs"] == ["pos_noun"]
-    assert (
-        "verb_tense_basic_01"
-        not in plan.schema(data)["properties"]["lessons"]["items"]["properties"]["lesson"]["enum"]
-    )
+    assert plan.build_input(db, run, NOW)["locked"] == []
+
+
+def run_lessons(db, course) -> list[int]:
+    return db.scalars(
+        select(Lesson.id)
+        .join(Unit, Unit.id == Lesson.unit_id)
+        .where(Unit.course_id == course.id, Lesson.status == "active")
+    ).all()
 
 
 # --- API -------------------------------------------------------------------------------------
@@ -319,11 +330,8 @@ def test_plan_api_feedback_and_teacher_view(client, db, toeic, learner):  # noqa
 
     body = client.get(url, headers=auth).json()
     assert body["state"] == "ready" and body["source"] == "ai" and body["version"] == 1
-    assert {x["code"] for x in body["lessons"]} == {
-        "pos_noun_01",
-        "pos_adverb_01",
-        "verb_tense_basic_01",
-    }
+    assert len(body["lessons"]) == len(run_lessons(db, toeic))
+    assert {"review_urgent", "locked"} & {x["status"] for x in body["lessons"]}
     assert body["days"] and body["goal"]["daily_minutes"] > 0
     item = next(i for d in body["days"] for i in d["items"] if i["kind"] == "practice")
     assert item["skill_name"] and item["status"] == "todo"

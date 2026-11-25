@@ -45,7 +45,10 @@ PRACTICE_MAX_MINUTES = 20
 PRACTICE_MAX_MINUTES_SPLIT = 15  # học dồn: chia nhỏ
 TODAY_MAX_ITEMS = 4
 TODAY_MAX_ITEMS_LIGHT = 2  # đang bỏ dở hoặc nghỉ lâu: ít việc để quay lại
-ON_TRACK_LOW, ON_TRACK_HIGH = 0.8, 1.2  # tỉ lệ cần/có nằm giữa hai mức thì AI được chọn
+ON_TRACK_LOW, ON_TRACK_HIGH = 0.8, 1.2
+# Số bài tối đa đưa AI xét (model nhỏ chạy CPU: câu trả lời ngắn); bài còn lại code gán trạng thái
+MAX_AI_LESSONS = 8
+MAX_AI_NEW_LESSONS = 3  # tỉ lệ cần/có nằm giữa hai mức thì AI được chọn
 
 LEVEL_ORDER = ("not_started", "attempted", "familiar", "proficient", "mastered")
 LEVEL_LABEL = {
@@ -447,6 +450,25 @@ def build_input(db: Session, run: AiRun, now: datetime | None = None) -> dict | 
         allowed, notes = lesson_allowed(done, level, lesson.id in too_hard_lessons, misconception)
         candidates.append({**base, "allowed": allowed, "notes": notes})
 
+    # Bài đưa AI xét: bài cần ôn hoặc có ghi chú trước, rồi vài bài mới kế tiếp, rồi bài đã học
+    # yếu nhất; bài còn lại code gán trạng thái đầu tiên được phép
+    def rank(c: dict) -> tuple:
+        if c["notes"] or c["allowed"][0] == "review_urgent":
+            return (0, LEVEL_ORDER.index(c["level"]))
+        if not c["done"]:
+            return (1, 0)
+        return (2, LEVEL_ORDER.index(c["level"]))
+
+    ranked = sorted(range(len(candidates)), key=lambda i: (rank(candidates[i]), i))
+    chosen, new = [], 0
+    for i in ranked:
+        is_new = rank(candidates[i])[0] == 1
+        if len(chosen) < MAX_AI_LESSONS and (not is_new or new < MAX_AI_NEW_LESSONS):
+            chosen.append(i)
+            new += is_new
+    auto = [c for i, c in enumerate(candidates) if i not in chosen]
+    candidates = [c for i, c in enumerate(candidates) if i in chosen]
+
     # Ràng buộc theo hành vi
     rule_notes = []
     if careful:
@@ -465,7 +487,9 @@ def build_input(db: Session, run: AiRun, now: datetime | None = None) -> dict | 
     }
 
     # Có kịp mục tiêu không: phút cần (bài chưa học + luyện kỹ năng chưa vững) so với phút có
-    need = sum(c["min"] for c in candidates if not c["done"] and c["allowed"][0] == "continue")
+    need = sum(
+        c["min"] for c in candidates + auto if not c["done"] and c["allowed"][0] == "continue"
+    )
     need += sum(lk["min"] for lk in locked)
     need += PRACTICE_MINUTES * sum(
         1 for s in skills_out.values() if s["level"] not in ("proficient", "mastered")
@@ -497,6 +521,7 @@ def build_input(db: Session, run: AiRun, now: datetime | None = None) -> dict | 
         },
         "skills": skills_out,
         "candidates": candidates,
+        "auto": auto,
         "locked": locked,
         "behavior": behavior_kinds,
         "rules": rules,
@@ -513,14 +538,15 @@ def messages(data: dict) -> list[dict]:
     shown = {
         k: v
         for k, v in data.items()
-        if not k.startswith("_") and k not in ("locked", "done_items_last_plan")
+        if not k.startswith("_") and k not in ("locked", "auto", "done_items_last_plan")
     }
     shown["candidates"] = [
         {k: v for k, v in c.items() if k not in ("unit",) and (v or k == "done")}
         for c in data["candidates"]
     ]
-    if data["locked"]:
-        shown["locked_titles"] = [x["title"] for x in data["locked"]]
+    later = [x["title"] for x in data["locked"] + data.get("auto", [])]
+    if later:
+        shown["later_titles"] = later[:10]
     text = json.dumps(shown, ensure_ascii=False, separators=(",", ":"))
     return [
         {"role": "system", "content": system},
@@ -557,7 +583,7 @@ def _practice(code: str, data: dict, minutes: int = PRACTICE_MINUTES) -> dict:
 
 def action_queue(order: list[dict], data: dict) -> list[dict]:
     """Việc theo thứ tự ưu tiên: mỗi bài sinh việc theo trạng thái đã chọn."""
-    by_code = {c["code"]: c for c in data["candidates"]}
+    by_code = {c["code"]: c for c in data["candidates"] + data.get("auto", [])}
     queue: list[dict] = []
     for x in order:
         c = by_code[x["lesson"]]
@@ -589,7 +615,7 @@ def action_queue(order: list[dict], data: dict) -> list[dict]:
         elif x["status"] == "extra_practice" and skill:
             queue.append(_practice(skill, data))
     # Kỹ năng không có bài nào dạy (dữ liệu khóa chưa đủ) vẫn luyện được bằng câu hỏi
-    taught = {s for c in data["candidates"] for s in c["skills"]}
+    taught = {s for c in data["candidates"] + data.get("auto", []) for s in c["skills"]}
     taught |= {s for c in data["locked"] for s in c["skills"]}
     for code, s in data["skills"].items():
         if code not in taught and s["level"] not in ("mastered",) and s["answers"]:
@@ -602,19 +628,58 @@ def _key(item: dict) -> tuple[str, str]:
 
 
 def fit_day(queue: list[dict], budget: int, max_items: int) -> list[dict]:
-    """Lấy việc từ đầu hàng chờ cho vừa quỹ phút của một ngày (luôn lấy ít nhất một việc)."""
+    """Lấy việc từ đầu hàng chờ cho vừa quỹ phút của một ngày (luôn lấy ít nhất một việc).
+
+    Giữ đúng thứ tự: gặp việc không vừa thì dừng, để không luyện kỹ năng trước khi học bài."""
     day: list[dict] = []
     used = 0
     rest = []
-    for item in queue:
-        if len(day) < max_items and (not day or used + item["minutes"] <= budget):
-            if _key(item) not in {_key(x) for x in day}:
-                day.append(item)
-                used += item["minutes"]
-                continue
-        rest.append(item)
+    for i, item in enumerate(queue):
+        if _key(item) in {_key(x) for x in day}:
+            rest.append(item)
+            continue
+        if len(day) >= max_items or (day and used + item["minutes"] > budget):
+            rest.extend(queue[i:])
+            break
+        day.append(item)
+        used += item["minutes"]
     queue[:] = rest
     return day
+
+
+def unlocked_later(scheduled: list[dict], data: dict) -> list[dict]:
+    """Bài chưa mở mà các bài nền đã được xếp trong tuần: xếp tiếp sau bài nền (người học làm
+    theo lộ trình thì tới lúc đó đã đủ kỹ năng nền)."""
+    lessons = {c["code"]: c for c in data["candidates"] + data.get("auto", [])}
+    strong = ("familiar", "proficient", "mastered")
+    covered = {code for code, s in data["skills"].items() if s["level"] in strong}
+    covered |= {s for c in lessons.values() if c["done"] for s in c["skills"]}
+    for x in scheduled:
+        if x["kind"] == "new_lesson" and x["target"] in lessons:
+            covered |= set(lessons[x["target"]]["skills"])
+    out: list[dict] = []
+    pending = list(data["locked"])
+    changed = True
+    while changed:
+        changed = False
+        for c in list(pending):
+            if set(c["needs"]) <= covered:
+                pending.remove(c)
+                covered |= set(c["skills"])
+                changed = True
+                out.append(
+                    {
+                        "kind": "new_lesson",
+                        "target": c["code"],
+                        "minutes": c["min"],
+                        "difficulty": None,
+                        "reason": f"Học bài mới: {c['title']}, sau khi xong bài nền.",
+                    }
+                )
+                skill = _skill_of(c, data)
+                if skill:
+                    out.append(_practice(skill, data))
+    return out
 
 
 def week_days(today_items: list[dict], order: list[dict], data: dict) -> list[list[dict]]:
@@ -624,6 +689,7 @@ def week_days(today_items: list[dict], order: list[dict], data: dict) -> list[li
     max_items = data["rules"]["today_max_items"]
     planned = {_key(x) for x in today_items}
     queue = [x for x in action_queue(order, data) if _key(x) not in planned]
+    queue += unlocked_later(today_items + queue, data)
     weak = sorted(
         (c for c, s in data["skills"].items() if s["level"] != "mastered" and s["answers"]),
         key=lambda c: LEVEL_ORDER.index(data["skills"][c]["level"]),
@@ -704,7 +770,9 @@ IDENT_RE = re.compile(r"\b[a-z]+(?:_[a-z0-9]+)+\b")
 
 def _clean_text(text: str, data: dict, allowed: set[float], names: list[str]) -> str:
     """Đổi mã bài, mã kỹ năng sang tên; bỏ câu có số bịa, câu còn tên trường, emoji."""
-    words = {c["code"]: c["title"] for c in data["candidates"] + data["locked"]}
+    words = {
+        c["code"]: c["title"] for c in data["candidates"] + data["locked"] + data.get("auto", [])
+    }
     words |= {code: s["name"] for code, s in data["skills"].items()}
     for code in sorted(words, key=len, reverse=True):
         text = re.sub(rf"['\"“”]?\b{re.escape(code)}\b['\"“”]?", words[code], text)
@@ -740,7 +808,7 @@ def check(raw: str, data: dict) -> tuple[dict | None, list[str]]:
     rules = data["rules"]
     budget = data["goal"]["daily_minutes"]
     names = [data["course"].get("subject", "")]
-    names += [c["title"] for c in data["candidates"] + data["locked"]]
+    names += [c["title"] for c in data["candidates"] + data["locked"] + data.get("auto", [])]
     names += [s["name"] for s in skills.values()]
     allowed = allowed_numbers({k: v for k, v in data.items() if not k.startswith("_")})
     allowed |= {float(c["min"]) for c in data["candidates"]}
@@ -865,11 +933,23 @@ def check(raw: str, data: dict) -> tuple[dict | None, list[str]]:
         }
         for code, x in latest.items()
     ]
+    order += [
+        {
+            "lesson": c["code"],
+            "status": c["allowed"][0],
+            "reason": code_reason(c, c["allowed"][0], data),
+        }
+        for c in data.get("auto", [])
+    ]
     summary = _clean_text(result.summary, data, allowed, names) or code_plan(data)["summary"]
     days = week_days(today, order, data)
+    week = {x["target"] for day in days for x in day if x["kind"] == "new_lesson"}
     for c in data["locked"]:
         need = ", ".join(skills[s]["name"] for s in c["needs"] if s in skills)
-        order.append({"lesson": c["code"], "status": "locked", "reason": f"Cần vững {need} trước."})
+        reason = f"Cần vững {need} trước."
+        if c["code"] in week:
+            reason += " Đã xếp vào cuối tuần, sau các bài nền."
+        order.append({"lesson": c["code"], "status": "locked", "reason": reason})
     return {
         "lessons": order,
         "days": [[{**x, "difficulty": x.get("difficulty")} for x in day] for day in days],
