@@ -5,7 +5,7 @@ Chỉ trả khóa đã xuất bản (published) và nội dung đang dùng (acti
 
 from collections import defaultdict
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.models.content import (
@@ -105,7 +105,19 @@ def get_course(db: Session, course_id: int) -> CourseDetailOut | None:
         .where(Lesson.unit_id.in_([u.id for u in units]), Lesson.status == "active")
         .order_by(Lesson.position)
     ).all()
-    lesson_skills = _lesson_skill_ids(db, [lesson.id for lesson in lessons])
+    lesson_ids = [lesson.id for lesson in lessons]
+    lesson_skills = _lesson_skill_ids(db, lesson_ids)
+    exercise_counts = (
+        dict(
+            db.execute(
+                select(Question.lesson_id, func.count())
+                .where(Question.lesson_id.in_(lesson_ids), Question.status == "active")
+                .group_by(Question.lesson_id)
+            ).all()
+        )
+        if lesson_ids
+        else {}
+    )
     by_unit: dict[int, list[LessonBriefOut]] = defaultdict(list)
     for lesson in lessons:
         by_unit[lesson.unit_id].append(
@@ -117,6 +129,7 @@ def get_course(db: Session, course_id: int) -> CourseDetailOut | None:
                 est_minutes=lesson.est_minutes,
                 has_video=lesson.video_id is not None,
                 skill_ids=lesson_skills[lesson.id],
+                exercise_count=exercise_counts.get(lesson.id, 0),
             )
         )
 
@@ -131,13 +144,17 @@ def get_course(db: Session, course_id: int) -> CourseDetailOut | None:
         .order_by(SkillPrerequisite.prerequisite_id)
     ).all():
         prereqs[skill_id].append(prereq_id)
-    question_counts = dict(
-        db.execute(
-            select(Question.skill_id, func.count())
-            .where(Question.course_id == course_id, Question.status == "active")
-            .group_by(Question.skill_id)
-        ).all()
-    )
+    question_rows = db.execute(
+        select(
+            Question.skill_id,
+            func.count(),
+            func.count(case((Question.lesson_id.is_(None), 1))),
+        )
+        .where(Question.course_id == course_id, Question.status == "active")
+        .group_by(Question.skill_id)
+    ).all()
+    question_counts = {sid: total for sid, total, _ in question_rows}
+    practice_counts = {sid: practice for sid, _, practice in question_rows}
 
     counts = _counts(db).get(course.id, (0, 0, 0))
     return CourseDetailOut(
@@ -155,6 +172,7 @@ def get_course(db: Session, course_id: int) -> CourseDetailOut | None:
                 position=s.position,
                 prerequisite_ids=prereqs[s.id],
                 question_count=question_counts.get(s.id, 0),
+                practice_question_count=practice_counts.get(s.id, 0),
             )
             for s in skills
         ],
@@ -176,6 +194,14 @@ def get_lesson(db: Session, lesson_id: int) -> LessonOut | None:
             source=lesson.video_source,
             duration_sec=lesson.duration_sec,
         )
+    exercise_count = (
+        db.scalar(
+            select(func.count())
+            .select_from(Question)
+            .where(Question.lesson_id == lesson.id, Question.status == "active")
+        )
+        or 0
+    )
     return LessonOut(
         id=lesson.id,
         course_id=unit.course_id,
@@ -187,4 +213,5 @@ def get_lesson(db: Session, lesson_id: int) -> LessonOut | None:
         est_minutes=lesson.est_minutes,
         video=video,
         skill_ids=_lesson_skill_ids(db, [lesson.id])[lesson.id],
+        exercise_count=exercise_count,
     )

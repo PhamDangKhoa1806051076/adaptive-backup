@@ -1,12 +1,14 @@
 import { useState } from "react";
 import ReactMarkdown from "react-markdown";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import remarkGfm from "remark-gfm";
-import { useLesson } from "../api/content";
+import { useCourse, useLesson } from "../api/content";
 import { extractApiErrorMessage } from "../api/errors";
 import { useLessonProgress } from "../api/learning";
-import type { LessonProgressOut } from "../api/types";
+import { useCurrentSession, useStartSession } from "../api/practice";
+import type { LessonOut, LessonProgressOut } from "../api/types";
 import { IconChevronLeft } from "../components/Icons";
+import { OpenSessionDialog } from "../components/PracticeDialogs";
 import { YouTubeLessonPlayer } from "../components/YouTubeLessonPlayer";
 import { useLessonTracker, type LessonTracker } from "../hooks/useLessonTracker";
 
@@ -45,7 +47,7 @@ export function LessonPage() {
 
           {lesson.video?.provider === "youtube" && !progress.isPending && (
             <YouTubeLessonPlayer
-              key={lesson.id}
+              key={`player-${lesson.id}`}
               videoId={lesson.video.id}
               title={lesson.title}
               durationSec={lesson.video.duration_sec}
@@ -63,9 +65,9 @@ export function LessonPage() {
 
           {!progress.isPending && (
             <LessonFooter
-              key={lesson.id}
+              key={`footer-${lesson.id}`}
+              lesson={lesson}
               progress={progress.data ?? null}
-              hasVideo={Boolean(lesson.video)}
               tracker={tracker}
             />
           )}
@@ -76,21 +78,33 @@ export function LessonPage() {
 }
 
 function LessonFooter({
+  lesson,
   progress,
-  hasVideo,
   tracker,
 }: {
+  lesson: LessonOut;
   progress: LessonProgressOut | null;
-  hasVideo: boolean;
   tracker: LessonTracker;
 }) {
+  const navigate = useNavigate();
   const [isCompleting, setIsCompleting] = useState(false);
   const [completeError, setCompleteError] = useState<string | null>(null);
+  const [confirmOpenSession, setConfirmOpenSession] = useState(false);
+  const [startError, setStartError] = useState<string | null>(null);
+
+  const hasVideo = Boolean(lesson.video);
+  const currentSession = useCurrentSession(lesson.exercise_count > 0 ? lesson.course_id : undefined);
+  const course = useCourse(confirmOpenSession ? lesson.course_id : undefined);
+  const startSession = useStartSession();
 
   const watched =
     progress && progress.duration_sec && progress.duration_sec > 0
       ? Math.min(100, Math.round((100 * progress.watched_sec) / progress.duration_sec))
       : null;
+
+  const isCurrentLessonExercise =
+    currentSession.data?.mode === "lesson_exercise" &&
+    currentSession.data.lesson_id === lesson.id;
 
   const handleComplete = async () => {
     if (isCompleting) {
@@ -107,28 +121,98 @@ function LessonFooter({
     }
   };
 
+  const launchExercise = async () => {
+    setStartError(null);
+    try {
+      const s = await startSession.mutateAsync({
+        course_id: lesson.course_id,
+        mode: "lesson_exercise",
+        lesson_id: lesson.id,
+      });
+      setConfirmOpenSession(false);
+      navigate(`/luyen-tap/${s.id}`);
+    } catch (err) {
+      setStartError(extractApiErrorMessage(err, "Không mở được bài tập."));
+    }
+  };
+
+  const handleExerciseClick = () => {
+    if (currentSession.data) {
+      setStartError(null);
+      setConfirmOpenSession(true);
+      return;
+    }
+    void launchExercise();
+  };
+
   return (
     <div className="rounded-[22px] bg-white px-6 py-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-[13px] text-muted">
           {watched !== null ? `Đã xem ${watched}% video` : hasVideo ? "Bài học video" : "Bài đọc"}
         </p>
-        {progress?.completed_at ? (
-          <span className="inline-flex h-[42px] items-center rounded-full bg-brand-soft px-5 text-[13px] font-medium text-brand-ink">
-            Đã học xong bài này
-          </span>
-        ) : (
-          <button
-            type="button"
-            disabled={isCompleting}
-            onClick={() => void handleComplete()}
-            className="inline-flex h-[42px] items-center rounded-full bg-ink px-5 text-[13px] font-medium text-white hover:bg-black disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {isCompleting ? "Đang lưu..." : "Đánh dấu đã học xong"}
-          </button>
-        )}
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          {lesson.exercise_count > 0 &&
+            (isCurrentLessonExercise && currentSession.data ? (
+              <Link
+                to={`/luyen-tap/${currentSession.data.id}`}
+                className="inline-flex h-[42px] items-center rounded-full bg-brand-soft px-5 text-[13px] font-medium text-brand-ink hover:brightness-95"
+              >
+                Làm tiếp bài tập ({currentSession.data.answered}/{currentSession.data.total})
+              </Link>
+            ) : (
+              <button
+                type="button"
+                disabled={currentSession.isPending || startSession.isPending}
+                onClick={handleExerciseClick}
+                className="inline-flex h-[42px] items-center rounded-full border border-field bg-white px-5 text-[13px] font-medium text-ink hover:bg-brand-soft disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {startSession.isPending && !confirmOpenSession
+                  ? "Đang mở bài tập..."
+                  : `Làm bài tập (${lesson.exercise_count} câu)`}
+              </button>
+            ))}
+
+          {progress?.completed_at ? (
+            <span className="inline-flex h-[42px] items-center rounded-full bg-[#E8F4EF] px-5 text-[13px] font-medium text-ok">
+              Đã học xong bài này
+            </span>
+          ) : (
+            <button
+              type="button"
+              disabled={isCompleting}
+              onClick={() => void handleComplete()}
+              className="inline-flex h-[42px] items-center rounded-full bg-ink px-5 text-[13px] font-medium text-white hover:bg-black disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {isCompleting ? "Đang lưu..." : "Đánh dấu đã học xong"}
+            </button>
+          )}
+        </div>
       </div>
-      {completeError && <p className="mt-2 text-[12px] text-red-600">{completeError}</p>}
+      {completeError && <p className="mt-2 text-[12px] text-warn">{completeError}</p>}
+      {startError && !confirmOpenSession && (
+        <p className="mt-2 text-[12px] text-warn">{startError}</p>
+      )}
+
+      <OpenSessionDialog
+        open={confirmOpenSession}
+        currentSession={currentSession.data ?? null}
+        course={course.data}
+        pending={startSession.isPending}
+        error={confirmOpenSession ? startError : null}
+        onContinueExisting={() => {
+          if (currentSession.data) {
+            setConfirmOpenSession(false);
+            navigate(`/luyen-tap/${currentSession.data.id}`);
+          }
+        }}
+        onAbandonAndStart={() => void launchExercise()}
+        onClose={() => {
+          setConfirmOpenSession(false);
+          setStartError(null);
+        }}
+      />
     </div>
   );
 }

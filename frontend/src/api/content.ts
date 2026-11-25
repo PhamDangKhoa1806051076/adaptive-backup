@@ -18,6 +18,15 @@ export function useCourses() {
   return useQuery({ queryKey: ["courses"], queryFn: listCourses, staleTime: 60_000 });
 }
 
+export function useCourse(id: number | undefined) {
+  return useQuery({
+    queryKey: ["course", id],
+    queryFn: () => getCourse(id as number),
+    enabled: id !== undefined && Number.isFinite(id),
+    staleTime: 60_000,
+  });
+}
+
 /** Danh sách khóa kèm chi tiết (chương, bài) của từng khóa. */
 export function useCourseDetails() {
   const courses = useCourses();

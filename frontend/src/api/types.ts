@@ -56,6 +56,7 @@ export interface SkillOut {
   position: number;
   prerequisite_ids: number[];
   question_count: number;
+  practice_question_count: number;
 }
 
 export interface LessonBriefOut {
@@ -66,6 +67,7 @@ export interface LessonBriefOut {
   est_minutes: number;
   has_video: boolean;
   skill_ids: number[];
+  exercise_count: number;
 }
 
 export interface UnitOut {
@@ -99,6 +101,7 @@ export interface LessonOut {
   est_minutes: number;
   video: VideoOut | null;
   skill_ids: number[];
+  exercise_count: number;
 }
 
 export type LessonEventType =
@@ -271,4 +274,101 @@ export interface LearnerProfileOut {
   lessons: ProfileLesson[];
   recent_sessions: ProfileSession[];
   data_quality: { answers_total: number };
+}
+
+/* ---- Phiên làm bài (khớp backend app/modules/practice/schemas.py) ---- */
+
+export type PracticeStartMode = "lesson_exercise" | "practice";
+export type SessionEndReason = "submitted" | "abandoned" | "timeout";
+export type SessionEventType =
+  | "focus_lost"
+  | "focus_back"
+  | "idle_start"
+  | "idle_end"
+  | "hint_open";
+
+export interface StartSessionIn {
+  course_id: number;
+  mode: PracticeStartMode;
+  lesson_id?: number | null;
+  skill_id?: number | null;
+  difficulty?: 1 | 2 | 3 | null;
+  size?: number;
+}
+
+export interface OptionOut {
+  id: number;
+  label: string;
+  content: string;
+}
+
+export interface OptionReviewOut extends OptionOut {
+  is_correct: boolean;
+  rationale: string;
+}
+
+export interface AnswerResultOut {
+  question_id: number;
+  selected_option_id: number | null;
+  is_correct: boolean;
+  is_rapid_guess: boolean;
+  correct_option_id: number;
+  explanation: string;
+  options: OptionReviewOut[];
+}
+
+export interface QuestionOut {
+  id: number;
+  position: number;
+  skill_id: number;
+  difficulty: number;
+  content: string;
+  passage: string | null;
+  options: OptionOut[];
+  result: AnswerResultOut | null;
+}
+
+export interface SessionOut {
+  id: number;
+  course_id: number;
+  mode: PracticeStartMode | string;
+  origin: string;
+  lesson_id: number | null;
+  unit_id: number | null;
+  started_at: string;
+  finished_at: string | null;
+  end_reason: SessionEndReason | string | null;
+  total: number;
+  answered: number;
+  correct: number;
+  active_sec: number;
+  questions: QuestionOut[];
+}
+
+export interface AnswerIn {
+  question_id: number;
+  selected_option_id: number | null;
+  time_spent_ms: number;
+  answer_changes?: number;
+  used_hint?: boolean;
+}
+
+export interface SessionEventIn {
+  type: SessionEventType;
+  question_id?: number | null;
+  at?: string;
+  payload?: Record<string, unknown>;
+}
+
+export type FinishReason = "submitted" | "abandoned";
+
+export interface SessionSummaryOut {
+  id: number;
+  end_reason: FinishReason | string;
+  total: number;
+  answered: number;
+  correct: number;
+  rapid_guesses: number;
+  percent: number;
+  active_sec: number;
 }

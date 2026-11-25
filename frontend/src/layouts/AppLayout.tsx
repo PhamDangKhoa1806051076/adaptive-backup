@@ -13,6 +13,8 @@ import {
   IconLogout,
   IconMail,
   IconMenu,
+  IconPanelToggle,
+  IconPractice,
   IconRoute,
   IconSearch,
   IconSettings,
@@ -20,67 +22,126 @@ import {
   IconUsers,
 } from "../components/Icons";
 import { Logo } from "../components/Logo";
+import { usePanelCollapsed } from "../hooks/usePanelCollapsed";
 
 const NAV = [
   { to: "/", label: "Dashboard", icon: IconGrid, end: true },
   { to: "/lo-trinh", label: "Lộ trình học", icon: IconRoute },
   { to: "/nang-luc", label: "Năng lực", icon: IconTrend },
   { to: "/hanh-vi", label: "Hành vi học tập", icon: IconClock },
+  { to: "/luyen-tap", label: "Luyện tập", icon: IconPractice },
   { to: "/thu-vien", label: "Thư viện học liệu", icon: IconBook },
   { to: "/nhom", label: "Nhóm học tập", icon: IconUsers },
 ];
 
-function navClass({ isActive }: { isActive: boolean }) {
-  return `flex h-11 items-center gap-3.5 rounded-[12px] px-4 text-[15px] transition ${
-    isActive ? "bg-brand-soft font-medium text-brand-ink" : "text-ink hover:bg-page"
-  }`;
+const SIDEBAR_STORAGE_KEY = "luma_sidebar_collapsed";
+
+function getNavClass(collapsed: boolean) {
+  return ({ isActive }: { isActive: boolean }) =>
+    `flex h-11 items-center rounded-[12px] text-[15px] transition ${
+      collapsed ? "mx-auto w-11 justify-center px-0" : "gap-3.5 px-4"
+    } ${isActive ? "bg-brand-soft font-medium text-brand-ink" : "text-ink hover:bg-page"}`;
 }
 
 function SectionLabel({ children }: { children: ReactNode }) {
   return <p className="eyebrow px-4 text-[11px] text-muted">{children}</p>;
 }
 
-function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
+function Sidebar({
+  collapsed = false,
+  onToggleCollapse,
+  onNavigate,
+}: {
+  collapsed?: boolean;
+  onToggleCollapse?: () => void;
+  onNavigate?: () => void;
+}) {
   const { logout } = useAuth();
-  return (
-    <div className="flex h-full flex-col px-4 pb-6 pt-7">
-      <Link to="/" onClick={onNavigate} className="px-3" aria-label="luma, về Dashboard">
-        <Logo />
-      </Link>
+  const navClass = getNavClass(collapsed);
 
-      <nav aria-label="Tổng quan" className="mt-12 space-y-1.5">
-        <SectionLabel>Tổng quan</SectionLabel>
-        <div className="space-y-1.5 pt-3">
+  return (
+    <div className={`flex h-full flex-col pb-6 pt-7 ${collapsed ? "px-3" : "px-4"}`}>
+      <div
+        className={
+          collapsed
+            ? "flex flex-col items-center gap-3"
+            : "flex items-center justify-between gap-2 px-3"
+        }
+      >
+        <Link to="/" onClick={onNavigate} aria-label="luma, về Dashboard">
+          <Logo compact={collapsed} />
+        </Link>
+        {onToggleCollapse && (
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? "Mở rộng thanh chức năng" : "Thu gọn thanh chức năng"}
+            title={collapsed ? "Mở rộng thanh chức năng" : "Thu gọn thanh chức năng"}
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-page hover:text-ink"
+          >
+            <IconPanelToggle size={18} />
+          </button>
+        )}
+      </div>
+
+      <nav aria-label="Tổng quan" className={collapsed ? "mt-8 space-y-1.5" : "mt-10 space-y-1.5"}>
+        {!collapsed && <SectionLabel>Tổng quan</SectionLabel>}
+        <div className={collapsed ? "space-y-1.5" : "space-y-1.5 pt-3"}>
           {NAV.map(({ to, label, icon: Icon, end }) => (
-            <NavLink key={to} to={to} end={end} onClick={onNavigate} className={navClass}>
-              <Icon size={20} />
-              {label}
+            <NavLink
+              key={to}
+              to={to}
+              end={end}
+              onClick={onNavigate}
+              title={collapsed ? label : undefined}
+              aria-label={collapsed ? label : undefined}
+              className={navClass}
+            >
+              <Icon size={20} className="shrink-0" />
+              {!collapsed && <span className="truncate">{label}</span>}
             </NavLink>
           ))}
         </div>
       </nav>
 
-      <div className="mt-14">
-        <SectionLabel>Vòng học tập của bạn</SectionLabel>
-        <p className="mt-3 px-4 text-[13px] leading-relaxed text-muted">
-          Chưa có người học cùng hay người hướng dẫn.
-        </p>
-      </div>
+      {!collapsed && (
+        <div className="mt-12">
+          <SectionLabel>Vòng học tập của bạn</SectionLabel>
+          <p className="mt-3 px-4 text-[13px] leading-relaxed text-muted">
+            Chưa có người học cùng hay người hướng dẫn.
+          </p>
+        </div>
+      )}
 
-      <div className="mt-auto space-y-1.5 pt-10">
-        <SectionLabel>Cài đặt</SectionLabel>
-        <div className="space-y-1.5 pt-3">
-          <NavLink to="/cai-dat" onClick={onNavigate} className={navClass}>
-            <IconSettings size={20} />
-            Cài đặt
+      <div className="mt-auto space-y-1.5 pt-8">
+        {collapsed ? (
+          <div className="mx-2 mb-3 h-px bg-line" />
+        ) : (
+          <SectionLabel>Cài đặt</SectionLabel>
+        )}
+        <div className={collapsed ? "space-y-1.5" : "space-y-1.5 pt-3"}>
+          <NavLink
+            to="/cai-dat"
+            onClick={onNavigate}
+            title={collapsed ? "Cài đặt" : undefined}
+            aria-label={collapsed ? "Cài đặt" : undefined}
+            className={navClass}
+          >
+            <IconSettings size={20} className="shrink-0" />
+            {!collapsed && <span>Cài đặt</span>}
           </NavLink>
           <button
             type="button"
             onClick={logout}
-            className="flex h-11 w-full items-center gap-3.5 rounded-[12px] px-4 text-[15px] text-warn transition hover:bg-[#FCF1EB]"
+            title={collapsed ? "Đăng xuất" : undefined}
+            aria-label={collapsed ? "Đăng xuất" : undefined}
+            className={`flex h-11 items-center rounded-[12px] text-[15px] text-warn transition hover:bg-[#FCF1EB] ${
+              collapsed ? "mx-auto w-11 justify-center px-0" : "w-full gap-3.5 px-4"
+            }`}
           >
-            <IconLogout size={20} />
-            Đăng xuất
+            <IconLogout size={20} className="shrink-0" />
+            {!collapsed && <span>Đăng xuất</span>}
           </button>
         </div>
       </div>
@@ -184,6 +245,7 @@ function RoundIconButton({ label, children }: { label: string; children: ReactNo
 export function AppLayout() {
   const { user } = useAuth();
   const [drawer, setDrawer] = useState(false);
+  const [collapsed, toggleSidebar] = usePanelCollapsed(SIDEBAR_STORAGE_KEY);
   const location = useLocation();
 
   useEffect(() => {
@@ -194,8 +256,12 @@ export function AppLayout() {
 
   return (
     <div className="flex min-h-screen bg-page">
-      <aside className="sticky top-0 hidden h-screen w-[224px] shrink-0 overflow-y-auto bg-white lg:block">
-        <Sidebar />
+      <aside
+        className={`sticky top-0 hidden h-screen shrink-0 overflow-y-auto overflow-x-hidden border-r border-line/60 bg-white transition-[width] duration-200 lg:block ${
+          collapsed ? "w-[78px]" : "w-[224px]"
+        }`}
+      >
+        <Sidebar collapsed={collapsed} onToggleCollapse={toggleSidebar} />
       </aside>
 
       {drawer && (
