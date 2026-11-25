@@ -1,6 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "./client";
-import type { BehaviorAnalysisOut, LearnerProfileOut, RefreshOut } from "./types";
+import type {
+  BehaviorAnalysisOut,
+  InsightFeedbackIn,
+  InsightOut,
+  LearnerProfileOut,
+  RefreshOut,
+} from "./types";
 
 export async function getBehaviorAnalysis(courseId: number): Promise<BehaviorAnalysisOut> {
   return (
@@ -16,6 +22,13 @@ export async function refreshBehaviorAnalysis(courseId: number): Promise<Refresh
       params: { course_id: courseId },
     })
   ).data;
+}
+
+export async function sendInsightFeedback(
+  insightId: number,
+  data: InsightFeedbackIn
+): Promise<InsightOut> {
+  return (await apiClient.patch<InsightOut>(`/insights/behavior/${insightId}/feedback`, data)).data;
 }
 
 export async function getProfile(courseId: number): Promise<LearnerProfileOut> {
@@ -38,6 +51,18 @@ export function useRefreshBehavior(courseId: number | undefined) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => refreshBehaviorAnalysis(courseId as number),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["behavior-analysis", courseId] });
+    },
+  });
+}
+
+/** Người học bấm "Đúng với mình" / "Chưa đúng"; lần phân tích sau AI đọc mã lý do. */
+export function useInsightFeedback(courseId: number | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, data }: { id: number; data: InsightFeedbackIn }) =>
+      sendInsightFeedback(id, data),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["behavior-analysis", courseId] });
     },

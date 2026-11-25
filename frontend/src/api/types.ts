@@ -134,13 +134,55 @@ export interface LessonProgressOut {
 
 export type InsightSeverity = "low" | "medium" | "high";
 
+export type InsightFeedback = "agree" | "disagree";
+export type FeedbackReason = "not_true" | "already_fixed" | "special_reason" | "unclear";
+
 export interface InsightOut {
+  id: number;
   kind: string;
   severity: InsightSeverity;
   summary: string;
+  /** nguyên nhân có thể (AI phỏng đoán) */
+  cause: string | null;
+  /** điều bị ảnh hưởng (kỹ năng, mục tiêu) */
+  impact: string | null;
   suggestion: string | null;
-  /** chỉ số trong hồ sơ → giá trị, vd. "activity.sessions.abandon_rate": 0.75 */
+  /** chỉ số trong hồ sơ → giá trị, vd. "behavior.abandon_rate_30d": 0.75 */
   evidence: Record<string, number>;
+  user_feedback: InsightFeedback | null;
+  feedback_reason_code: FeedbackReason | null;
+  feedback_note: string | null;
+}
+
+export interface InsightFeedbackIn {
+  feedback: InsightFeedback;
+  reason_code?: FeedbackReason | null;
+  note?: string | null;
+}
+
+/** Nghỉ học lâu: code tính lúc mở trang, không qua AI. */
+export interface InactivityAlertOut {
+  days_inactive: number;
+  days_left: number | null;
+  severity: InsightSeverity;
+  message: string;
+  suggestion: string;
+}
+
+/** Một chỉ số đổi rõ giữa tuần trước và tuần này, câu chữ do code viết. */
+export interface ChangeOut {
+  metric: string;
+  prev: number;
+  now: number;
+  n_prev: number;
+  n_now: number;
+  direction: "improved" | "worsened" | null;
+  text: string;
+}
+
+export interface DismissedSignalOut {
+  kind: string;
+  reason: string;
 }
 
 export interface BehaviorAnalysisOut {
@@ -148,13 +190,25 @@ export interface BehaviorAnalysisOut {
   summary: string | null;
   insights: InsightOut[];
   generated_at: string | null;
+  /** kết quả dựa trên dữ liệu tới lúc này */
+  analyzed_until: string | null;
   model: string | null;
   pending: boolean;
   last_failed: boolean;
+  /** số câu trong 30 ngày và số câu cần để phân tích */
+  answers_count: number;
+  min_answers: number;
+  inactivity_alert: InactivityAlertOut | null;
+  changes: ChangeOut[];
+  /** tín hiệu code thấy nhưng AI bác, kèm lý do */
+  dismissed_signals: DismissedSignalOut[];
+  /** loại có tín hiệu nhưng để lần sau vì đã đủ 3 nhận định */
+  deferred: string[];
 }
 
 export interface RefreshOut {
   queued: boolean;
+  reason: "queued" | "already_pending" | "up_to_date" | "insufficient_data";
 }
 
 /* ---- Hồ sơ học (backend app/modules/profile/builder.py), chỉ phần giao diện dùng ---- */
@@ -213,6 +267,7 @@ export interface LearnerProfileOut {
     lesson_idle: number;
     time_of_day: Partial<Record<DayPart, number>>;
   };
+  skills: { skill: string; name: string }[];
   lessons: ProfileLesson[];
   recent_sessions: ProfileSession[];
   data_quality: { answers_total: number };

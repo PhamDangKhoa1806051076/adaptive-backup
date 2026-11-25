@@ -1,11 +1,12 @@
 import { useQueries } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useCourses } from "../api/content";
 import { extractApiErrorMessage } from "../api/errors";
 import {
   getBehaviorAnalysis,
   useBehaviorAnalysis,
+  useInsightFeedback,
   useProfile,
   useRefreshBehavior,
 } from "../api/insights";
@@ -13,15 +14,13 @@ import type {
   BehaviorAnalysisOut,
   CourseOut,
   DayPart,
+  FeedbackReason,
   InsightOut,
   InsightSeverity,
   LearnerProfileOut,
   ProfileSession,
 } from "../api/types";
 import { IconRefresh } from "../components/Icons";
-
-// Khớp backend app/modules/ai/behavior.py MIN_ANSWERS
-const MIN_ANSWERS = 10;
 
 const KIND_LABEL: Record<string, string> = {
   cramming: "Học dồn",
@@ -47,6 +46,24 @@ type Format = "pct" | "sec" | "num" | "times" | "days";
 const METRICS: Record<string, { label: string; format: Format }> = {
   "behavior.rapid_guess_rate": { label: "Trả lời quá nhanh", format: "pct" },
   "behavior.median_answer_sec": { label: "Thời gian mỗi câu", format: "sec" },
+  "behavior.median_answer_sec_standalone": { label: "Thời gian mỗi câu đơn", format: "sec" },
+  "behavior.median_answer_sec_passage": { label: "Thời gian mỗi câu theo đoạn", format: "sec" },
+  "behavior.overall_correct_rate": { label: "Tỉ lệ đúng", format: "pct" },
+  "behavior.abandon_rate_30d": { label: "Phiên bỏ dở", format: "pct" },
+  "behavior.finished_sessions": { label: "Số phiên đã làm", format: "num" },
+  "behavior.practice_sessions": { label: "Số phiên luyện tập", format: "num" },
+  "behavior.lesson_focus_lost_per_view": { label: "Rời tab mỗi lần xem bài", format: "num" },
+  "behavior.lesson_idle_per_view": { label: "Treo máy mỗi lần xem bài", format: "num" },
+  "behavior.left_lessons": { label: "Bài rời đi khi chưa xem hết", format: "num" },
+  "behavior.video_seeks": { label: "Lần tua video", format: "times" },
+  "behavior.late_session.first_half_rapid_rate": {
+    label: "Trả lời quá nhanh nửa đầu phiên",
+    format: "pct",
+  },
+  "behavior.late_session.second_half_rapid_rate": {
+    label: "Trả lời quá nhanh nửa cuối phiên",
+    format: "pct",
+  },
   "behavior.answer_change_rate": { label: "Đổi đáp án", format: "pct" },
   "behavior.hint_rate": { label: "Dùng gợi ý", format: "pct" },
   "behavior.skip_rate": { label: "Bỏ qua câu", format: "pct" },
@@ -59,7 +76,30 @@ const METRICS: Record<string, { label: string; format: Format }> = {
   "activity.days_since_last_active": { label: "Số ngày chưa học", format: "days" },
   "activity.active_days_7d": { label: "Ngày học trong 7 ngày", format: "days" },
   "activity.active_days_30d": { label: "Ngày học trong 30 ngày", format: "days" },
+  "activity.sessions_7d": { label: "Phiên trong 7 ngày", format: "num" },
+  "activity.max_day_share_7d": { label: "Thời gian dồn vào một ngày", format: "pct" },
+  "activity.max_day_minutes_7d": { label: "Phút học ngày nhiều nhất", format: "num" },
+  "activity.returned_after_gap_days": { label: "Vừa quay lại sau", format: "days" },
+  "goal.days_left": { label: "Số ngày tới kỳ thi", format: "days" },
+  "goal.daily_minutes": { label: "Mục tiêu phút mỗi ngày", format: "num" },
 };
+
+// Chỉ số so tuần (week.<tên>.prev/now) dùng tên ngắn ở backend
+const WEEK_METRIC: Record<string, string> = {
+  rapid_guess_rate: "behavior.rapid_guess_rate",
+  abandon_rate: "behavior.abandon_rate_30d",
+  skip_rate: "behavior.skip_rate",
+  hint_rate: "behavior.hint_rate",
+  answer_change_rate: "behavior.answer_change_rate",
+  focus_lost_per_session: "behavior.focus_lost_per_session",
+};
+
+const REASONS: { code: FeedbackReason; label: string }[] = [
+  { code: "not_true", label: "Không đúng với mình" },
+  { code: "already_fixed", label: "Mình đã sửa rồi" },
+  { code: "special_reason", label: "Có lý do riêng" },
+  { code: "unclear", label: "Chưa hiểu nhận định" },
+];
 
 const DAY_PARTS: { key: DayPart; label: string; hours: string }[] = [
   { key: "sang", label: "Sáng", hours: "5–12h" },
@@ -103,18 +143,35 @@ function formatValue(value: number | null | undefined, format: Format): string {
   }
 }
 
+interface Names {
+  lessons: Map<string, string>;
+  skills: Map<string, string>;
+}
+
 /** Nhãn và giá trị dễ đọc cho một chỉ số trong evidence. */
-function describeMetric(
-  key: string,
-  value: number,
-  lessonTitles: Map<string, string>
-): { label: string; value: string } {
+function describeMetric(key: string, value: number, names: Names): { label: string; value: string } {
   const video = /^lessons\.(.+)\.watched_percent$/.exec(key);
   if (video) {
     return {
-      label: `Đã xem video "${lessonTitles.get(video[1]) ?? video[1]}"`,
+      label: `Đã xem video "${names.lessons.get(video[1]) ?? video[1]}"`,
       value: `${number.format(value)}%`,
     };
+  }
+  const skill = /^skills\.(.+)\.(correct_rate|rapid_guess_rate)$/.exec(key);
+  if (skill) {
+    const what = skill[2] === "correct_rate" ? "Đúng" : "Trả lời quá nhanh";
+    return {
+      label: `${what} ở ${names.skills.get(skill[1]) ?? skill[1]}`,
+      value: formatValue(value, "pct"),
+    };
+  }
+  const week = /^week\.(.+)\.(prev|now)$/.exec(key);
+  if (week) {
+    const base = METRICS[WEEK_METRIC[week[1]] ?? ""];
+    const when = week[2] === "now" ? "tuần này" : "tuần trước";
+    return base
+      ? { label: `${base.label} ${when}`, value: formatValue(value, base.format) }
+      : { label: `${week[1]} ${when}`, value: number.format(value) };
   }
   const known = METRICS[key];
   return known
@@ -139,12 +196,90 @@ function Panel({ className = "", children }: { className?: string; children: Rea
 
 /* ---------------- Nhận xét ---------------- */
 
+function Feedback({ insight, courseId }: { insight: InsightOut; courseId: number | undefined }) {
+  const feedback = useInsightFeedback(courseId);
+  const [asking, setAsking] = useState(false);
+  const send = (data: Parameters<typeof feedback.mutate>[0]["data"]) => {
+    feedback.mutate({ id: insight.id, data }, { onSuccess: () => setAsking(false) });
+  };
+  const button =
+    "h-[32px] rounded-full px-3 text-[12px] transition disabled:cursor-not-allowed disabled:opacity-50";
+
+  if (insight.user_feedback && !asking) {
+    const reason = REASONS.find((r) => r.code === insight.feedback_reason_code);
+    return (
+      <p className="mt-3 text-[12px] text-muted">
+        {insight.user_feedback === "agree"
+          ? "Bạn đã xác nhận nhận định này đúng."
+          : `Bạn thấy nhận định này chưa đúng${reason ? ` (${reason.label.toLowerCase()})` : ""}. Lần phân tích sau AI sẽ xem lại.`}{" "}
+        <button type="button" onClick={() => setAsking(true)} className="text-brand-ink underline">
+          Đổi ý
+        </button>
+      </p>
+    );
+  }
+  return (
+    <div className="mt-3">
+      {asking ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[12px] text-muted">Vì sao chưa đúng?</span>
+          {REASONS.map((r) => (
+            <button
+              key={r.code}
+              type="button"
+              disabled={feedback.isPending}
+              onClick={() => send({ feedback: "disagree", reason_code: r.code })}
+              className={`${button} bg-page text-ink hover:bg-brand-soft`}
+            >
+              {r.label}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => setAsking(false)}
+            className={`${button} text-muted hover:text-ink`}
+          >
+            Thôi
+          </button>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[12px] text-muted">Nhận định này có đúng với bạn không?</span>
+          <button
+            type="button"
+            disabled={feedback.isPending}
+            onClick={() => send({ feedback: "agree" })}
+            className={`${button} bg-[#E8F4EF] text-ok hover:brightness-95`}
+          >
+            Đúng với mình
+          </button>
+          <button
+            type="button"
+            disabled={feedback.isPending}
+            onClick={() => setAsking(true)}
+            className={`${button} bg-page text-ink hover:bg-brand-soft`}
+          >
+            Chưa đúng
+          </button>
+        </div>
+      )}
+      {feedback.error && (
+        <p className="mt-2 text-[12px] text-warn">
+          {extractApiErrorMessage(feedback.error, "Không gửi được phản hồi.")}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function InsightCard({
   insight,
-  lessonTitles,
+  names,
+  courseId,
 }: {
   insight: InsightOut;
-  lessonTitles: Map<string, string>;
+  names: Names;
+  courseId: number | undefined;
 }) {
   const severity = SEVERITY[insight.severity] ?? SEVERITY.medium;
   return (
@@ -158,6 +293,22 @@ function InsightCard({
         </span>
       </div>
       <p className="mt-2 text-[14px] leading-relaxed text-ink-2">{insight.summary}</p>
+      {(insight.cause || insight.impact) && (
+        <dl className="mt-3 space-y-1.5 text-[13px] leading-relaxed">
+          {insight.cause && (
+            <div>
+              <dt className="inline font-medium text-ink">Nguyên nhân có thể: </dt>
+              <dd className="inline text-ink-2">{insight.cause}</dd>
+            </div>
+          )}
+          {insight.impact && (
+            <div>
+              <dt className="inline font-medium text-ink">Ảnh hưởng: </dt>
+              <dd className="inline text-ink-2">{insight.impact}</dd>
+            </div>
+          )}
+        </dl>
+      )}
       {insight.suggestion && (
         <p className="mt-3 rounded-[12px] bg-brand-tint px-4 py-3 text-[13px] leading-relaxed text-ink">
           <span className="font-medium text-brand-ink">Gợi ý: </span>
@@ -166,7 +317,7 @@ function InsightCard({
       )}
       <ul className="mt-3 flex flex-wrap gap-2" aria-label="Số liệu dẫn chứng">
         {Object.entries(insight.evidence).map(([key, value]) => {
-          const m = describeMetric(key, value, lessonTitles);
+          const m = describeMetric(key, value, names);
           return (
             <li key={key} className="rounded-full bg-page px-3 py-1 text-[12px] text-muted">
               {m.label} <span className="font-medium text-ink">{m.value}</span>
@@ -174,53 +325,134 @@ function InsightCard({
           );
         })}
       </ul>
+      <Feedback insight={insight} courseId={courseId} />
     </article>
+  );
+}
+
+function InactivityAlert({ alert }: { alert: NonNullable<BehaviorAnalysisOut["inactivity_alert"]> }) {
+  const severity = SEVERITY[alert.severity] ?? SEVERITY.medium;
+  return (
+    <div className="rounded-[18px] bg-[#FCF1EB] px-5 py-4">
+      <div className="flex flex-wrap items-center gap-2.5">
+        <h3 className="text-[15px] font-medium text-ink">{KIND_LABEL.inactive}</h3>
+        <span className={`eyebrow rounded-full bg-white px-2.5 py-1 text-[10px] ${severity.className}`}>
+          {severity.label}
+        </span>
+      </div>
+      <p className="mt-1.5 text-[14px] leading-relaxed text-ink-2">{alert.message}</p>
+      <p className="mt-1.5 text-[13px] leading-relaxed text-ink">
+        <span className="font-medium text-brand-ink">Gợi ý: </span>
+        {alert.suggestion}
+      </p>
+    </div>
+  );
+}
+
+function Changes({ changes }: { changes: BehaviorAnalysisOut["changes"] }) {
+  const tone = { improved: "text-ok", worsened: "text-warn" } as const;
+  return (
+    <div className="rounded-[14px] bg-page px-4 py-3">
+      <p className="text-[12px] font-medium text-ink">So với tuần trước</p>
+      <ul className="mt-1.5 space-y-1 text-[13px]">
+        {changes.map((c) => (
+          <li key={c.metric} className={c.direction ? tone[c.direction] : "text-ink-2"}>
+            {c.text}
+            {c.direction === "improved" && " (tốt hơn)"}
+            {c.direction === "worsened" && " (kém hơn)"}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function SetAside({ analysis }: { analysis: BehaviorAnalysisOut }) {
+  if (analysis.dismissed_signals.length === 0 && analysis.deferred.length === 0) {
+    return null;
+  }
+  return (
+    <div className="rounded-[14px] border border-dashed border-line px-4 py-3 text-[13px]">
+      {analysis.dismissed_signals.length > 0 && (
+        <>
+          <p className="font-medium text-ink">Số liệu đáng ngờ nhưng AI thấy không phải vấn đề</p>
+          <ul className="mt-1.5 space-y-1 text-ink-2">
+            {analysis.dismissed_signals.map((d) => (
+              <li key={d.kind}>
+                <span className="font-medium">{KIND_LABEL[d.kind] ?? d.kind}:</span> {d.reason}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {analysis.deferred.length > 0 && (
+        <p className={`text-muted ${analysis.dismissed_signals.length > 0 ? "mt-2" : ""}`}>
+          Để lần sau: {analysis.deferred.map((k) => KIND_LABEL[k] ?? k).join(", ")}.
+        </p>
+      )}
+    </div>
   );
 }
 
 function AnalysisBody({
   analysis,
-  answers,
-  lessonTitles,
+  names,
+  courseId,
 }: {
   analysis: BehaviorAnalysisOut;
-  answers: number | undefined;
-  lessonTitles: Map<string, string>;
+  names: Names;
+  courseId: number | undefined;
 }) {
+  const alert = analysis.inactivity_alert && <InactivityAlert alert={analysis.inactivity_alert} />;
   if (analysis.state === "none") {
     return (
-      <p className="py-6 text-center text-[14px] text-muted">
-        {analysis.pending
-          ? "Đang phân tích lần đầu, thường mất dưới một phút."
-          : "Chưa có nhận xét. Hệ thống tự phân tích sau mỗi phiên làm bài, hoặc bạn bấm Phân tích ngay."}
-      </p>
+      <div className="space-y-4">
+        {alert}
+        <p className="py-6 text-center text-[14px] text-muted">
+          {analysis.pending
+            ? "Đang phân tích lần đầu. AI chạy trên máy nên có thể mất vài phút, trang tự cập nhật khi xong."
+            : "Chưa có nhận xét. Hệ thống tự phân tích sau mỗi phiên làm bài, hoặc bạn bấm Phân tích ngay."}
+        </p>
+      </div>
     );
   }
   if (analysis.state === "insufficient_data") {
     return (
-      <p className="py-6 text-center text-[14px] text-muted">
-        Cần ít nhất {MIN_ANSWERS} câu trả lời để nhận xét cách học.
-        {answers !== undefined && ` Bạn đã trả lời ${answers} câu.`}
-      </p>
+      <div className="space-y-4">
+        {alert}
+        <p className="py-6 text-center text-[14px] text-muted">
+          Cần ít nhất {analysis.min_answers} câu trả lời trong 30 ngày để nhận xét cách học. Bạn
+          đã trả lời {analysis.answers_count} câu.
+        </p>
+      </div>
     );
   }
   return (
     <div className="space-y-4">
+      {alert}
       {analysis.summary && (
         <p className="text-[15px] leading-relaxed text-ink">{analysis.summary}</p>
       )}
+      {analysis.changes.length > 0 && <Changes changes={analysis.changes} />}
       {analysis.insights.length === 0 ? (
         <p className="rounded-[14px] bg-page px-4 py-3 text-[13px] text-muted">
           Không thấy vấn đề nào đáng chú ý trong cách học.
         </p>
       ) : (
         analysis.insights.map((insight) => (
-          <InsightCard key={insight.kind} insight={insight} lessonTitles={lessonTitles} />
+          <InsightCard key={insight.id} insight={insight} names={names} courseId={courseId} />
         ))
       )}
+      <SetAside analysis={analysis} />
     </div>
   );
 }
+
+const REFRESH_NOTE: Record<string, string> = {
+  up_to_date: "Chưa có dữ liệu mới kể từ lần phân tích trước, kết quả vẫn như cũ.",
+  insufficient_data: "Chưa đủ câu trả lời để phân tích.",
+  already_pending: "Đang có một lần phân tích chờ chạy.",
+};
 
 function AnalysisPanel({
   courseId,
@@ -231,7 +463,11 @@ function AnalysisPanel({
 }) {
   const { data, isPending, error } = useBehaviorAnalysis(courseId);
   const refresh = useRefreshBehavior(courseId);
-  const lessonTitles = new Map((profile?.lessons ?? []).map((l) => [l.lesson, l.title]));
+  const names: Names = {
+    lessons: new Map((profile?.lessons ?? []).map((l) => [l.lesson, l.title])),
+    skills: new Map((profile?.skills ?? []).map((x) => [x.skill, x.name])),
+  };
+  const note = refresh.data && !refresh.data.queued ? REFRESH_NOTE[refresh.data.reason] : null;
   const busy = Boolean(data?.pending) || refresh.isPending;
 
   return (
@@ -256,6 +492,7 @@ function AnalysisPanel({
         </button>
       </div>
 
+      {note && <p className="mt-3 text-[13px] text-muted">{note}</p>}
       {refresh.error && (
         <p className="mt-3 text-[13px] text-warn">
           {extractApiErrorMessage(refresh.error, "Không gửi được yêu cầu phân tích.")}
@@ -277,11 +514,7 @@ function AnalysisPanel({
           </p>
         )}
         {data && (
-          <AnalysisBody
-            analysis={data}
-            answers={profile?.data_quality.answers_total}
-            lessonTitles={lessonTitles}
-          />
+          <AnalysisBody analysis={data} names={names} courseId={courseId} />
         )}
       </div>
     </Panel>
