@@ -43,9 +43,15 @@ INSIGHT_KINDS = (
     "abandoning",
     "skipping_video",
     "irregular",
+    "distracted",
+    "slow_pace",
+    "inactive",
     "other",
 )
 SEVERITIES = ("low", "medium", "high")
+INSIGHT_FEEDBACKS = ("agree", "disagree")
+# Lý do chọn sẵn khi người học phản hồi; chỉ mã này được đưa cho AI đọc
+FEEDBACK_REASONS = ("not_true", "already_fixed", "special_reason", "unclear")
 MASTERY_LEVELS = ("not_started", "attempted", "familiar", "proficient", "mastered")
 CONFIDENCES = ("low", "medium", "high", "insufficient_data")
 MAIN_ERRORS = ("misconception", "careless", "guessing", "none")
@@ -65,14 +71,23 @@ class AiRun(Base):
         check_in("status", AI_RUN_STATUSES, "ck_ai_runs_status"),
         CheckConstraint("retries >= 0", name="ck_ai_runs_retries"),
         Index("ix_ai_runs_user_id_task_created_at", "user_id", "task", "created_at"),
-        # Không chạy chồng khi người học nộp nhiều bài liên tiếp
+        # Nộp nhiều bài liên tiếp thì chỉ một việc chờ; việc chờ được phép nối sau việc đang chạy
         Index(
-            "uq_ai_runs_pending",
+            "uq_ai_runs_queued",
             "user_id",
             "course_id",
             "task",
             unique=True,
-            postgresql_where=text("status IN ('queued', 'running')"),
+            postgresql_where=text("status = 'queued'"),
+        ),
+        # và không bao giờ chạy hai việc cùng loại song song
+        Index(
+            "uq_ai_runs_running",
+            "user_id",
+            "course_id",
+            "task",
+            unique=True,
+            postgresql_where=text("status = 'running'"),
         ),
     )
 
@@ -104,7 +119,12 @@ class BehaviorInsight(Base):
     __table_args__ = (
         check_in("kind", INSIGHT_KINDS, "ck_behavior_insights_kind"),
         check_in("severity", SEVERITIES, "ck_behavior_insights_severity"),
+        check_in("user_feedback", INSIGHT_FEEDBACKS, "ck_behavior_insights_user_feedback", True),
+        check_in(
+            "feedback_reason_code", FEEDBACK_REASONS, "ck_behavior_insights_feedback_reason", True
+        ),
         Index("ix_behavior_insights_user_id_course_id", "user_id", "course_id"),
+        Index("ix_behavior_insights_run_id", "run_id"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -115,9 +135,18 @@ class BehaviorInsight(Base):
     # Giảng viên xếp học viên cần chú ý theo cột này
     severity: Mapped[str] = mapped_column(Text)
     summary: Mapped[str] = mapped_column(Text)
+    # Nguyên nhân có thể và điều bị ảnh hưởng (kỹ năng, mục tiêu)
+    cause: Mapped[str | None] = mapped_column(Text)
+    impact: Mapped[str | None] = mapped_column(Text)
     suggestion: Mapped[str | None] = mapped_column(Text)
     # Chỉ số và giá trị AI dựa vào
     evidence: Mapped[dict] = mapped_column(JSONB)
+    # Ý kiến của người học (không phải kết quả AI) nên được sửa tại chỗ; ghi chú tự do chỉ để người
+    # xem, không đưa vào prompt
+    user_feedback: Mapped[str | None] = mapped_column(Text)
+    feedback_reason_code: Mapped[str | None] = mapped_column(Text)
+    feedback_note: Mapped[str | None] = mapped_column(String(200))
+    feedback_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = created_at_column()
 
 

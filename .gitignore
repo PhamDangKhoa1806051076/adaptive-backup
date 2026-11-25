@@ -29,3 +29,6 @@ data/sim_profiles/
 
 # Tài liệu cá nhân
 documents/
+
+# Báo cáo chấm AI (scripts/eval_ai.py)
+data/ai_eval/

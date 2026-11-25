@@ -417,3 +417,19 @@ def test_lesson_exercise_ignores_extra_skill_id_in_event_payload(client, db, aut
         )
     )
     assert "skill_id" not in ev.payload
+
+
+def test_course_can_declare_its_own_rapid_guess_limit(client, db, auth, toeic, noun):
+    toeic.config = {"ai": {"rapid_guess_ms": 8000}}
+    db.commit()
+    s = _start(client, auth, course_id=toeic.id, mode="practice", skill_id=noun.id).json()
+    got = []
+    for q, ms in zip(s["questions"], (7000, 9000), strict=False):
+        right, _ = _options(db, q["id"])
+        r = client.post(
+            f"/practice/sessions/{s['id']}/answers",
+            json={"question_id": q["id"], "selected_option_id": right.id, "time_spent_ms": ms},
+            headers=auth,
+        ).json()
+        got.append(r["is_rapid_guess"])
+    assert got == [True, False]
