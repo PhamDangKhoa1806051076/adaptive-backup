@@ -1,7 +1,7 @@
 [
   {
     "code": "word_forms",
-    "title": "Từ loại",
+    "title": "Từ loại và Đại từ (Part 5)",
     "lessons": [
       {
         "code": "pos_noun_01",
@@ -18,6 +18,20 @@
         }
       },
       {
+        "code": "pos_adjective_01",
+        "title": "Tính từ và phân từ làm tính từ (-ing / -ed)",
+        "est_minutes": 16,
+        "skills": [
+          "pos_adjective"
+        ],
+        "video": {
+          "provider": "youtube",
+          "id": "4J9vt7dbdvs",
+          "source": "engVid – Adam's English Lessons",
+          "duration_sec": 327
+        }
+      },
+      {
         "code": "pos_adverb_01",
         "title": "Trạng từ: vị trí và những bẫy hay gặp",
         "est_minutes": 15,
@@ -30,16 +44,44 @@
           "source": "engVid – Learn English with Rebecca",
           "duration_sec": 266
         }
+      },
+      {
+        "code": "pronoun_01",
+        "title": "Đại từ: chọn đúng dạng theo vị trí trong câu",
+        "est_minutes": 25,
+        "skills": [
+          "pronoun"
+        ],
+        "video": {
+          "provider": "youtube",
+          "id": "boxixZkx0WU",
+          "source": "engVid – Learn English with Rebecca",
+          "duration_sec": 925
+        }
       }
     ]
   },
   {
     "code": "verbs",
-    "title": "Động từ",
+    "title": "Động từ, Thì và Câu bị động (Part 5)",
     "lessons": [
       {
+        "code": "verb_sva_01",
+        "title": "Hòa hợp chủ ngữ và động từ: những bẫy chủ ngữ hay gặp",
+        "est_minutes": 21,
+        "skills": [
+          "verb_sva"
+        ],
+        "video": {
+          "provider": "youtube",
+          "id": "wq7RYyhwfBA",
+          "source": "engVid – Learn English with Rebecca",
+          "duration_sec": 658
+        }
+      },
+      {
         "code": "verb_tense_basic_01",
-        "title": "Bốn thì cơ bản và dấu hiệu thời gian",
+        "title": "Các thì trọng tâm trong TOEIC và dấu hiệu thời gian",
         "est_minutes": 22,
         "skills": [
           "verb_tense_basic"
@@ -49,6 +91,164 @@
           "id": "aUJO_0phvbw",
           "source": "engVid – Learn English with Rebecca",
           "duration_sec": 675
+        }
+      },
+      {
+        "code": "verb_passive_01",
+        "title": "Câu bị động: công thức be + V3 theo từng thì",
+        "est_minutes": 22,
+        "skills": [
+          "verb_passive"
+        ],
+        "video": {
+          "provider": "youtube",
+          "id": "C6pHfjH0Efg",
+          "source": "engVid – Adam's English Lessons",
+          "duration_sec": 698
+        }
+      },
+      {
+        "code": "verb_nonfinite_01",
+        "title": "Động từ nguyên mẫu (to-V), V-ing và phân từ rút gọn",
+        "est_minutes": 26,
+        "skills": [
+          "verb_nonfinite"
+        ],
+        "video": {
+          "provider": "youtube",
+          "id": "O0DsFTWlWRI",
+          "source": "engVid – English with Alex",
+          "duration_sec": 936
+        }
+      }
+    ]
+  },
+  {
+    "code": "clauses_connectors",
+    "title": "Giới từ, Liên từ và Mệnh đề (Part 5)",
+    "lessons": [
+      {
+        "code": "preposition_01",
+        "title": "Giới từ thời gian, nơi chốn và ngữ cảnh công sở",
+        "est_minutes": 17,
+        "skills": [
+          "preposition"
+        ],
+        "video": {
+          "provider": "youtube",
+          "id": "G01SFcou6P4",
+          "source": "engVid – Learn English with Rebecca",
+          "duration_sec": 421
+        }
+      },
+      {
+        "code": "conj_vs_prep_01",
+        "title": "Liên từ hay giới từ: nhìn cấu trúc phía sau chỗ trống",
+        "est_minutes": 20,
+        "skills": [
+          "conj_vs_prep"
+        ],
+        "video": {
+          "provider": "youtube",
+          "id": "UFuxlnUeGmg",
+          "source": "engVid – English with Emma",
+          "duration_sec": 573
+        }
+      },
+      {
+        "code": "relative_clause_01",
+        "title": "Mệnh đề quan hệ: who, whom, which, whose, where, that",
+        "est_minutes": 21,
+        "skills": [
+          "relative_clause"
+        ],
+        "video": {
+          "provider": "youtube",
+          "id": "Ht_Lb2djZ4o",
+          "source": "engVid – English with Alex",
+          "duration_sec": 651
+        }
+      },
+      {
+        "code": "comparative_01",
+        "title": "So sánh hơn, so sánh nhất và so sánh bằng",
+        "est_minutes": 24,
+        "skills": [
+          "comparative"
+        ],
+        "video": {
+          "provider": "youtube",
+          "id": "cpQbmdKkNFs",
+          "source": "engVid – Learn English with Rebecca",
+          "duration_sec": 832
+        }
+      }
+    ]
+  },
+  {
+    "code": "business_vocab",
+    "title": "Từ vựng thương mại và Cụm từ cố định (Part 5)",
+    "lessons": [
+      {
+        "code": "vocab_collocation_01",
+        "title": "Từ vựng thương mại và cụm từ cố định hay gặp trong Part 5",
+        "est_minutes": 34,
+        "skills": [
+          "vocab_collocation"
+        ],
+        "video": {
+          "provider": "youtube",
+          "id": "lvKA9rH_WlU",
+          "source": "engVid – ENGLISH with James",
+          "duration_sec": 1435
+        }
+      }
+    ]
+  },
+  {
+    "code": "reading_passages",
+    "title": "Hoàn thành đoạn văn và Đọc hiểu (Part 6 & Part 7)",
+    "lessons": [
+      {
+        "code": "p6_text_completion_01",
+        "title": "Part 6: đọc ngữ cảnh để điền từ, từ nối và câu hoàn chỉnh",
+        "est_minutes": 25,
+        "skills": [
+          "p6_text_completion"
+        ],
+        "video": {
+          "provider": "youtube",
+          "id": "7NZbbc_JzbI",
+          "source": "English Exam Essentials",
+          "duration_sec": 796
+        }
+      },
+      {
+        "code": "p7_single_passage_01",
+        "title": "Part 7 – Đọc hiểu đoạn đơn: chiến thuật đọc nhanh và 6 dạng câu hỏi",
+        "est_minutes": 38,
+        "skills": [
+          "p7_single_passage"
+        ],
+        "video": {
+          "provider": "youtube",
+          "id": "tg1LOFHRTa0",
+          "source": "English Exam Essentials",
+          "duration_sec": 1669
+        }
+      },
+      {
+        "code": "p7_double_passage_01",
+        "title": "Part 7 – Đọc hiểu đa đoạn: đối chiếu thông tin chéo giữa hai văn bản",
+        "est_minutes": 25,
+        "skills": [
+          "p7_double_passage"
+        ],
+        "video": {
+          "provider": "youtube",
+          "id": "HVD7h5VNT5A",
+          "source": "E2 TOEIC",
+          "duration_sec": 696
         }
       }
     ]

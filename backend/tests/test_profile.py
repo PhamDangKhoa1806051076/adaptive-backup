@@ -34,16 +34,21 @@ def _skill(profile, code):
     return next(s for s in profile["skills"] if s["skill"] == code)
 
 
-def test_empty_profile_says_no_data(client, auth, toeic):
+def test_empty_profile_says_no_data(client, db, auth, toeic):
     r = client.get(f"/profile?course_id={toeic.id}", headers=auth)
     assert r.status_code == 200
     p = r.json()
     assert p["profile_version"] == PROFILE_VERSION and p["goal"] is None
-    assert [s["skill"] for s in p["skills"]] == ["pos_noun", "pos_adverb", "verb_tense_basic"]
+    expected_skills = db.scalars(
+        select(Skill.code).where(Skill.course_id == toeic.id).order_by(Skill.position)
+    ).all()
+    assert len(expected_skills) == 16
+    assert [s["skill"] for s in p["skills"]] == expected_skills
     assert all(s["sample"] == "none" and s["correct_rate"] is None for s in p["skills"])
     assert all(lesson["state"] == "not_started" for lesson in p["lessons"])
     assert p["activity"]["sessions"]["total"] == 0
-    assert _skill(p, "pos_adverb")["prerequisites"] == []
+    assert _skill(p, "pos_noun")["prerequisites"] == []
+    assert _skill(p, "pos_adverb")["prerequisites"] == ["pos_adjective"]
 
 
 def test_profile_counts_real_answers_only(client, db, auth, toeic):
@@ -142,14 +147,17 @@ def test_sample_learners_show_their_patterns(db):
     now = datetime(2026, 11, 21, 5, 0, tzinfo=UTC)  # 12:00 giờ Việt Nam
     p = {k: build_profile(db, u.id, course.id, now=now) for k, u in users.items()}
 
-    assert all(s["correct_rate"] >= 0.75 for s in p["vung"]["skills"])
+    vung_practiced = [s for s in p["vung"]["skills"] if s["answers"] > 0]
+    assert len(vung_practiced) >= 3
+    assert all(s["correct_rate"] >= 0.75 for s in vung_practiced)
     assert p["doanmo"]["behavior"]["rapid_guess_rate"] >= 0.3
-    tense = _skill(p["saikhainiem"], "verb_tense_basic")
-    assert tense["correct_rate"] <= 0.35
+    third = _skill(p["saikhainiem"], "pos_adverb")
+    assert third["correct_rate"] <= 0.35
     assert _skill(p["saikhainiem"], "pos_noun")["correct_rate"] >= 0.75
+    assert _skill(p["saikhainiem"], "pos_adjective")["correct_rate"] >= 0.75
     # Cùng một kiểu bẫy: luôn chọn phương án sai đầu tiên của mỗi câu
-    assert tense["frequent_wrong_choices"]
-    for w in tense["frequent_wrong_choices"]:
+    assert third["frequent_wrong_choices"]
+    for w in third["frequent_wrong_choices"]:
         q = db.scalar(select(Question).where(Question.code == w["question"]))
         first_wrong = db.scalar(
             select(QuestionOption.label)
@@ -158,8 +166,8 @@ def test_sample_learners_show_their_patterns(db):
             .limit(1)
         )
         assert w["chosen"] == first_wrong
-    assert tense["repeated_wrong"]["questions"] >= 2
-    assert tense["repeated_wrong"]["same_choice"] == tense["repeated_wrong"]["questions"]
+    assert third["repeated_wrong"]["questions"] >= 2
+    assert third["repeated_wrong"]["same_choice"] == third["repeated_wrong"]["questions"]
     assert p["bodo"]["activity"]["sessions"]["abandon_rate"] >= 0.5
     assert p["xaonhang"]["behavior"]["focus_lost_per_session"] >= 0.5
     assert p["chamchac"]["behavior"]["median_answer_sec"] >= 45

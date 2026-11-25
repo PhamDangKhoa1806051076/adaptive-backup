@@ -239,7 +239,11 @@ def test_mastery_api_shows_latest_result_and_teacher_view(client, db, toeic, lea
     auth = _login(client, learner.email, simulate_learners.PASSWORD)
     r = client.get(f"/insights/mastery?course_id={toeic.id}", headers=auth).json()
     assert r["state"] == "ready" and not r["pending"]
-    assert [s["skill"] for s in r["skills"]] == ["pos_noun", "pos_adverb", "verb_tense_basic"]
+    expected_skills = db.scalars(
+        select(Skill.code).where(Skill.course_id == toeic.id).order_by(Skill.position)
+    ).all()
+    assert [s["skill"] for s in r["skills"]] == expected_skills
+    assert len(r["skills"]) == 16
     assert r["prediction"]["low"] <= r["prediction"]["high"]
     assert r["history"] == []
 
@@ -284,11 +288,19 @@ def test_mastery_prompt_subject_schema_and_names_with_numbers(db, toeic, learner
     sql = db.scalar(select(Course).where(Course.code == "sql"))
     run = _run(db, learner, toeic)
     data = mastery.build_input(db, run, NOW)
-    assert data["course"] == {"code": "toeic", "subject": toeic.title}
+    subject = toeic.config["ai"]["subject"]
+    assert data["course"] == {"code": "toeic", "subject": subject}
     assert "_fingerprint" in data
     msgs = mastery.messages(data)
-    assert toeic.title in msgs[0]["content"] and "<<" not in msgs[0]["content"]
+    assert subject in msgs[0]["content"] and "<<" not in msgs[0]["content"]
     assert "_fingerprint" not in msgs[1]["content"]
+
+    # Không khai báo subject riêng thì dùng tên khóa
+    toeic.config = {}
+    db.commit()
+    plain = mastery.build_input(db, run, NOW)
+    assert plain["course"] == {"code": "toeic", "subject": toeic.title}
+    assert toeic.title in mastery.messages(plain)[0]["content"]
 
     toeic.config = {"ai": {"subject": "Ngữ pháp Part 10"}}
     db.commit()
@@ -316,7 +328,7 @@ def test_mastery_keeps_prior_result_when_later_run_is_insufficient(client, db, t
 
     auth = _login(client, learner.email, simulate_learners.PASSWORD)
     r = client.get(f"/insights/mastery?course_id={toeic.id}", headers=auth).json()
-    assert r["state"] == "ready" and len(r["skills"]) == 3
+    assert r["state"] == "ready" and len(r["skills"]) == 16
 
 
 def test_eval_mastery_supports_fake_and_gate(db, toeic):  # noqa: F811
