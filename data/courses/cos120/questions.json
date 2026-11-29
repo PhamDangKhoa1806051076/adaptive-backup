@@ -1,0 +1,584 @@
+[
+  {
+    "code": "cos120_complexity_001",
+    "skill": "dsa_complexity",
+    "difficulty": 1,
+    "lesson": "cos120_big_o_01",
+    "content": "Một vòng lặp duyệt qua n phần tử của mảng, mỗi lần làm một phép so sánh. Độ phức tạp là gì?",
+    "options": [
+      {
+        "text": "O(n)",
+        "correct": true,
+        "rationale": "Số phép toán tăng tuyến tính theo n."
+      },
+      {
+        "text": "O(1)",
+        "correct": false,
+        "rationale": "O(1) là thời gian không phụ thuộc n; ở đây duyệt cả n phần tử.",
+        "error_code": "complexity_misread"
+      },
+      {
+        "text": "O(n²)",
+        "correct": false,
+        "rationale": "Chỉ có một vòng lặp, không lồng nhau.",
+        "error_code": "complexity_misread"
+      },
+      {
+        "text": "O(log n)",
+        "correct": false,
+        "rationale": "O(log n) khi mỗi bước loại bỏ một nửa dữ liệu, không phải duyệt hết.",
+        "error_code": "complexity_misread"
+      }
+    ],
+    "explanation": "Một vòng lặp chạy n lần, thân vòng O(1) → tổng O(n)."
+  },
+  {
+    "code": "cos120_complexity_002",
+    "skill": "dsa_complexity",
+    "difficulty": 2,
+    "lesson": "cos120_big_o_01",
+    "content": "Hai vòng lặp lồng nhau, vòng ngoài chạy n lần, vòng trong chạy n lần. Độ phức tạp là gì?",
+    "options": [
+      {
+        "text": "O(2n)",
+        "correct": false,
+        "rationale": "2n là khi hai vòng nối tiếp nhau, không phải lồng nhau (và vẫn rút gọn thành O(n)).",
+        "error_code": "complexity_misread"
+      },
+      {
+        "text": "O(n²)",
+        "correct": true,
+        "rationale": "Mỗi lần của vòng ngoài, vòng trong chạy n lần: n · n phép toán."
+      },
+      {
+        "text": "O(n)",
+        "correct": false,
+        "rationale": "Đã bỏ sót vòng lặp bên trong.",
+        "error_code": "complexity_misread"
+      },
+      {
+        "text": "O(n log n)",
+        "correct": false,
+        "rationale": "Vòng trong chạy n lần chứ không phải log n lần.",
+        "error_code": "complexity_misread"
+      }
+    ],
+    "explanation": "Vòng lặp lồng nhau thì nhân số lần lặp; nối tiếp nhau thì cộng."
+  },
+  {
+    "code": "cos120_complexity_003",
+    "skill": "dsa_complexity",
+    "difficulty": 1,
+    "content": "Truy cập phần tử `a[500]` của một mảng có 1.000.000 phần tử tốn thời gian bao nhiêu?",
+    "options": [
+      {
+        "text": "O(n)",
+        "correct": false,
+        "rationale": "Không cần duyệt từ đầu; đó là cách của danh sách liên kết.",
+        "error_code": "pointer_logic"
+      },
+      {
+        "text": "O(500)",
+        "correct": false,
+        "rationale": "Big-O không ghi hằng số cụ thể; và chi phí không phụ thuộc vị trí.",
+        "error_code": "complexity_misread"
+      },
+      {
+        "text": "O(1)",
+        "correct": true,
+        "rationale": "Mảng nằm liên tiếp trong bộ nhớ; địa chỉ phần tử tính trực tiếp từ chỉ số."
+      },
+      {
+        "text": "O(log n)",
+        "correct": false,
+        "rationale": "Không có bước chia đôi nào khi truy cập theo chỉ số.",
+        "error_code": "complexity_misread"
+      }
+    ],
+    "explanation": "Truy cập ngẫu nhiên theo chỉ số là thế mạnh của mảng: O(1)."
+  },
+  {
+    "code": "cos120_complexity_004",
+    "skill": "dsa_complexity",
+    "difficulty": 2,
+    "content": "Rút gọn `T(n) = 3n² + 100n + 5000` theo Big-O.",
+    "options": [
+      {
+        "text": "O(3n²)",
+        "correct": false,
+        "rationale": "Big-O bỏ hằng số nhân.",
+        "error_code": "complexity_misread"
+      },
+      {
+        "text": "O(5000)",
+        "correct": false,
+        "rationale": "Hằng số lớn không quyết định tốc độ tăng khi n lớn.",
+        "error_code": "complexity_misread"
+      },
+      {
+        "text": "O(n² + n)",
+        "correct": false,
+        "rationale": "Bậc thấp n bị bỏ vì n² tăng nhanh hơn nhiều.",
+        "error_code": "complexity_misread"
+      },
+      {
+        "text": "O(n²)",
+        "correct": true,
+        "rationale": "Khi n lớn, bậc cao nhất n² áp đảo; bỏ hằng số 3 và các bậc thấp."
+      }
+    ],
+    "explanation": "Quy tắc: giữ số hạng tăng nhanh nhất, bỏ hệ số."
+  },
+  {
+    "code": "cos120_complexity_005",
+    "skill": "dsa_complexity",
+    "difficulty": 2,
+    "content": "Chèn một phần tử vào **giữa** mảng có n phần tử (giữ nguyên thứ tự) tốn bao nhiêu?",
+    "options": [
+      {
+        "text": "O(n)",
+        "correct": true,
+        "rationale": "Phải dời khoảng n/2 phần tử phía sau sang phải một ô."
+      },
+      {
+        "text": "O(1)",
+        "correct": false,
+        "rationale": "Chỉ thêm ở cuối (khi còn chỗ) mới là O(1).",
+        "error_code": "pointer_logic"
+      },
+      {
+        "text": "O(log n)",
+        "correct": false,
+        "rationale": "Không có bước chia đôi; chi phí nằm ở việc dời phần tử.",
+        "error_code": "complexity_misread"
+      },
+      {
+        "text": "O(n²)",
+        "correct": false,
+        "rationale": "Mỗi phần tử chỉ dời một lần.",
+        "error_code": "complexity_misread"
+      }
+    ],
+    "explanation": "Mảng mạnh ở truy cập, yếu ở chèn/xoá giữa. Danh sách liên kết thì ngược lại."
+  },
+  {
+    "code": "cos120_complexity_006",
+    "skill": "dsa_complexity",
+    "difficulty": 3,
+    "content": "Vòng lặp sau có độ phức tạp gì?\n\n```python\ni = 1\nwhile i < n:\n    i = i * 2\n```",
+    "options": [
+      {
+        "text": "O(n)",
+        "correct": false,
+        "rationale": "i không tăng 1 mỗi vòng mà nhân đôi.",
+        "error_code": "complexity_misread"
+      },
+      {
+        "text": "O(log n)",
+        "correct": true,
+        "rationale": "i nhân đôi mỗi vòng: 1, 2, 4, ... nên chỉ cần khoảng log₂ n vòng để vượt n."
+      },
+      {
+        "text": "O(n/2)",
+        "correct": false,
+        "rationale": "Nhân đôi khác với tăng bước 2; và Big-O bỏ hằng số.",
+        "error_code": "complexity_misread"
+      },
+      {
+        "text": "O(1)",
+        "correct": false,
+        "rationale": "Số vòng vẫn tăng theo n, chỉ là tăng rất chậm.",
+        "error_code": "complexity_misread"
+      }
+    ],
+    "explanation": "Biến tăng/giảm theo cấp số nhân → số vòng là log n."
+  },
+  {
+    "code": "cos120_linear_001",
+    "skill": "dsa_linear",
+    "difficulty": 1,
+    "lesson": "cos120_linear_01",
+    "content": "Đẩy lần lượt 1, 2, 3 vào một Stack rồi pop một lần. Phần tử được lấy ra là gì?",
+    "options": [
+      {
+        "text": "1",
+        "correct": false,
+        "rationale": "Lấy phần tử vào đầu tiên là cách của Queue (FIFO).",
+        "error_code": "lifo_fifo_mix"
+      },
+      {
+        "text": "2",
+        "correct": false,
+        "rationale": "pop lấy phần tử ở đỉnh, tức phần tử vừa push cuối cùng.",
+        "error_code": "lifo_fifo_mix"
+      },
+      {
+        "text": "3",
+        "correct": true,
+        "rationale": "Stack là LIFO: vào sau ra trước."
+      },
+      {
+        "text": "Cả 1, 2, 3",
+        "correct": false,
+        "rationale": "Mỗi lần pop chỉ lấy một phần tử.",
+        "error_code": "pointer_logic"
+      }
+    ],
+    "explanation": "Stack như chồng đĩa: đĩa đặt sau cùng nằm trên cùng và được lấy đầu tiên."
+  },
+  {
+    "code": "cos120_linear_002",
+    "skill": "dsa_linear",
+    "difficulty": 2,
+    "lesson": "cos120_linear_01",
+    "content": "Muốn thêm một nút mới vào **đầu** danh sách liên kết đơn có con trỏ `head`, thứ tự thao tác đúng là gì?",
+    "options": [
+      {
+        "text": "head = moi; moi.next = head",
+        "correct": false,
+        "rationale": "head đã trỏ tới moi nên moi.next = head tạo vòng tự trỏ, mất cả danh sách cũ.",
+        "error_code": "pointer_logic"
+      },
+      {
+        "text": "head.next = moi",
+        "correct": false,
+        "rationale": "Đây là chèn vào sau nút đầu, và còn làm mất phần còn lại của danh sách.",
+        "error_code": "pointer_logic"
+      },
+      {
+        "text": "Dời mọi nút sang phải rồi đặt moi ở đầu",
+        "correct": false,
+        "rationale": "Danh sách liên kết không cần dời phần tử như mảng.",
+        "error_code": "pointer_logic"
+      },
+      {
+        "text": "moi.next = head; head = moi",
+        "correct": true,
+        "rationale": "Nối nút mới vào danh sách cũ trước, rồi mới dời head."
+      }
+    ],
+    "explanation": "Thêm đầu danh sách liên kết là O(1), nhưng phải nối next trước khi đổi head."
+  },
+  {
+    "code": "cos120_linear_003",
+    "skill": "dsa_linear",
+    "difficulty": 1,
+    "content": "Bài toán nào hợp với Queue (hàng đợi) nhất?",
+    "options": [
+      {
+        "text": "Xếp lượt in cho các tài liệu gửi tới máy in",
+        "correct": true,
+        "rationale": "Tài liệu gửi trước được in trước: FIFO."
+      },
+      {
+        "text": "Nút Hoàn tác (Undo) trong trình soạn thảo",
+        "correct": false,
+        "rationale": "Undo lấy thao tác gần nhất trước: đó là Stack.",
+        "error_code": "lifo_fifo_mix"
+      },
+      {
+        "text": "Kiểm tra cặp ngoặc trong biểu thức",
+        "correct": false,
+        "rationale": "Ngoặc mở gần nhất phải khớp trước: dùng Stack.",
+        "error_code": "lifo_fifo_mix"
+      },
+      {
+        "text": "Nút Back của trình duyệt",
+        "correct": false,
+        "rationale": "Quay lại trang vừa xem gần nhất: Stack.",
+        "error_code": "lifo_fifo_mix"
+      }
+    ],
+    "explanation": "Queue: ai đến trước phục vụ trước. Stack: việc gần nhất xử lý trước."
+  },
+  {
+    "code": "cos120_linear_004",
+    "skill": "dsa_linear",
+    "difficulty": 2,
+    "content": "Lấy phần tử thứ k trong danh sách liên kết đơn n phần tử tốn bao nhiêu?",
+    "options": [
+      {
+        "text": "O(1)",
+        "correct": false,
+        "rationale": "Chỉ mảng mới tính được địa chỉ trực tiếp từ chỉ số.",
+        "error_code": "pointer_logic"
+      },
+      {
+        "text": "O(k), xấu nhất O(n)",
+        "correct": true,
+        "rationale": "Phải đi lần theo next từ head qua k nút."
+      },
+      {
+        "text": "O(log n)",
+        "correct": false,
+        "rationale": "Danh sách liên kết không cho nhảy tới giữa để chia đôi.",
+        "error_code": "complexity_misread"
+      },
+      {
+        "text": "O(n²)",
+        "correct": false,
+        "rationale": "Mỗi nút chỉ đi qua một lần.",
+        "error_code": "complexity_misread"
+      }
+    ],
+    "explanation": "Đổi lại cho việc thêm/xoá đầu O(1), danh sách liên kết mất khả năng truy cập theo chỉ số."
+  },
+  {
+    "code": "cos120_linear_005",
+    "skill": "dsa_linear",
+    "difficulty": 2,
+    "content": "Queue rỗng, thực hiện: enqueue(A), enqueue(B), dequeue(), enqueue(C), dequeue(). Phần tử còn lại là gì?",
+    "options": [
+      {
+        "text": "A",
+        "correct": false,
+        "rationale": "A vào đầu tiên nên ra đầu tiên.",
+        "error_code": "lifo_fifo_mix"
+      },
+      {
+        "text": "B",
+        "correct": false,
+        "rationale": "B đứng trước C trong hàng nên đã ra ở lần dequeue thứ hai.",
+        "error_code": "lifo_fifo_mix"
+      },
+      {
+        "text": "C",
+        "correct": true,
+        "rationale": "Lần dequeue đầu lấy A, lần thứ hai lấy B, chỉ còn C."
+      },
+      {
+        "text": "Hàng đợi rỗng",
+        "correct": false,
+        "rationale": "Có 3 lần thêm và 2 lần lấy nên còn đúng một phần tử.",
+        "error_code": "pointer_logic"
+      }
+    ],
+    "explanation": "Lần theo hàng đợi: [A] → [A,B] → [B] → [B,C] → [C]."
+  },
+  {
+    "code": "cos120_linear_006",
+    "skill": "dsa_linear",
+    "difficulty": 3,
+    "content": "Dùng Stack kiểm tra chuỗi ngoặc `( [ ) ]`. Kết quả và lý do nào đúng?",
+    "options": [
+      {
+        "text": "Hợp lệ vì có đủ 2 mở, 2 đóng",
+        "correct": false,
+        "rationale": "Đếm số lượng không đủ; thứ tự lồng nhau mới quyết định.",
+        "error_code": "lifo_fifo_mix"
+      },
+      {
+        "text": "Hợp lệ vì '(' khớp với ')' ở vị trí thứ 3",
+        "correct": false,
+        "rationale": "Phải so với ngoặc mở gần nhất chưa đóng, không phải ngoặc mở đầu tiên.",
+        "error_code": "lifo_fifo_mix"
+      },
+      {
+        "text": "Không hợp lệ vì Stack chỉ chứa được một loại ngoặc",
+        "correct": false,
+        "rationale": "Stack chứa được mọi ký tự ngoặc mở.",
+        "error_code": "pointer_logic"
+      },
+      {
+        "text": "Không hợp lệ: gặp ')' khi đỉnh Stack là '['",
+        "correct": true,
+        "rationale": "Ngoặc đóng phải khớp với ngoặc mở GẦN NHẤT, nằm ở đỉnh Stack."
+      }
+    ],
+    "explanation": "Thuật toán: gặp ngoặc mở thì push; gặp ngoặc đóng thì pop và so khớp loại; cuối cùng Stack phải rỗng."
+  },
+  {
+    "code": "cos120_search_tree_001",
+    "skill": "dsa_search_tree",
+    "difficulty": 1,
+    "lesson": "cos120_tree_sort_01",
+    "content": "Điều kiện bắt buộc để dùng tìm kiếm nhị phân trên mảng là gì?",
+    "options": [
+      {
+        "text": "Mảng đã được sắp xếp",
+        "correct": true,
+        "rationale": "Chỉ khi có thứ tự mới biết phải bỏ nửa trái hay nửa phải."
+      },
+      {
+        "text": "Mảng có số phần tử chẵn",
+        "correct": false,
+        "rationale": "Số phần tử chẵn hay lẻ không quan trọng.",
+        "error_code": "binary_search_cond"
+      },
+      {
+        "text": "Mảng không có phần tử trùng",
+        "correct": false,
+        "rationale": "Phần tử trùng vẫn tìm được, chỉ cần mảng có thứ tự.",
+        "error_code": "binary_search_cond"
+      },
+      {
+        "text": "Mảng có ít hơn 1000 phần tử",
+        "correct": false,
+        "rationale": "Tìm kiếm nhị phân càng có lợi khi mảng càng lớn.",
+        "error_code": "binary_search_cond"
+      }
+    ],
+    "explanation": "Tìm kiếm nhị phân dựa vào thứ tự: so với phần tử giữa rồi loại một nửa."
+  },
+  {
+    "code": "cos120_search_tree_002",
+    "skill": "dsa_search_tree",
+    "difficulty": 2,
+    "lesson": "cos120_tree_sort_01",
+    "content": "Chèn lần lượt 50, 30, 70, 20, 40 vào cây BST rỗng. Duyệt trung thứ tự (in-order) cho dãy nào?",
+    "options": [
+      {
+        "text": "50, 30, 20, 40, 70",
+        "correct": false,
+        "rationale": "Đây là duyệt tiền thứ tự (pre-order): gốc → trái → phải.",
+        "error_code": "bst_order_error"
+      },
+      {
+        "text": "20, 30, 40, 50, 70",
+        "correct": true,
+        "rationale": "In-order duyệt trái → gốc → phải nên luôn cho dãy tăng dần trên BST."
+      },
+      {
+        "text": "20, 40, 30, 70, 50",
+        "correct": false,
+        "rationale": "Đây là duyệt hậu thứ tự (post-order): trái → phải → gốc.",
+        "error_code": "bst_order_error"
+      },
+      {
+        "text": "50, 30, 70, 20, 40",
+        "correct": false,
+        "rationale": "Đây chỉ là thứ tự chèn (cũng là duyệt theo tầng), không phải in-order.",
+        "error_code": "bst_order_error"
+      }
+    ],
+    "explanation": "Tính chất quan trọng: in-order của BST là dãy đã sắp xếp tăng dần."
+  },
+  {
+    "code": "cos120_search_tree_003",
+    "skill": "dsa_search_tree",
+    "difficulty": 1,
+    "content": "Trong cây tìm kiếm nhị phân, mọi nút ở cây con **trái** của một nút X thỏa điều kiện gì?",
+    "options": [
+      {
+        "text": "Lớn hơn X",
+        "correct": false,
+        "rationale": "Đó là cây con phải.",
+        "error_code": "bst_order_error"
+      },
+      {
+        "text": "Chỉ cần con trái trực tiếp nhỏ hơn X",
+        "correct": false,
+        "rationale": "Quy tắc áp dụng cho TOÀN BỘ cây con trái, không riêng con trực tiếp.",
+        "error_code": "bst_order_error"
+      },
+      {
+        "text": "Nhỏ hơn X",
+        "correct": true,
+        "rationale": "Quy tắc BST: trái nhỏ hơn, phải lớn hơn."
+      },
+      {
+        "text": "Không có ràng buộc gì",
+        "correct": false,
+        "rationale": "Không có ràng buộc thì không tìm kiếm nhanh được.",
+        "error_code": "bst_order_error"
+      }
+    ],
+    "explanation": "Nhờ quy tắc này, tìm kiếm chỉ cần đi một nhánh từ gốc xuống."
+  },
+  {
+    "code": "cos120_search_tree_004",
+    "skill": "dsa_search_tree",
+    "difficulty": 2,
+    "content": "Tìm kiếm nhị phân trên mảng đã sắp xếp 1.000.000 phần tử cần tối đa khoảng bao nhiêu lần so sánh?",
+    "options": [
+      {
+        "text": "Khoảng 500.000",
+        "correct": false,
+        "rationale": "Đó là trung bình của tìm tuần tự, không phải tìm nhị phân.",
+        "error_code": "complexity_misread"
+      },
+      {
+        "text": "Khoảng 1.000",
+        "correct": false,
+        "rationale": "1.000 là căn bậc hai của n, không liên quan tới chia đôi.",
+        "error_code": "complexity_misread"
+      },
+      {
+        "text": "Khoảng 1.000.000",
+        "correct": false,
+        "rationale": "Đó là xấu nhất của tìm tuần tự.",
+        "error_code": "complexity_misread"
+      },
+      {
+        "text": "Khoảng 20",
+        "correct": true,
+        "rationale": "2^20 ≈ 1.048.576 nên chia đôi khoảng 20 lần là còn 1 phần tử."
+      }
+    ],
+    "explanation": "Tìm kiếm nhị phân là O(log n): mỗi lần so sánh loại một nửa."
+  },
+  {
+    "code": "cos120_search_tree_005",
+    "skill": "dsa_search_tree",
+    "difficulty": 2,
+    "content": "Thuật toán sắp xếp nào có độ phức tạp O(n log n) trong mọi trường hợp?",
+    "options": [
+      {
+        "text": "Sắp xếp trộn (merge sort)",
+        "correct": true,
+        "rationale": "Luôn chia đôi (log n tầng) và trộn mỗi tầng O(n)."
+      },
+      {
+        "text": "Sắp xếp nổi bọt (bubble sort)",
+        "correct": false,
+        "rationale": "Nổi bọt là O(n²) ở trường hợp trung bình và xấu nhất.",
+        "error_code": "complexity_misread"
+      },
+      {
+        "text": "Sắp xếp chèn (insertion sort)",
+        "correct": false,
+        "rationale": "Chèn là O(n²) khi mảng đảo ngược; chỉ O(n) khi gần như đã sắp.",
+        "error_code": "complexity_misread"
+      },
+      {
+        "text": "Sắp xếp nhanh (quick sort)",
+        "correct": false,
+        "rationale": "Quick sort trung bình O(n log n) nhưng xấu nhất O(n²) khi chọn chốt tệ.",
+        "error_code": "complexity_misread"
+      }
+    ],
+    "explanation": "Merge sort ổn định O(n log n) nhưng tốn thêm bộ nhớ O(n) để trộn."
+  },
+  {
+    "code": "cos120_search_tree_006",
+    "skill": "dsa_search_tree",
+    "difficulty": 3,
+    "content": "Tìm kiếm nhị phân với `lo = 0, hi = n - 1`, giữa là `mid`. Khi `a[mid] < x`, cập nhật đúng là gì?",
+    "options": [
+      {
+        "text": "lo = mid",
+        "correct": false,
+        "rationale": "Không loại a[mid] có thể làm vòng lặp kẹt mãi khi lo và hi kề nhau.",
+        "error_code": "binary_search_cond"
+      },
+      {
+        "text": "lo = mid + 1",
+        "correct": true,
+        "rationale": "x lớn hơn a[mid] nên chỉ còn nửa phải, và a[mid] đã loại được."
+      },
+      {
+        "text": "hi = mid - 1",
+        "correct": false,
+        "rationale": "Đó là trường hợp a[mid] > x (tìm ở nửa trái).",
+        "error_code": "binary_search_cond"
+      },
+      {
+        "text": "hi = mid + 1",
+        "correct": false,
+        "rationale": "Mở rộng biên phải là đi sai hướng.",
+        "error_code": "binary_search_cond"
+      }
+    ],
+    "explanation": "Vòng lặp chạy khi lo <= hi; a[mid] < x thì lo = mid + 1, a[mid] > x thì hi = mid - 1."
+  }
+]

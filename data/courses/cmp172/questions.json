@@ -1,0 +1,584 @@
+[
+  {
+    "code": "cmp172_layers_001",
+    "skill": "net_layers",
+    "difficulty": 1,
+    "lesson": "cmp172_osi_tcpip_01",
+    "content": "Địa chỉ IP thuộc tầng nào trong mô hình OSI?",
+    "options": [
+      {
+        "text": "Tầng 3 – Mạng (Network)",
+        "correct": true,
+        "rationale": "Tầng mạng đánh địa chỉ logic (IP) và định tuyến giữa các mạng."
+      },
+      {
+        "text": "Tầng 2 – Liên kết dữ liệu",
+        "correct": false,
+        "rationale": "Tầng 2 dùng địa chỉ MAC trong một mạng cục bộ.",
+        "error_code": "layer_confusion"
+      },
+      {
+        "text": "Tầng 4 – Giao vận",
+        "correct": false,
+        "rationale": "Tầng 4 dùng số cổng (port) để phân biệt ứng dụng.",
+        "error_code": "layer_confusion"
+      },
+      {
+        "text": "Tầng 7 – Ứng dụng",
+        "correct": false,
+        "rationale": "Tầng ứng dụng là HTTP, DNS...; không đánh địa chỉ máy.",
+        "error_code": "layer_confusion"
+      }
+    ],
+    "explanation": "MAC – tầng 2, IP – tầng 3, port – tầng 4."
+  },
+  {
+    "code": "cmp172_layers_002",
+    "skill": "net_layers",
+    "difficulty": 2,
+    "lesson": "cmp172_osi_tcpip_01",
+    "content": "Khi dữ liệu đi **xuống** các tầng ở máy gửi, điều gì xảy ra?",
+    "options": [
+      {
+        "text": "Mỗi tầng gỡ bỏ header",
+        "correct": false,
+        "rationale": "Gỡ header (mở gói) xảy ra ở máy NHẬN khi dữ liệu đi lên.",
+        "error_code": "layer_confusion"
+      },
+      {
+        "text": "Mỗi tầng thêm header của mình (đóng gói)",
+        "correct": true,
+        "rationale": "Segment → packet → frame: mỗi tầng bọc thêm thông tin điều khiển."
+      },
+      {
+        "text": "Dữ liệu được mã hóa ở mọi tầng",
+        "correct": false,
+        "rationale": "Mã hóa chỉ xảy ra khi có giao thức bảo mật như TLS, không phải ở mọi tầng.",
+        "error_code": "layer_confusion"
+      },
+      {
+        "text": "Dữ liệu giữ nguyên, chỉ đổi tên gọi",
+        "correct": false,
+        "rationale": "Dữ liệu thực sự được bọc thêm header ở mỗi tầng.",
+        "error_code": "layer_confusion"
+      }
+    ],
+    "explanation": "Đóng gói (encapsulation) ở bên gửi, mở gói (decapsulation) ở bên nhận."
+  },
+  {
+    "code": "cmp172_layers_003",
+    "skill": "net_layers",
+    "difficulty": 1,
+    "content": "Mô hình TCP/IP có bao nhiêu tầng (theo cách chia phổ biến)?",
+    "options": [
+      {
+        "text": "7 tầng",
+        "correct": false,
+        "rationale": "7 tầng là mô hình OSI.",
+        "error_code": "layer_confusion"
+      },
+      {
+        "text": "5 tầng",
+        "correct": false,
+        "rationale": "Một số giáo trình tách tầng truy cập mạng thành 2, nhưng cách chia chuẩn là 4.",
+        "error_code": "layer_confusion"
+      },
+      {
+        "text": "4 tầng",
+        "correct": true,
+        "rationale": "Truy cập mạng, Internet, Giao vận, Ứng dụng."
+      },
+      {
+        "text": "3 tầng",
+        "correct": false,
+        "rationale": "Thiếu tầng; TCP/IP gồm 4 tầng.",
+        "error_code": "layer_confusion"
+      }
+    ],
+    "explanation": "Tầng Ứng dụng của TCP/IP gộp 3 tầng trên cùng của OSI (Phiên, Trình diễn, Ứng dụng)."
+  },
+  {
+    "code": "cmp172_layers_004",
+    "skill": "net_layers",
+    "difficulty": 2,
+    "content": "Thiết bị nào chuyển tiếp dữ liệu giữa các máy trong cùng mạng LAN dựa trên **địa chỉ MAC**?",
+    "options": [
+      {
+        "text": "Router",
+        "correct": false,
+        "rationale": "Router làm việc ở tầng 3, định tuyến giữa các mạng theo IP.",
+        "error_code": "layer_confusion"
+      },
+      {
+        "text": "Hub",
+        "correct": false,
+        "rationale": "Hub ở tầng 1, phát mọi tín hiệu ra mọi cổng, không đọc MAC.",
+        "error_code": "layer_confusion"
+      },
+      {
+        "text": "Máy chủ DNS",
+        "correct": false,
+        "rationale": "DNS là dịch vụ tầng ứng dụng, không chuyển tiếp frame.",
+        "error_code": "layer_confusion"
+      },
+      {
+        "text": "Switch",
+        "correct": true,
+        "rationale": "Switch làm việc ở tầng 2, học và chuyển frame theo MAC."
+      }
+    ],
+    "explanation": "Hub – tầng 1, Switch – tầng 2, Router – tầng 3."
+  },
+  {
+    "code": "cmp172_layers_005",
+    "skill": "net_layers",
+    "difficulty": 2,
+    "content": "Đơn vị dữ liệu ở tầng Giao vận khi dùng TCP gọi là gì?",
+    "options": [
+      {
+        "text": "Segment",
+        "correct": true,
+        "rationale": "Tầng 4 (TCP) gọi đơn vị dữ liệu là segment."
+      },
+      {
+        "text": "Frame",
+        "correct": false,
+        "rationale": "Frame là đơn vị ở tầng 2.",
+        "error_code": "layer_confusion"
+      },
+      {
+        "text": "Packet",
+        "correct": false,
+        "rationale": "Packet là đơn vị ở tầng 3.",
+        "error_code": "layer_confusion"
+      },
+      {
+        "text": "Bit",
+        "correct": false,
+        "rationale": "Bit là đơn vị ở tầng 1 – Vật lý.",
+        "error_code": "layer_confusion"
+      }
+    ],
+    "explanation": "Thứ tự từ trên xuống: data → segment → packet → frame → bit."
+  },
+  {
+    "code": "cmp172_layers_006",
+    "skill": "net_layers",
+    "difficulty": 3,
+    "content": "Gói tin đi từ máy A ở mạng 1 qua router sang máy B ở mạng 2. Trường nào thường **thay đổi** khi qua router?",
+    "options": [
+      {
+        "text": "Địa chỉ IP nguồn và đích",
+        "correct": false,
+        "rationale": "IP nguồn/đích giữ nguyên suốt đường đi (trừ khi có NAT).",
+        "error_code": "layer_confusion"
+      },
+      {
+        "text": "Địa chỉ MAC nguồn và đích trong frame",
+        "correct": true,
+        "rationale": "Router mở frame, chọn đường theo IP rồi đóng frame mới với MAC của chặng kế tiếp."
+      },
+      {
+        "text": "Số cổng ứng dụng",
+        "correct": false,
+        "rationale": "Router thường không đọc hay sửa tầng 4 (trừ NAT).",
+        "error_code": "port_protocol_mix"
+      },
+      {
+        "text": "Nội dung dữ liệu ứng dụng",
+        "correct": false,
+        "rationale": "Router không sửa dữ liệu tầng ứng dụng.",
+        "error_code": "layer_confusion"
+      }
+    ],
+    "explanation": "IP là địa chỉ đầu – cuối; MAC chỉ có nghĩa trên từng chặng."
+  },
+  {
+    "code": "cmp172_ip_subnet_001",
+    "skill": "net_ip_subnet",
+    "difficulty": 1,
+    "lesson": "cmp172_ip_subnet_01",
+    "content": "Ký hiệu `/24` tương ứng với subnet mask nào?",
+    "options": [
+      {
+        "text": "255.255.0.0",
+        "correct": false,
+        "rationale": "Đó là /16.",
+        "error_code": "subnet_calc_error"
+      },
+      {
+        "text": "255.255.255.255",
+        "correct": false,
+        "rationale": "Đó là /32, chỉ một địa chỉ.",
+        "error_code": "subnet_calc_error"
+      },
+      {
+        "text": "255.255.255.0",
+        "correct": true,
+        "rationale": "/24 nghĩa là 24 bit đầu là phần mạng: ba octet 255."
+      },
+      {
+        "text": "255.255.255.24",
+        "correct": false,
+        "rationale": "/24 là số bit mạng, không phải giá trị octet cuối.",
+        "error_code": "subnet_calc_error"
+      }
+    ],
+    "explanation": "/n là số bit 1 liên tiếp trong mask: /8 = 255.0.0.0, /16 = 255.255.0.0, /24 = 255.255.255.0."
+  },
+  {
+    "code": "cmp172_ip_subnet_002",
+    "skill": "net_ip_subnet",
+    "difficulty": 2,
+    "lesson": "cmp172_ip_subnet_01",
+    "content": "Mạng `192.168.1.0/26` có bao nhiêu địa chỉ host dùng được?",
+    "options": [
+      {
+        "text": "64",
+        "correct": false,
+        "rationale": "Chưa trừ địa chỉ mạng và địa chỉ broadcast.",
+        "error_code": "subnet_calc_error"
+      },
+      {
+        "text": "254",
+        "correct": false,
+        "rationale": "254 là số host của /24.",
+        "error_code": "subnet_calc_error"
+      },
+      {
+        "text": "26",
+        "correct": false,
+        "rationale": "26 là số bit phần mạng, không phải số host.",
+        "error_code": "subnet_calc_error"
+      },
+      {
+        "text": "62",
+        "correct": true,
+        "rationale": "Phần host 32 - 26 = 6 bit: 2^6 = 64, trừ địa chỉ mạng và broadcast còn 62."
+      }
+    ],
+    "explanation": "Số host = 2^(32 - n) - 2."
+  },
+  {
+    "code": "cmp172_ip_subnet_003",
+    "skill": "net_ip_subnet",
+    "difficulty": 1,
+    "content": "Địa chỉ nào là địa chỉ IP **riêng** (private), không định tuyến trên Internet?",
+    "options": [
+      {
+        "text": "192.168.10.5",
+        "correct": true,
+        "rationale": "192.168.0.0/16 là dải riêng dùng trong mạng nội bộ."
+      },
+      {
+        "text": "8.8.8.8",
+        "correct": false,
+        "rationale": "8.8.8.8 là địa chỉ công cộng (DNS của Google).",
+        "error_code": "subnet_calc_error"
+      },
+      {
+        "text": "172.32.0.1",
+        "correct": false,
+        "rationale": "Dải riêng là 172.16.0.0 – 172.31.255.255; 172.32 nằm ngoài.",
+        "error_code": "subnet_calc_error"
+      },
+      {
+        "text": "11.0.0.1",
+        "correct": false,
+        "rationale": "Dải riêng là 10.0.0.0/8; 11.x là địa chỉ công cộng.",
+        "error_code": "subnet_calc_error"
+      }
+    ],
+    "explanation": "Ba dải riêng: 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16."
+  },
+  {
+    "code": "cmp172_ip_subnet_004",
+    "skill": "net_ip_subnet",
+    "difficulty": 2,
+    "content": "Máy có IP `10.0.5.130/25`. Địa chỉ mạng của nó là gì?",
+    "options": [
+      {
+        "text": "10.0.5.0",
+        "correct": false,
+        "rationale": "10.0.5.0 là địa chỉ mạng nếu prefix là /24.",
+        "error_code": "subnet_calc_error"
+      },
+      {
+        "text": "10.0.5.128",
+        "correct": true,
+        "rationale": "/25 chia octet cuối thành 2 khối 0–127 và 128–255; 130 thuộc khối 128."
+      },
+      {
+        "text": "10.0.0.0",
+        "correct": false,
+        "rationale": "Đó là mạng /16 hoặc /8, không phải /25.",
+        "error_code": "subnet_calc_error"
+      },
+      {
+        "text": "10.0.5.255",
+        "correct": false,
+        "rationale": "10.0.5.255 là địa chỉ broadcast của khối 128–255.",
+        "error_code": "subnet_calc_error"
+      }
+    ],
+    "explanation": "Địa chỉ mạng = IP AND mask. Mask /25 = 255.255.255.128."
+  },
+  {
+    "code": "cmp172_ip_subnet_005",
+    "skill": "net_ip_subnet",
+    "difficulty": 2,
+    "content": "Máy tính ping được máy khác cùng mạng LAN nhưng không ra được Internet. Cấu hình nào nên kiểm tra **đầu tiên**?",
+    "options": [
+      {
+        "text": "Địa chỉ MAC của card mạng",
+        "correct": false,
+        "rationale": "MAC đúng nên mới liên lạc được trong LAN.",
+        "error_code": "layer_confusion"
+      },
+      {
+        "text": "Số cổng 443",
+        "correct": false,
+        "rationale": "Ping không dùng cổng; và lỗi này không phải do cổng ứng dụng.",
+        "error_code": "port_protocol_mix"
+      },
+      {
+        "text": "Default gateway",
+        "correct": true,
+        "rationale": "Gói tin tới mạng khác phải gửi qua gateway (router); sai gateway thì chỉ liên lạc được trong LAN."
+      },
+      {
+        "text": "Subnet mask phải là /32",
+        "correct": false,
+        "rationale": "/32 chỉ có một địa chỉ, máy sẽ không thấy mạng LAN.",
+        "error_code": "subnet_calc_error"
+      }
+    ],
+    "explanation": "Cùng mạng: gửi thẳng. Khác mạng: gửi cho default gateway."
+  },
+  {
+    "code": "cmp172_ip_subnet_006",
+    "skill": "net_ip_subnet",
+    "difficulty": 3,
+    "content": "Bảng định tuyến có hai dòng `10.0.0.0/8 → R1` và `10.1.2.0/24 → R2`. Gói tin tới `10.1.2.9` đi về đâu?",
+    "options": [
+      {
+        "text": "R1, vì dòng /8 nằm trước",
+        "correct": false,
+        "rationale": "Thứ tự dòng không quyết định; độ dài tiền tố khớp mới quyết định.",
+        "error_code": "subnet_calc_error"
+      },
+      {
+        "text": "Cả R1 và R2",
+        "correct": false,
+        "rationale": "Mỗi gói tin chỉ đi một chặng kế tiếp.",
+        "error_code": "subnet_calc_error"
+      },
+      {
+        "text": "Bị loại bỏ vì có hai tuyến khớp",
+        "correct": false,
+        "rationale": "Nhiều tuyến cùng khớp là bình thường; chọn tuyến cụ thể nhất.",
+        "error_code": "subnet_calc_error"
+      },
+      {
+        "text": "R2, vì tiền tố /24 khớp dài hơn",
+        "correct": true,
+        "rationale": "Router chọn tuyến có tiền tố khớp dài nhất (longest prefix match)."
+      }
+    ],
+    "explanation": "Tuyến cụ thể (prefix dài) thắng tuyến chung (prefix ngắn)."
+  },
+  {
+    "code": "cmp172_transport_app_001",
+    "skill": "net_transport_app",
+    "difficulty": 1,
+    "lesson": "cmp172_tcp_app_01",
+    "content": "Thứ tự gói tin trong bắt tay 3 bước của TCP là gì?",
+    "options": [
+      {
+        "text": "SYN → SYN/ACK → ACK",
+        "correct": true,
+        "rationale": "Client gửi SYN, server đáp SYN/ACK, client xác nhận ACK."
+      },
+      {
+        "text": "ACK → SYN → FIN",
+        "correct": false,
+        "rationale": "FIN dùng để đóng kết nối, không phải mở.",
+        "error_code": "tcp_udp_mix"
+      },
+      {
+        "text": "SYN → ACK → SYN/ACK",
+        "correct": false,
+        "rationale": "Server phải trả lời SYN/ACK trước rồi client mới ACK.",
+        "error_code": "tcp_udp_mix"
+      },
+      {
+        "text": "HELLO → OK → START",
+        "correct": false,
+        "rationale": "Đây không phải các cờ của TCP.",
+        "error_code": "tcp_udp_mix"
+      }
+    ],
+    "explanation": "Sau 3 bước, hai bên thống nhất số thứ tự ban đầu và bắt đầu truyền dữ liệu."
+  },
+  {
+    "code": "cmp172_transport_app_002",
+    "skill": "net_transport_app",
+    "difficulty": 2,
+    "lesson": "cmp172_tcp_app_01",
+    "content": "Gõ `https://hutech.edu.vn` vào trình duyệt. Bước nào xảy ra **trước tiên** trong các bước sau?",
+    "options": [
+      {
+        "text": "Gửi request HTTP GET",
+        "correct": false,
+        "rationale": "HTTP chỉ gửi được sau khi đã có kết nối TCP và bắt tay TLS.",
+        "error_code": "dns_http_flow"
+      },
+      {
+        "text": "Phân giải tên miền thành địa chỉ IP qua DNS",
+        "correct": true,
+        "rationale": "Phải có IP mới mở được kết nối TCP tới máy chủ."
+      },
+      {
+        "text": "Bắt tay TLS",
+        "correct": false,
+        "rationale": "TLS chạy trên kết nối TCP, mà TCP cần biết IP trước.",
+        "error_code": "dns_http_flow"
+      },
+      {
+        "text": "Bắt tay TCP 3 bước",
+        "correct": false,
+        "rationale": "Bắt tay TCP cần địa chỉ IP đích, có được từ DNS.",
+        "error_code": "dns_http_flow"
+      }
+    ],
+    "explanation": "Trình tự: DNS → TCP (3 bước) → TLS → HTTP request/response."
+  },
+  {
+    "code": "cmp172_transport_app_003",
+    "skill": "net_transport_app",
+    "difficulty": 1,
+    "content": "HTTPS mặc định dùng cổng nào?",
+    "options": [
+      {
+        "text": "80",
+        "correct": false,
+        "rationale": "80 là cổng mặc định của HTTP không mã hóa.",
+        "error_code": "port_protocol_mix"
+      },
+      {
+        "text": "53",
+        "correct": false,
+        "rationale": "53 là cổng của DNS.",
+        "error_code": "port_protocol_mix"
+      },
+      {
+        "text": "443",
+        "correct": true,
+        "rationale": "HTTPS mặc định ở cổng 443."
+      },
+      {
+        "text": "22",
+        "correct": false,
+        "rationale": "22 là cổng của SSH.",
+        "error_code": "port_protocol_mix"
+      }
+    ],
+    "explanation": "Cổng hay gặp: 22 SSH, 53 DNS, 80 HTTP, 443 HTTPS."
+  },
+  {
+    "code": "cmp172_transport_app_004",
+    "skill": "net_transport_app",
+    "difficulty": 2,
+    "content": "Ứng dụng gọi video trực tuyến thường chọn UDP thay vì TCP vì sao?",
+    "options": [
+      {
+        "text": "UDP bảo đảm mọi gói đến đủ và đúng thứ tự",
+        "correct": false,
+        "rationale": "Đó là đặc điểm của TCP; UDP không bảo đảm.",
+        "error_code": "tcp_udp_mix"
+      },
+      {
+        "text": "UDP mã hóa dữ liệu tốt hơn",
+        "correct": false,
+        "rationale": "UDP không có mã hóa; bảo mật là việc của tầng khác.",
+        "error_code": "tcp_udp_mix"
+      },
+      {
+        "text": "UDP có bắt tay 3 bước nhanh hơn",
+        "correct": false,
+        "rationale": "UDP không bắt tay, không thiết lập kết nối.",
+        "error_code": "tcp_udp_mix"
+      },
+      {
+        "text": "UDP không chờ gửi lại gói mất nên độ trễ thấp; mất vài khung hình chấp nhận được",
+        "correct": true,
+        "rationale": "Với dữ liệu thời gian thực, gói đến muộn còn tệ hơn gói mất."
+      }
+    ],
+    "explanation": "TCP: tin cậy, có thứ tự, chậm hơn. UDP: nhanh, nhẹ, không bảo đảm."
+  },
+  {
+    "code": "cmp172_transport_app_005",
+    "skill": "net_transport_app",
+    "difficulty": 2,
+    "content": "HTTPS khác HTTP ở điểm cốt lõi nào?",
+    "options": [
+      {
+        "text": "HTTPS chạy HTTP bên trong kênh TLS: mã hóa dữ liệu và xác thực máy chủ bằng chứng chỉ",
+        "correct": true,
+        "rationale": "TLS chống nghe lén, sửa nội dung và giả mạo máy chủ."
+      },
+      {
+        "text": "HTTPS dùng UDP thay vì TCP",
+        "correct": false,
+        "rationale": "HTTPS truyền thống chạy trên TCP như HTTP.",
+        "error_code": "tcp_udp_mix"
+      },
+      {
+        "text": "HTTPS nhanh hơn vì bỏ qua DNS",
+        "correct": false,
+        "rationale": "HTTPS vẫn cần DNS để tìm IP.",
+        "error_code": "dns_http_flow"
+      },
+      {
+        "text": "HTTPS có phương thức GET, POST còn HTTP thì không",
+        "correct": false,
+        "rationale": "Cả hai dùng cùng các phương thức.",
+        "error_code": "dns_http_flow"
+      }
+    ],
+    "explanation": "Ổ khóa trên trình duyệt nghĩa là kết nối được mã hóa tới đúng tên miền trong chứng chỉ."
+  },
+  {
+    "code": "cmp172_transport_app_006",
+    "skill": "net_transport_app",
+    "difficulty": 3,
+    "content": "Truy vấn DNS thông thường dùng giao thức tầng giao vận và cổng nào, và vì sao?",
+    "options": [
+      {
+        "text": "TCP cổng 80, vì DNS là một phần của web",
+        "correct": false,
+        "rationale": "80 là HTTP; DNS là dịch vụ riêng ở cổng 53.",
+        "error_code": "port_protocol_mix"
+      },
+      {
+        "text": "UDP cổng 53, vì truy vấn ngắn, cần nhanh, không đáng để bắt tay",
+        "correct": true,
+        "rationale": "DNS dùng UDP 53 cho truy vấn thường; chuyển sang TCP 53 khi phản hồi lớn hoặc đồng bộ vùng."
+      },
+      {
+        "text": "TCP cổng 443, vì cần mã hóa",
+        "correct": false,
+        "rationale": "DNS truyền thống không mã hóa và không dùng cổng 443.",
+        "error_code": "port_protocol_mix"
+      },
+      {
+        "text": "UDP cổng 22, vì cần bảo mật",
+        "correct": false,
+        "rationale": "22 là SSH.",
+        "error_code": "port_protocol_mix"
+      }
+    ],
+    "explanation": "DNS chủ yếu dùng UDP 53; TCP 53 cho phản hồi lớn và chuyển vùng."
+  }
+]

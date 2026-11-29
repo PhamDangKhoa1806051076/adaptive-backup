@@ -1,0 +1,584 @@
+[
+  {
+    "code": "cmp1074_vars_001",
+    "skill": "prog_vars",
+    "difficulty": 1,
+    "lesson": "cmp1074_vars_01",
+    "content": "Trong Python, `7 / 2` cho kết quả nào?",
+    "options": [
+      {
+        "text": "3.5",
+        "correct": true,
+        "rationale": "Toán tử / luôn chia thường và trả về số thực."
+      },
+      {
+        "text": "3",
+        "correct": false,
+        "rationale": "3 là kết quả của 7 // 2 (chia lấy phần nguyên), không phải 7 / 2.",
+        "error_code": "type_mismatch"
+      },
+      {
+        "text": "4",
+        "correct": false,
+        "rationale": "Python không làm tròn lên khi chia; 4 không phải kết quả của phép chia nào ở đây.",
+        "error_code": "type_mismatch"
+      },
+      {
+        "text": "1",
+        "correct": false,
+        "rationale": "1 là phần dư 7 % 2, không phải thương.",
+        "error_code": "type_mismatch"
+      }
+    ],
+    "explanation": "`/` chia thường ra float (3.5), `//` chia lấy phần nguyên (3), `%` lấy phần dư (1)."
+  },
+  {
+    "code": "cmp1074_vars_002",
+    "skill": "prog_vars",
+    "difficulty": 2,
+    "lesson": "cmp1074_vars_01",
+    "content": "Đoạn `tuoi = input(\"Tuổi: \")` rồi `print(tuoi + 1)` bị lỗi. Cách sửa đúng là gì?",
+    "options": [
+      {
+        "text": "print(tuoi + \"1\")",
+        "correct": false,
+        "rationale": "Không lỗi nhưng ra chuỗi '201' thay vì số 21: đây là nối chuỗi, không phải cộng.",
+        "error_code": "type_mismatch"
+      },
+      {
+        "text": "print(int(tuoi) + 1)",
+        "correct": true,
+        "rationale": "input() luôn trả về chuỗi; phải đổi sang số bằng int() trước khi cộng."
+      },
+      {
+        "text": "print(str(tuoi) + 1)",
+        "correct": false,
+        "rationale": "str() vẫn là chuỗi; chuỗi cộng với số nguyên vẫn lỗi.",
+        "error_code": "type_mismatch"
+      },
+      {
+        "text": "print(tuoi + int(1))",
+        "correct": false,
+        "rationale": "1 vốn đã là số; vấn đề nằm ở tuoi đang là chuỗi.",
+        "error_code": "type_mismatch"
+      }
+    ],
+    "explanation": "input() trả về str. Muốn tính toán phải ép kiểu: int(tuoi) hoặc float(tuoi)."
+  },
+  {
+    "code": "cmp1074_vars_003",
+    "skill": "prog_vars",
+    "difficulty": 1,
+    "content": "Giá trị `17 % 5` là bao nhiêu?",
+    "options": [
+      {
+        "text": "3",
+        "correct": false,
+        "rationale": "3 là thương 17 // 5, không phải phần dư.",
+        "error_code": "type_mismatch"
+      },
+      {
+        "text": "3.4",
+        "correct": false,
+        "rationale": "3.4 là 17 / 5; % không chia thường.",
+        "error_code": "type_mismatch"
+      },
+      {
+        "text": "2",
+        "correct": true,
+        "rationale": "17 = 5·3 + 2, phần dư là 2."
+      },
+      {
+        "text": "5",
+        "correct": false,
+        "rationale": "Phần dư khi chia cho 5 luôn nhỏ hơn 5.",
+        "error_code": "type_mismatch"
+      }
+    ],
+    "explanation": "% lấy phần dư. Hay dùng để kiểm tra chẵn lẻ: n % 2 == 0 nghĩa là n chẵn."
+  },
+  {
+    "code": "cmp1074_vars_004",
+    "skill": "prog_vars",
+    "difficulty": 1,
+    "content": "Biểu thức `\"5\" * 3` trong Python cho kết quả gì?",
+    "options": [
+      {
+        "text": "15",
+        "correct": false,
+        "rationale": "Muốn ra 15 phải đổi \"5\" sang số: int(\"5\") * 3.",
+        "error_code": "type_mismatch"
+      },
+      {
+        "text": "Báo lỗi TypeError",
+        "correct": false,
+        "rationale": "Chuỗi nhân số nguyên là hợp lệ; chỉ chuỗi cộng số mới lỗi.",
+        "error_code": "type_mismatch"
+      },
+      {
+        "text": "\"15\"",
+        "correct": false,
+        "rationale": "Python không tự đổi chuỗi sang số rồi đổi ngược lại.",
+        "error_code": "type_mismatch"
+      },
+      {
+        "text": "\"555\"",
+        "correct": true,
+        "rationale": "Nhân chuỗi với số nguyên n là lặp chuỗi n lần."
+      }
+    ],
+    "explanation": "Với chuỗi, * là lặp lại, + là nối. Không có phép nào tự đổi chuỗi thành số."
+  },
+  {
+    "code": "cmp1074_vars_005",
+    "skill": "prog_vars",
+    "difficulty": 2,
+    "content": "Sau ba lệnh `a = 3`, `b = a`, `a = a + 2`, giá trị của `b` là bao nhiêu?",
+    "options": [
+      {
+        "text": "3",
+        "correct": true,
+        "rationale": "b được gán giá trị của a tại thời điểm đó (3); đổi a sau đó không làm b đổi theo."
+      },
+      {
+        "text": "5",
+        "correct": false,
+        "rationale": "Lệnh a = a + 2 chỉ gán lại a; b không bị ảnh hưởng.",
+        "error_code": "scope_confusion"
+      },
+      {
+        "text": "2",
+        "correct": false,
+        "rationale": "2 chỉ là số được cộng thêm vào a.",
+        "error_code": "type_mismatch"
+      },
+      {
+        "text": "Báo lỗi vì b chưa có giá trị",
+        "correct": false,
+        "rationale": "b đã được gán ở lệnh thứ hai.",
+        "error_code": "scope_confusion"
+      }
+    ],
+    "explanation": "Phép gán chép giá trị (với số) vào biến bên trái; các lệnh sau đổi a không động tới b."
+  },
+  {
+    "code": "cmp1074_vars_006",
+    "skill": "prog_vars",
+    "difficulty": 3,
+    "content": "Biểu thức `2 + 3 * 2 ** 2` có giá trị bao nhiêu?",
+    "options": [
+      {
+        "text": "100",
+        "correct": false,
+        "rationale": "Đó là ((2+3)*2)**2: tính từ trái sang phải, bỏ qua thứ tự ưu tiên.",
+        "error_code": "type_mismatch"
+      },
+      {
+        "text": "14",
+        "correct": true,
+        "rationale": "Lũy thừa trước: 2**2 = 4, rồi nhân: 3*4 = 12, cuối cùng cộng: 2 + 12 = 14."
+      },
+      {
+        "text": "38",
+        "correct": false,
+        "rationale": "Đó là 2 + (3*2)**2: lũy thừa phải tính trước phép nhân.",
+        "error_code": "type_mismatch"
+      },
+      {
+        "text": "20",
+        "correct": false,
+        "rationale": "Đó là (2+3)*2**2: phép cộng bị tính trước phép nhân.",
+        "error_code": "type_mismatch"
+      }
+    ],
+    "explanation": "Thứ tự ưu tiên: ** → *, /, //, % → +, -. Không chắc thì thêm ngoặc cho rõ."
+  },
+  {
+    "code": "cmp1074_flow_001",
+    "skill": "prog_flow",
+    "difficulty": 1,
+    "lesson": "cmp1074_flow_01",
+    "content": "Vòng `for i in range(1, 5): print(i)` in ra những số nào?",
+    "options": [
+      {
+        "text": "1, 2, 3, 4, 5",
+        "correct": false,
+        "rationale": "range không gồm giá trị stop (5).",
+        "error_code": "off_by_one"
+      },
+      {
+        "text": "0, 1, 2, 3, 4",
+        "correct": false,
+        "rationale": "Có start = 1 nên không bắt đầu từ 0.",
+        "error_code": "off_by_one"
+      },
+      {
+        "text": "1, 2, 3, 4",
+        "correct": true,
+        "rationale": "range(1, 5) bắt đầu từ 1 và dừng TRƯỚC 5."
+      },
+      {
+        "text": "2, 3, 4, 5",
+        "correct": false,
+        "rationale": "Giá trị đầu tiên chính là start = 1.",
+        "error_code": "off_by_one"
+      }
+    ],
+    "explanation": "range(start, stop) chạy từ start đến stop - 1. Số lần lặp = stop - start."
+  },
+  {
+    "code": "cmp1074_flow_002",
+    "skill": "prog_flow",
+    "difficulty": 2,
+    "lesson": "cmp1074_flow_01",
+    "content": "Với `diem = 85`, đoạn sau in gì?\n\n```python\nif diem >= 50:\n    print(\"Đạt\")\nelif diem >= 80:\n    print(\"Giỏi\")\nelse:\n    print(\"Trượt\")\n```",
+    "options": [
+      {
+        "text": "Giỏi",
+        "correct": false,
+        "rationale": "elif chỉ được xét khi các nhánh trước đều sai; ở đây nhánh đầu đã đúng.",
+        "error_code": "logic_condition"
+      },
+      {
+        "text": "Đạt rồi Giỏi",
+        "correct": false,
+        "rationale": "if/elif/else chỉ chạy đúng một nhánh.",
+        "error_code": "logic_condition"
+      },
+      {
+        "text": "Trượt",
+        "correct": false,
+        "rationale": "else chỉ chạy khi mọi điều kiện phía trên đều sai.",
+        "error_code": "logic_condition"
+      },
+      {
+        "text": "Đạt",
+        "correct": true,
+        "rationale": "Nhánh đầu tiên đúng (85 >= 50) nên chạy nó và bỏ qua mọi elif/else phía sau."
+      }
+    ],
+    "explanation": "Thứ tự elif quan trọng: đặt điều kiện hẹp (>= 80) lên trước điều kiện rộng (>= 50)."
+  },
+  {
+    "code": "cmp1074_flow_003",
+    "skill": "prog_flow",
+    "difficulty": 1,
+    "content": "Điều kiện nào kiểm tra đúng \"x nằm trong đoạn từ 1 đến 10\"?",
+    "options": [
+      {
+        "text": "x >= 1 and x <= 10",
+        "correct": true,
+        "rationale": "Cả hai điều kiện phải cùng đúng nên dùng and."
+      },
+      {
+        "text": "x >= 1 or x <= 10",
+        "correct": false,
+        "rationale": "Với or, mọi số đều thỏa (ví dụ 100 >= 1).",
+        "error_code": "logic_condition"
+      },
+      {
+        "text": "x > 1 and x < 10",
+        "correct": false,
+        "rationale": "Bỏ mất hai đầu 1 và 10.",
+        "error_code": "off_by_one"
+      },
+      {
+        "text": "not (x >= 1)",
+        "correct": false,
+        "rationale": "Đây là điều kiện x < 1, ngược với yêu cầu.",
+        "error_code": "logic_condition"
+      }
+    ],
+    "explanation": "\"Nằm trong khoảng\" là hai điều kiện đồng thời: dùng and (Python còn cho viết gọn 1 <= x <= 10)."
+  },
+  {
+    "code": "cmp1074_flow_004",
+    "skill": "prog_flow",
+    "difficulty": 2,
+    "content": "Đoạn sau in ra bao nhiêu dòng?\n\n```python\nn = 0\nwhile n < 10:\n    print(n)\n    n += 3\n```",
+    "options": [
+      {
+        "text": "3",
+        "correct": false,
+        "rationale": "Đã quên lần in n = 0 ở vòng đầu tiên.",
+        "error_code": "off_by_one"
+      },
+      {
+        "text": "4",
+        "correct": true,
+        "rationale": "n lần lượt là 0, 3, 6, 9 (đều < 10); khi n = 12 thì dừng."
+      },
+      {
+        "text": "10",
+        "correct": false,
+        "rationale": "Mỗi vòng n tăng 3 chứ không tăng 1.",
+        "error_code": "off_by_one"
+      },
+      {
+        "text": "Lặp vô hạn",
+        "correct": false,
+        "rationale": "n tăng mỗi vòng nên điều kiện n < 10 sẽ sai sau 4 vòng.",
+        "error_code": "logic_condition"
+      }
+    ],
+    "explanation": "Lần theo giá trị biến qua từng vòng (bảng giá trị) là cách chắc nhất để đếm số lần lặp."
+  },
+  {
+    "code": "cmp1074_flow_005",
+    "skill": "prog_flow",
+    "difficulty": 2,
+    "content": "Vòng `for i in range(10, 0, -2)` cho i nhận những giá trị nào?",
+    "options": [
+      {
+        "text": "10, 8, 6, 4, 2, 0",
+        "correct": false,
+        "rationale": "stop = 0 không được tính.",
+        "error_code": "off_by_one"
+      },
+      {
+        "text": "8, 6, 4, 2, 0",
+        "correct": false,
+        "rationale": "Giá trị đầu tiên là start = 10.",
+        "error_code": "off_by_one"
+      },
+      {
+        "text": "10, 8, 6, 4, 2",
+        "correct": true,
+        "rationale": "Bắt đầu 10, mỗi bước trừ 2, dừng trước khi tới 0."
+      },
+      {
+        "text": "Không chạy vòng nào",
+        "correct": false,
+        "rationale": "Bước âm cho phép đếm lùi khi start > stop.",
+        "error_code": "logic_condition"
+      }
+    ],
+    "explanation": "range với step âm đếm lùi; vẫn quy tắc: không bao giờ gồm stop."
+  },
+  {
+    "code": "cmp1074_flow_006",
+    "skill": "prog_flow",
+    "difficulty": 3,
+    "content": "Đoạn sau in ra tổng bằng bao nhiêu?\n\n```python\ntong = 0\nfor i in range(1, 8):\n    if i % 2 == 0:\n        continue\n    if i > 5:\n        break\n    tong += i\nprint(tong)\n```",
+    "options": [
+      {
+        "text": "16",
+        "correct": false,
+        "rationale": "Đã cộng cả 7; nhưng break chạy trước lệnh cộng khi i = 7.",
+        "error_code": "logic_condition"
+      },
+      {
+        "text": "12",
+        "correct": false,
+        "rationale": "continue bỏ qua số chẵn chứ không cộng số chẵn.",
+        "error_code": "logic_condition"
+      },
+      {
+        "text": "6",
+        "correct": false,
+        "rationale": "break dừng hẳn vòng lặp, không phải bỏ qua riêng i = 5.",
+        "error_code": "off_by_one"
+      },
+      {
+        "text": "9",
+        "correct": true,
+        "rationale": "Số lẻ 1, 3, 5 được cộng (= 9); tới i = 7 thì i > 5 nên break."
+      }
+    ],
+    "explanation": "continue: bỏ phần còn lại của vòng hiện tại, sang vòng sau. break: thoát hẳn vòng lặp."
+  },
+  {
+    "code": "cmp1074_func_001",
+    "skill": "prog_func",
+    "difficulty": 1,
+    "lesson": "cmp1074_func_01",
+    "content": "Hàm `def binh_phuong(x): print(x * x)`. Lệnh `y = binh_phuong(4)` gán cho y giá trị gì?",
+    "options": [
+      {
+        "text": "None",
+        "correct": true,
+        "rationale": "Hàm chỉ in ra màn hình, không có return nên trả về None."
+      },
+      {
+        "text": "16",
+        "correct": false,
+        "rationale": "16 chỉ được in ra; muốn y = 16 hàm phải return x * x.",
+        "error_code": "missing_return"
+      },
+      {
+        "text": "\"16\"",
+        "correct": false,
+        "rationale": "print không tạo ra chuỗi để trả về.",
+        "error_code": "missing_return"
+      },
+      {
+        "text": "4",
+        "correct": false,
+        "rationale": "Đối số 4 không phải giá trị trả về của hàm.",
+        "error_code": "missing_return"
+      }
+    ],
+    "explanation": "print hiển thị cho người xem; return đưa giá trị về cho nơi gọi hàm dùng tiếp."
+  },
+  {
+    "code": "cmp1074_func_002",
+    "skill": "prog_func",
+    "difficulty": 2,
+    "lesson": "cmp1074_func_01",
+    "content": "Đoạn sau in gì?\n\n```python\ndef dat(diem):\n    if diem >= 5:\n        return \"Đạt\"\n    return \"Trượt\"\n    print(\"Xong\")\n\nprint(dat(7))\n```",
+    "options": [
+      {
+        "text": "Đạt rồi Xong",
+        "correct": false,
+        "rationale": "print(\"Xong\") nằm sau return nên không bao giờ chạy.",
+        "error_code": "missing_return"
+      },
+      {
+        "text": "Đạt",
+        "correct": true,
+        "rationale": "return kết thúc hàm ngay; các lệnh phía sau trong hàm không chạy."
+      },
+      {
+        "text": "Trượt",
+        "correct": false,
+        "rationale": "7 >= 5 nên đã return \"Đạt\" ở nhánh if.",
+        "error_code": "logic_condition"
+      },
+      {
+        "text": "Đạt rồi Trượt",
+        "correct": false,
+        "rationale": "Một lời gọi hàm chỉ return được một lần.",
+        "error_code": "missing_return"
+      }
+    ],
+    "explanation": "Gặp return là hàm dừng lập tức và trả giá trị về."
+  },
+  {
+    "code": "cmp1074_func_003",
+    "skill": "prog_func",
+    "difficulty": 1,
+    "content": "Với `def chao(ten, loi=\"Xin chào\"): return loi + \" \" + ten`, lệnh `chao(\"An\")` trả về gì?",
+    "options": [
+      {
+        "text": "Báo lỗi vì thiếu đối số loi",
+        "correct": false,
+        "rationale": "Tham số có giá trị mặc định thì được phép bỏ qua.",
+        "error_code": "scope_confusion"
+      },
+      {
+        "text": "\"An Xin chào\"",
+        "correct": false,
+        "rationale": "Thứ tự nối là loi rồi tới ten.",
+        "error_code": "logic_condition"
+      },
+      {
+        "text": "\"Xin chào An\"",
+        "correct": true,
+        "rationale": "loi không được truyền nên dùng giá trị mặc định \"Xin chào\"."
+      },
+      {
+        "text": "None",
+        "correct": false,
+        "rationale": "Hàm có return nên không trả None.",
+        "error_code": "missing_return"
+      }
+    ],
+    "explanation": "Tham số mặc định giúp gọi hàm gọn hơn; truyền vào thì giá trị truyền thắng giá trị mặc định."
+  },
+  {
+    "code": "cmp1074_func_004",
+    "skill": "prog_func",
+    "difficulty": 2,
+    "content": "Đoạn sau in gì?\n\n```python\nx = 10\ndef doi():\n    x = 5\n\ndoi()\nprint(x)\n```",
+    "options": [
+      {
+        "text": "5",
+        "correct": false,
+        "rationale": "Muốn sửa x toàn cục phải khai báo global x trong hàm.",
+        "error_code": "scope_confusion"
+      },
+      {
+        "text": "Báo lỗi NameError",
+        "correct": false,
+        "rationale": "x toàn cục đã tồn tại nên print(x) chạy bình thường.",
+        "error_code": "scope_confusion"
+      },
+      {
+        "text": "None",
+        "correct": false,
+        "rationale": "print(x) in giá trị biến x, không phải giá trị trả về của doi().",
+        "error_code": "missing_return"
+      },
+      {
+        "text": "10",
+        "correct": true,
+        "rationale": "x = 5 bên trong hàm tạo biến cục bộ mới; x toàn cục vẫn là 10."
+      }
+    ],
+    "explanation": "Gán một tên trong hàm là tạo biến cục bộ, chỉ sống trong lần gọi đó."
+  },
+  {
+    "code": "cmp1074_func_005",
+    "skill": "prog_func",
+    "difficulty": 2,
+    "content": "Đoạn sau báo lỗi gì?\n\n```python\ndef tinh():\n    ket_qua = 42\n\ntinh()\nprint(ket_qua)\n```",
+    "options": [
+      {
+        "text": "NameError vì ket_qua chỉ tồn tại bên trong hàm",
+        "correct": true,
+        "rationale": "Biến cục bộ biến mất khi hàm chạy xong."
+      },
+      {
+        "text": "Không lỗi, in 42",
+        "correct": false,
+        "rationale": "Bên ngoài hàm không thấy biến cục bộ ket_qua.",
+        "error_code": "scope_confusion"
+      },
+      {
+        "text": "Không lỗi, in None",
+        "correct": false,
+        "rationale": "Đây là lỗi tên chưa định nghĩa, không phải giá trị None.",
+        "error_code": "missing_return"
+      },
+      {
+        "text": "TypeError vì 42 là số",
+        "correct": false,
+        "rationale": "Kiểu dữ liệu không liên quan ở đây.",
+        "error_code": "type_mismatch"
+      }
+    ],
+    "explanation": "Muốn dùng kết quả bên ngoài: viết return ket_qua và gán ket_qua = tinh()."
+  },
+  {
+    "code": "cmp1074_func_006",
+    "skill": "prog_func",
+    "difficulty": 3,
+    "content": "Hàm sau trả về gì khi gọi `tong_le([1, 2, 3, 4, 5])`?\n\n```python\ndef tong_le(ds):\n    tong = 0\n    for so in ds:\n        if so % 2 == 1:\n            tong += so\n        return tong\n```",
+    "options": [
+      {
+        "text": "9",
+        "correct": false,
+        "rationale": "Đúng ý đồ (1+3+5) nếu return đặt ngang hàng với for, nhưng ở đây nó nằm trong vòng lặp.",
+        "error_code": "missing_return"
+      },
+      {
+        "text": "1",
+        "correct": true,
+        "rationale": "return thụt lề nằm trong vòng for nên hàm trả về ngay sau phần tử đầu (tong = 1)."
+      },
+      {
+        "text": "15",
+        "correct": false,
+        "rationale": "Hàm chỉ cộng số lẻ, và còn dừng sớm vì return trong vòng lặp.",
+        "error_code": "logic_condition"
+      },
+      {
+        "text": "None",
+        "correct": false,
+        "rationale": "Vòng đầu tiên đã gặp return tong nên không trả None.",
+        "error_code": "missing_return"
+      }
+    ],
+    "explanation": "Thụt lề quyết định khối lệnh. return trong vòng lặp làm hàm dừng ở vòng đầu tiên."
+  }
+]

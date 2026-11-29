@@ -1,0 +1,41 @@
+[
+  {
+    "code": "cia_crypto",
+    "title": "Nguyên lý CIA và mật mã học cơ bản",
+    "lessons": [
+      {
+        "code": "cmp174_cia_crypto_01",
+        "title": "Bộ ba CIA, mã hóa đối xứng/bất đối xứng và hàm băm",
+        "est_minutes": 20,
+        "skills": [
+          "sec_cia_crypto"
+        ],
+        "video": null
+      }
+    ]
+  },
+  {
+    "code": "auth_attacks",
+    "title": "Xác thực và phòng chống tấn công phổ biến",
+    "lessons": [
+      {
+        "code": "cmp174_auth_tls_01",
+        "title": "Xác thực (JWT/Session/MFA) và giao thức HTTPS/TLS",
+        "est_minutes": 18,
+        "skills": [
+          "sec_auth_tls"
+        ],
+        "video": null
+      },
+      {
+        "code": "cmp174_owasp_01",
+        "title": "Lỗ hổng OWASP phổ biến: SQL Injection, XSS, CSRF và cách phòng tránh",
+        "est_minutes": 20,
+        "skills": [
+          "sec_web_attacks"
+        ],
+        "video": null
+      }
+    ]
+  }
+]

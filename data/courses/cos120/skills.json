@@ -1,0 +1,24 @@
+[
+  {
+    "code": "dsa_complexity",
+    "name": "Độ phức tạp Big-O và mảng",
+    "description": "Ước lượng thời gian chạy theo số phép toán khi n lớn: bỏ hằng số và bậc thấp; nhận ra O(1), O(log n), O(n), O(n log n), O(n^2) qua vòng lặp đơn, vòng lặp lồng, vòng lặp chia đôi; chi phí thao tác trên mảng: truy cập theo chỉ số O(1), tìm tuần tự O(n), chèn/xoá ở giữa O(n).",
+    "prerequisites": []
+  },
+  {
+    "code": "dsa_linear",
+    "name": "Danh sách liên kết, Stack và Queue",
+    "description": "Danh sách liên kết đơn gồm nút chứa dữ liệu và con trỏ next; thêm ở đầu O(1), truy cập phần tử thứ k O(k); Stack (LIFO) với push/pop ở đỉnh, ứng dụng kiểm tra ngoặc, hoàn tác; Queue (FIFO) với enqueue ở cuối, dequeue ở đầu, ứng dụng hàng đợi xử lý, duyệt theo chiều rộng.",
+    "prerequisites": [
+      "dsa_complexity"
+    ]
+  },
+  {
+    "code": "dsa_search_tree",
+    "name": "Tìm kiếm nhị phân, sắp xếp và cây BST",
+    "description": "Tìm kiếm nhị phân trên mảng đã sắp xếp với hai biên lo/hi, O(log n); so sánh sắp xếp nổi bọt/chèn O(n^2) với sắp xếp trộn/nhanh O(n log n); cây tìm kiếm nhị phân: con trái nhỏ hơn, con phải lớn hơn nút, tìm/chèn O(chiều cao), duyệt trung thứ tự (in-order) cho dãy tăng dần.",
+    "prerequisites": [
+      "dsa_linear"
+    ]
+  }
+]

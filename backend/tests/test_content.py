@@ -34,7 +34,7 @@ def test_list_courses(client, auth):
     r = client.get("/courses", headers=auth)
     assert r.status_code == 200
     by_code = {c["code"]: c for c in r.json()}
-    assert set(by_code) == {"toeic", "sql"}
+    assert {"toeic", "sql"} <= set(by_code) and len(by_code) == 8
     assert (
         by_code["toeic"]["unit_count"],
         by_code["toeic"]["lesson_count"],
@@ -106,5 +106,5 @@ def test_hidden_or_unpublished_content_is_not_found(client, db, auth):
     sql.status = "draft"
     db.commit()
     assert client.get(f"/courses/{sql.id}", headers=auth).status_code == 404
-    assert [c["code"] for c in client.get("/courses", headers=auth).json()] == ["toeic"]
+    assert "sql" not in [c["code"] for c in client.get("/courses", headers=auth).json()]
     assert client.get("/courses/999999", headers=auth).status_code == 404

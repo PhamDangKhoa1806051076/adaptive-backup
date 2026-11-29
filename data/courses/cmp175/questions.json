@@ -1,0 +1,584 @@
+[
+  {
+    "code": "cmp175_html_css_001",
+    "skill": "web_html_css",
+    "difficulty": 1,
+    "lesson": "cmp175_html_css_01",
+    "content": "Thẻ nào phù hợp nhất để bọc thanh điều hướng chính (danh sách liên kết menu) của trang?",
+    "options": [
+      {
+        "text": "<nav>",
+        "correct": true,
+        "rationale": "nav là thẻ ngữ nghĩa dành cho khối điều hướng."
+      },
+      {
+        "text": "<div class=\"menu\">",
+        "correct": false,
+        "rationale": "Chạy được nhưng không mang nghĩa; trình đọc màn hình và máy tìm kiếm không biết đây là menu.",
+        "error_code": "css_layout_error"
+      },
+      {
+        "text": "<header>",
+        "correct": false,
+        "rationale": "header là phần đầu trang hoặc đầu bài viết, có thể CHỨA nav chứ không thay nav.",
+        "error_code": "css_layout_error"
+      },
+      {
+        "text": "<span>",
+        "correct": false,
+        "rationale": "span là thẻ nội dòng, không dùng để nhóm khối điều hướng.",
+        "error_code": "css_layout_error"
+      }
+    ],
+    "explanation": "HTML ngữ nghĩa (header, nav, main, article, footer) giúp truy cập dễ hơn và SEO tốt hơn."
+  },
+  {
+    "code": "cmp175_html_css_002",
+    "skill": "web_html_css",
+    "difficulty": 2,
+    "lesson": "cmp175_html_css_01",
+    "content": "Một hộp có `width: 200px; padding: 10px; border: 2px solid;` và box-sizing mặc định (content-box). Chiều rộng hiển thị là bao nhiêu?",
+    "options": [
+      {
+        "text": "200px",
+        "correct": false,
+        "rationale": "200px chỉ đúng khi box-sizing: border-box.",
+        "error_code": "css_layout_error"
+      },
+      {
+        "text": "224px",
+        "correct": true,
+        "rationale": "content-box: 200 + 10·2 (padding) + 2·2 (border) = 224px."
+      },
+      {
+        "text": "220px",
+        "correct": false,
+        "rationale": "Đã quên cộng viền 2px ở hai bên.",
+        "error_code": "css_layout_error"
+      },
+      {
+        "text": "212px",
+        "correct": false,
+        "rationale": "Padding phải tính cả hai bên trái và phải.",
+        "error_code": "css_layout_error"
+      }
+    ],
+    "explanation": "Đặt `box-sizing: border-box` để width bao gồm luôn padding và border, dễ tính bố cục hơn."
+  },
+  {
+    "code": "cmp175_html_css_003",
+    "skill": "web_html_css",
+    "difficulty": 1,
+    "content": "Trong Box Model, lớp nào nằm **ngoài cùng**, tạo khoảng cách giữa hộp này với hộp khác?",
+    "options": [
+      {
+        "text": "padding",
+        "correct": false,
+        "rationale": "padding là khoảng đệm bên TRONG viền, giữa viền và nội dung.",
+        "error_code": "css_layout_error"
+      },
+      {
+        "text": "border",
+        "correct": false,
+        "rationale": "border nằm giữa padding và margin.",
+        "error_code": "css_layout_error"
+      },
+      {
+        "text": "margin",
+        "correct": true,
+        "rationale": "Thứ tự từ trong ra: content → padding → border → margin."
+      },
+      {
+        "text": "content",
+        "correct": false,
+        "rationale": "content là lõi trong cùng.",
+        "error_code": "css_layout_error"
+      }
+    ],
+    "explanation": "Khoảng cách bên trong dùng padding, khoảng cách với phần tử khác dùng margin."
+  },
+  {
+    "code": "cmp175_html_css_004",
+    "skill": "web_html_css",
+    "difficulty": 2,
+    "content": "Với `display: flex; flex-direction: row;`, thuộc tính nào căn các phần tử con vào **giữa theo chiều ngang**?",
+    "options": [
+      {
+        "text": "align-items: center",
+        "correct": false,
+        "rationale": "align-items căn theo trục phụ, ở đây là chiều dọc.",
+        "error_code": "css_layout_error"
+      },
+      {
+        "text": "text-align: center",
+        "correct": false,
+        "rationale": "text-align căn chữ trong dòng, không điều khiển phần tử con của flex.",
+        "error_code": "css_layout_error"
+      },
+      {
+        "text": "vertical-align: middle",
+        "correct": false,
+        "rationale": "vertical-align dùng cho phần tử nội dòng/bảng, không dùng cho flex.",
+        "error_code": "css_layout_error"
+      },
+      {
+        "text": "justify-content: center",
+        "correct": true,
+        "rationale": "justify-content căn theo trục chính; với row trục chính là chiều ngang."
+      }
+    ],
+    "explanation": "justify-content: trục chính. align-items: trục phụ. Đổi flex-direction: column thì hai trục đổi chỗ."
+  },
+  {
+    "code": "cmp175_html_css_005",
+    "skill": "web_html_css",
+    "difficulty": 2,
+    "content": "Đoạn CSS nào làm cột bên (`.sidebar`) bị ẩn khi màn hình hẹp hơn 768px?",
+    "options": [
+      {
+        "text": "@media (max-width: 767px) { .sidebar { display: none; } }",
+        "correct": true,
+        "rationale": "max-width áp dụng khi màn hình nhỏ hơn hoặc bằng giá trị đã cho."
+      },
+      {
+        "text": "@media (min-width: 768px) { .sidebar { display: none; } }",
+        "correct": false,
+        "rationale": "min-width áp dụng cho màn hình RỘNG từ 768px trở lên, ngược với yêu cầu.",
+        "error_code": "css_layout_error"
+      },
+      {
+        "text": ".sidebar { width: 768px; }",
+        "correct": false,
+        "rationale": "Chỉ đặt độ rộng, không ẩn và không phụ thuộc kích thước màn hình.",
+        "error_code": "css_layout_error"
+      },
+      {
+        "text": ".sidebar { visibility: 768px; }",
+        "correct": false,
+        "rationale": "visibility không nhận giá trị độ dài.",
+        "error_code": "css_layout_error"
+      }
+    ],
+    "explanation": "Responsive = media query + thẻ <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">."
+  },
+  {
+    "code": "cmp175_html_css_006",
+    "skill": "web_html_css",
+    "difficulty": 3,
+    "content": "Trang chạy đẹp trên máy tính nhưng trên điện thoại hiển thị thu nhỏ như bản desktop, media query không có tác dụng. Nguyên nhân hay gặp nhất là gì?",
+    "options": [
+      {
+        "text": "Thiếu thẻ <nav>",
+        "correct": false,
+        "rationale": "Thẻ ngữ nghĩa không ảnh hưởng tới tỉ lệ hiển thị.",
+        "error_code": "css_layout_error"
+      },
+      {
+        "text": "Thiếu thẻ <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
+        "correct": true,
+        "rationale": "Thiếu viewport, trình duyệt di động giả lập màn hình ~980px nên media query cho màn nhỏ không khớp."
+      },
+      {
+        "text": "Dùng Flexbox thay vì float",
+        "correct": false,
+        "rationale": "Flexbox hoạt động tốt trên di động.",
+        "error_code": "css_layout_error"
+      },
+      {
+        "text": "Chưa đặt box-sizing: border-box",
+        "correct": false,
+        "rationale": "box-sizing ảnh hưởng cách tính kích thước hộp, không làm trang bị thu nhỏ.",
+        "error_code": "css_layout_error"
+      }
+    ],
+    "explanation": "Thẻ viewport là bước đầu tiên của mọi trang responsive."
+  },
+  {
+    "code": "cmp175_js_dom_001",
+    "skill": "web_js_dom",
+    "difficulty": 1,
+    "lesson": "cmp175_js_dom_01",
+    "content": "Lệnh nào lấy phần tử đầu tiên có class `btn` trong trang?",
+    "options": [
+      {
+        "text": "document.querySelector(\"btn\")",
+        "correct": false,
+        "rationale": "Thiếu dấu chấm nên đây là bộ chọn thẻ <btn>, không phải class.",
+        "error_code": "dom_event_error"
+      },
+      {
+        "text": "document.getElementById(\"btn\")",
+        "correct": false,
+        "rationale": "getElementById tìm theo id, không theo class.",
+        "error_code": "dom_event_error"
+      },
+      {
+        "text": "document.querySelector(\".btn\")",
+        "correct": true,
+        "rationale": "querySelector nhận bộ chọn CSS, trả về phần tử khớp đầu tiên."
+      },
+      {
+        "text": "document.querySelectorAll(\".btn\")",
+        "correct": false,
+        "rationale": "querySelectorAll trả về TẤT CẢ phần tử (NodeList), không phải phần tử đầu tiên.",
+        "error_code": "dom_event_error"
+      }
+    ],
+    "explanation": "Bộ chọn giống CSS: `.lop`, `#id`, `the`."
+  },
+  {
+    "code": "cmp175_js_dom_002",
+    "skill": "web_js_dom",
+    "difficulty": 2,
+    "lesson": "cmp175_js_dom_01",
+    "content": "Đoạn sau in gì ra console?\n\n```js\nasync function lay() {\n  const res = fetch(\"/api/sv\");\n  console.log(res);\n}\n```",
+    "options": [
+      {
+        "text": "Mảng sinh viên dạng JSON",
+        "correct": false,
+        "rationale": "Dữ liệu chỉ có sau khi await response và gọi res.json().",
+        "error_code": "async_promise_error"
+      },
+      {
+        "text": "Chuỗi JSON thô",
+        "correct": false,
+        "rationale": "fetch không trả chuỗi; nó trả Promise của đối tượng Response.",
+        "error_code": "async_promise_error"
+      },
+      {
+        "text": "Báo lỗi vì fetch phải nằm ngoài hàm async",
+        "correct": false,
+        "rationale": "fetch gọi được ở bất kỳ đâu; async chỉ cần khi dùng await.",
+        "error_code": "async_promise_error"
+      },
+      {
+        "text": "Một đối tượng Promise đang chờ, không phải dữ liệu",
+        "correct": true,
+        "rationale": "Thiếu await nên res là Promise; phải `await fetch(...)` rồi `await res.json()`."
+      }
+    ],
+    "explanation": "Mẫu chuẩn: `const res = await fetch(url); const data = await res.json();`"
+  },
+  {
+    "code": "cmp175_js_dom_003",
+    "skill": "web_js_dom",
+    "difficulty": 1,
+    "content": "Cách nào gắn hàm `xuLy` chạy khi người dùng bấm nút `btn`?",
+    "options": [
+      {
+        "text": "btn.addEventListener(\"click\", xuLy)",
+        "correct": true,
+        "rationale": "Truyền chính hàm để trình duyệt gọi khi có sự kiện click."
+      },
+      {
+        "text": "btn.addEventListener(\"click\", xuLy())",
+        "correct": false,
+        "rationale": "xuLy() chạy NGAY lúc gắn và truyền kết quả trả về (thường là undefined) làm trình xử lý.",
+        "error_code": "dom_event_error"
+      },
+      {
+        "text": "btn.addEventListener(\"onclick\", xuLy)",
+        "correct": false,
+        "rationale": "Tên sự kiện là \"click\", không có tiền tố on.",
+        "error_code": "dom_event_error"
+      },
+      {
+        "text": "btn.click = xuLy",
+        "correct": false,
+        "rationale": "btn.click là phương thức giả lập bấm nút, gán đè nó không đăng ký sự kiện.",
+        "error_code": "dom_event_error"
+      }
+    ],
+    "explanation": "Truyền tham chiếu hàm, không gọi hàm. Tên sự kiện không có 'on'."
+  },
+  {
+    "code": "cmp175_js_dom_004",
+    "skill": "web_js_dom",
+    "difficulty": 2,
+    "content": "Bấm nút Gửi của form thì trang tải lại và mất dữ liệu vừa xử lý bằng JavaScript. Cách sửa đúng là gì?",
+    "options": [
+      {
+        "text": "Đổi sự kiện submit thành load",
+        "correct": false,
+        "rationale": "load là sự kiện tải trang, không liên quan tới gửi form.",
+        "error_code": "dom_event_error"
+      },
+      {
+        "text": "Gọi event.preventDefault() trong trình xử lý sự kiện submit",
+        "correct": true,
+        "rationale": "Chặn hành vi mặc định gửi form và tải lại trang."
+      },
+      {
+        "text": "Thêm async vào trình xử lý",
+        "correct": false,
+        "rationale": "async không ngăn trình duyệt gửi form.",
+        "error_code": "async_promise_error"
+      },
+      {
+        "text": "Dùng innerHTML thay cho textContent",
+        "correct": false,
+        "rationale": "Cách hiển thị không ảnh hưởng việc trang tải lại.",
+        "error_code": "dom_event_error"
+      }
+    ],
+    "explanation": "`form.addEventListener(\"submit\", (e) => { e.preventDefault(); ... })`."
+  },
+  {
+    "code": "cmp175_js_dom_005",
+    "skill": "web_js_dom",
+    "difficulty": 2,
+    "content": "Script đặt trong `<head>` chạy `document.querySelector(\"#nut\").addEventListener(...)` và báo lỗi `Cannot read properties of null`. Vì sao?",
+    "options": [
+      {
+        "text": "Sai tên sự kiện",
+        "correct": false,
+        "rationale": "Lỗi xảy ra trước khi tới addEventListener: phần tử là null.",
+        "error_code": "dom_event_error"
+      },
+      {
+        "text": "addEventListener chỉ dùng được với async",
+        "correct": false,
+        "rationale": "addEventListener là đồng bộ, không cần async.",
+        "error_code": "async_promise_error"
+      },
+      {
+        "text": "Script chạy trước khi phần tử #nut được tạo trong DOM",
+        "correct": true,
+        "rationale": "Trình duyệt chạy script ngay khi gặp; lúc đó body chưa được phân tích nên querySelector trả về null."
+      },
+      {
+        "text": "querySelector không nhận bộ chọn id",
+        "correct": false,
+        "rationale": "querySelector nhận được #id.",
+        "error_code": "dom_event_error"
+      }
+    ],
+    "explanation": "Đặt script cuối body hoặc dùng thuộc tính `defer`."
+  },
+  {
+    "code": "cmp175_js_dom_006",
+    "skill": "web_js_dom",
+    "difficulty": 3,
+    "content": "Đoạn sau in ra theo thứ tự nào?\n\n```js\nconsole.log(\"A\");\nsetTimeout(() => console.log(\"B\"), 0);\nPromise.resolve().then(() => console.log(\"C\"));\nconsole.log(\"D\");\n```",
+    "options": [
+      {
+        "text": "A, B, C, D",
+        "correct": false,
+        "rationale": "setTimeout 0 không chạy ngay; nó được xếp hàng chờ sau mã đồng bộ.",
+        "error_code": "async_promise_error"
+      },
+      {
+        "text": "A, D, B, C",
+        "correct": false,
+        "rationale": "Promise.then (microtask) được ưu tiên trước setTimeout (macrotask).",
+        "error_code": "async_promise_error"
+      },
+      {
+        "text": "A, C, D, B",
+        "correct": false,
+        "rationale": ".then cũng là bất đồng bộ nên chạy sau mọi mã đồng bộ, kể cả D.",
+        "error_code": "async_promise_error"
+      },
+      {
+        "text": "A, D, C, B",
+        "correct": true,
+        "rationale": "Mã đồng bộ chạy trước (A, D); rồi tới microtask của Promise (C); cuối cùng mới tới callback của setTimeout (B)."
+      }
+    ],
+    "explanation": "Thứ tự: mã đồng bộ → microtask (Promise) → macrotask (setTimeout, sự kiện)."
+  },
+  {
+    "code": "cmp175_http_rest_001",
+    "skill": "web_http_rest",
+    "difficulty": 1,
+    "lesson": "cmp175_http_api_01",
+    "content": "Theo REST, request nào dùng để **tạo mới** một sinh viên?",
+    "options": [
+      {
+        "text": "POST /students",
+        "correct": true,
+        "rationale": "POST tạo tài nguyên mới trong tập hợp /students."
+      },
+      {
+        "text": "GET /students/create",
+        "correct": false,
+        "rationale": "GET chỉ để đọc; và REST không đặt động từ trong URL.",
+        "error_code": "http_method_status"
+      },
+      {
+        "text": "DELETE /students",
+        "correct": false,
+        "rationale": "DELETE dùng để xoá.",
+        "error_code": "http_method_status"
+      },
+      {
+        "text": "GET /students",
+        "correct": false,
+        "rationale": "GET /students là lấy danh sách sinh viên.",
+        "error_code": "http_method_status"
+      }
+    ],
+    "explanation": "URL là danh từ (tài nguyên); hành động thể hiện qua phương thức HTTP."
+  },
+  {
+    "code": "cmp175_http_rest_002",
+    "skill": "web_http_rest",
+    "difficulty": 2,
+    "lesson": "cmp175_http_api_01",
+    "content": "Người dùng đã đăng nhập (token hợp lệ) nhưng gọi API xoá bài viết của người khác. Mã trạng thái phù hợp là gì?",
+    "options": [
+      {
+        "text": "401 Unauthorized",
+        "correct": false,
+        "rationale": "401 là chưa xác thực hoặc token sai/hết hạn.",
+        "error_code": "cors_auth_mix"
+      },
+      {
+        "text": "403 Forbidden",
+        "correct": true,
+        "rationale": "Đã biết là ai (xác thực xong) nhưng không có quyền làm việc này."
+      },
+      {
+        "text": "404 Not Found",
+        "correct": false,
+        "rationale": "Bài viết có tồn tại; vấn đề là quyền.",
+        "error_code": "http_method_status"
+      },
+      {
+        "text": "500 Internal Server Error",
+        "correct": false,
+        "rationale": "500 là lỗi phía máy chủ, không phải do người dùng thiếu quyền.",
+        "error_code": "http_method_status"
+      }
+    ],
+    "explanation": "401: bạn là ai? (xác thực). 403: biết bạn là ai nhưng không cho phép (phân quyền)."
+  },
+  {
+    "code": "cmp175_http_rest_003",
+    "skill": "web_http_rest",
+    "difficulty": 1,
+    "content": "Mã trạng thái nhóm **4xx** cho biết điều gì?",
+    "options": [
+      {
+        "text": "Lỗi phía máy chủ",
+        "correct": false,
+        "rationale": "Lỗi máy chủ là nhóm 5xx.",
+        "error_code": "http_method_status"
+      },
+      {
+        "text": "Request thành công",
+        "correct": false,
+        "rationale": "Thành công là nhóm 2xx.",
+        "error_code": "http_method_status"
+      },
+      {
+        "text": "Lỗi do phía client gửi request (sai dữ liệu, chưa đăng nhập, không tìm thấy...)",
+        "correct": true,
+        "rationale": "4xx là lỗi phía client."
+      },
+      {
+        "text": "Chuyển hướng sang địa chỉ khác",
+        "correct": false,
+        "rationale": "Chuyển hướng là nhóm 3xx.",
+        "error_code": "http_method_status"
+      }
+    ],
+    "explanation": "2xx thành công, 3xx chuyển hướng, 4xx lỗi client, 5xx lỗi server."
+  },
+  {
+    "code": "cmp175_http_rest_004",
+    "skill": "web_http_rest",
+    "difficulty": 2,
+    "content": "Gửi JWT lên API theo cách phổ biến và đúng chuẩn nhất là gì?",
+    "options": [
+      {
+        "text": "Đặt token trong URL: `/api/sv?token=...`",
+        "correct": false,
+        "rationale": "URL bị lưu trong lịch sử và nhật ký máy chủ, dễ lộ token.",
+        "error_code": "cors_auth_mix"
+      },
+      {
+        "text": "Gửi token trong body của request GET",
+        "correct": false,
+        "rationale": "GET không nên có body; nhiều máy chủ và proxy bỏ qua nó.",
+        "error_code": "http_method_status"
+      },
+      {
+        "text": "Gửi mật khẩu kèm mỗi request thay cho token",
+        "correct": false,
+        "rationale": "Mục đích của token là không phải gửi mật khẩu liên tục.",
+        "error_code": "cors_auth_mix"
+      },
+      {
+        "text": "Header `Authorization: Bearer <token>`",
+        "correct": true,
+        "rationale": "Đây là cách chuẩn cho token kiểu Bearer."
+      }
+    ],
+    "explanation": "Đăng nhập một lần nhận token, các request sau gửi token qua header Authorization."
+  },
+  {
+    "code": "cmp175_http_rest_005",
+    "skill": "web_http_rest",
+    "difficulty": 2,
+    "content": "Frontend ở `http://localhost:5173` gọi API `http://localhost:8000` và bị trình duyệt chặn với lỗi CORS. Cách sửa đúng là gì?",
+    "options": [
+      {
+        "text": "Cấu hình máy chủ API trả header Access-Control-Allow-Origin cho phép origin localhost:5173",
+        "correct": true,
+        "rationale": "CORS do máy chủ cho phép; trình duyệt chỉ thực thi chính sách đó."
+      },
+      {
+        "text": "Đổi phương thức từ GET sang POST",
+        "correct": false,
+        "rationale": "Đổi phương thức không vượt qua CORS.",
+        "error_code": "http_method_status"
+      },
+      {
+        "text": "Thêm token vào header Authorization",
+        "correct": false,
+        "rationale": "Token là xác thực, không liên quan tới chính sách khác nguồn.",
+        "error_code": "cors_auth_mix"
+      },
+      {
+        "text": "Đổi fetch sang XMLHttpRequest",
+        "correct": false,
+        "rationale": "Mọi cách gọi từ trình duyệt đều chịu cùng chính sách CORS.",
+        "error_code": "cors_auth_mix"
+      }
+    ],
+    "explanation": "Khác cổng cũng là khác origin. Máy chủ phải khai báo origin được phép."
+  },
+  {
+    "code": "cmp175_http_rest_006",
+    "skill": "web_http_rest",
+    "difficulty": 3,
+    "content": "Điểm khác nhau giữa PUT và PATCH khi sửa sinh viên `/students/7` là gì?",
+    "options": [
+      {
+        "text": "PUT dùng để tạo, PATCH dùng để xoá",
+        "correct": false,
+        "rationale": "Xoá dùng DELETE; PATCH là sửa một phần.",
+        "error_code": "http_method_status"
+      },
+      {
+        "text": "PUT thay thế toàn bộ tài nguyên; PATCH chỉ sửa các trường được gửi lên",
+        "correct": true,
+        "rationale": "PUT gửi đầy đủ biểu diễn mới; PATCH gửi phần thay đổi."
+      },
+      {
+        "text": "PATCH an toàn và không làm thay đổi dữ liệu như GET",
+        "correct": false,
+        "rationale": "PATCH có thay đổi dữ liệu.",
+        "error_code": "http_method_status"
+      },
+      {
+        "text": "Không có khác biệt, chỉ là hai tên gọi",
+        "correct": false,
+        "rationale": "Ngữ nghĩa khác nhau: thay toàn bộ hay sửa một phần.",
+        "error_code": "http_method_status"
+      }
+    ],
+    "explanation": "PUT là idempotent: gửi lặp lại cùng nội dung cho cùng kết quả."
+  }
+]

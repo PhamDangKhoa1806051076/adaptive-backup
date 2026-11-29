@@ -1,0 +1,21 @@
+{
+  "code": "cos136",
+  "title": "COS136 · Phân tích và quản trị cơ sở dữ liệu",
+  "description": "Khóa gọn theo môn Phân tích và quản trị cơ sở dữ liệu (COS136) của HUTECH: mô hình ERD và chuẩn hóa 1NF, 2NF, 3NF; chỉ mục và kế hoạch thực thi; giao dịch ACID, truy cập đồng thời và sao lưu phục hồi. Học sau COS135 (SQL). Gồm 2 chương, 3 kỹ năng, 3 bài giảng và 18 câu hỏi trắc nghiệm.",
+  "status": "published",
+  "ai": {
+    "subject": "Phân tích và quản trị cơ sở dữ liệu: chuẩn hóa, chỉ mục, giao dịch ACID, sao lưu",
+    "rapid_guess_ms": 3000,
+    "behavior_thresholds": {
+      "rush_sec": 12,
+      "slow_sec": 60
+    },
+    "errors": {
+      "norm_form_mix": "Nhầm điều kiện của các dạng chuẩn 1NF, 2NF, 3NF (phụ thuộc bộ phận, phụ thuộc bắc cầu)",
+      "erd_cardinality": "Xác định sai lực lượng quan hệ (1-1, 1-n, n-n) hoặc cách chuyển ERD sang bảng",
+      "index_misuse": "Hiểu sai tác dụng, chi phí hoặc điều kiện dùng được của chỉ mục (index)",
+      "acid_property_mix": "Nhầm các tính chất ACID của giao dịch hoặc vai trò COMMIT/ROLLBACK",
+      "concurrency_anomaly": "Nhầm hiện tượng truy cập đồng thời (dirty read, lost update...) hoặc cách sao lưu phục hồi"
+    }
+  }
+}

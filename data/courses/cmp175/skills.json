@@ -1,0 +1,24 @@
+[
+  {
+    "code": "web_html_css",
+    "name": "HTML ngữ nghĩa, Box Model, Flexbox và Responsive",
+    "description": "Dùng thẻ ngữ nghĩa header, nav, main, article, footer, button; Box Model content – padding – border – margin và box-sizing: border-box; bố cục một chiều bằng Flexbox (display:flex, justify-content theo trục chính, align-items theo trục phụ, flex-direction); responsive với thẻ meta viewport và media query.",
+    "prerequisites": []
+  },
+  {
+    "code": "web_js_dom",
+    "name": "JavaScript DOM, sự kiện và bất đồng bộ",
+    "description": "Chọn phần tử bằng querySelector/getElementById, đổi textContent, classList; addEventListener và đối tượng event, preventDefault cho form; script chạy trước khi phần tử tồn tại; bất đồng bộ với Promise, async/await, fetch trả về Promise, phải await response.json().",
+    "prerequisites": [
+      "web_html_css"
+    ]
+  },
+  {
+    "code": "web_http_rest",
+    "name": "HTTP, REST API và xác thực cơ bản",
+    "description": "Cấu trúc request (phương thức, URL, header, body) và response (mã trạng thái, header, body JSON); REST: tài nguyên là danh từ, GET đọc, POST tạo, PUT/PATCH sửa, DELETE xoá; mã 200, 201, 204, 400, 401, 403, 404, 500; xác thực bằng session cookie hoặc JWT trong header Authorization: Bearer; 401 khác 403; CORS.",
+    "prerequisites": [
+      "web_js_dom"
+    ]
+  }
+]
