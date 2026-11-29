@@ -1,12 +1,13 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, BackgroundTasks, Depends, status
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.core.deps import get_current_user
 from app.models.user import User
-from app.modules.track.advisor import get_advice
+from app.modules.ai.schemas import RefreshOut
+from app.modules.track.advisor import get_advice, request_refresh, run_refresh
 from app.modules.track.schemas import (
     ActiveTrackIn,
     BackgroundIn,
@@ -52,3 +53,15 @@ def mark_background(course_id: int, data: BackgroundIn, db: DB, me: Me):
 def track_advice(db: DB, me: Me, track_code: str | None = None):
     """Lời khuyên liên môn, luôn trả ngay (bản AI đã cache hoặc bản tổng hợp tức thời)."""
     return get_advice(db, me, track_code)
+
+
+@router.post("/advice/refresh", response_model=RefreshOut, status_code=status.HTTP_202_ACCEPTED)
+def refresh_advice(background: BackgroundTasks, db: DB, me: Me, track_code: str | None = None):
+    """Xin AI phân tích sâu (chạy nền, máy chỉ CPU mất vài phút); kết quả đọc lại qua GET /advice.
+
+    Dữ liệu chưa đổi kể từ lần AI trước thì không chạy lại (up_to_date).
+    """
+    reason, job = request_refresh(db, me, track_code)
+    if job is not None:
+        background.add_task(run_refresh, db.get_bind(), *job)
+    return RefreshOut(queued=job is not None, reason=reason)

@@ -110,4 +110,5 @@ class TrackAdviceOut(BaseModel):
     focus_now: list[AdviceFocus]
     warnings: list[str]
     can_defer: str
-    ai_error: bool = False
+    ai_error: bool = False  # lần phân tích AI gần nhất cho đúng dữ liệu này bị lỗi
+    ai_pending: bool = False  # AI đang phân tích nền

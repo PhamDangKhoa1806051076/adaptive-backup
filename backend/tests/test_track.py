@@ -399,3 +399,87 @@ def test_advice_fallback_is_immediate_and_ai_cache_is_used(client, db, world):
     a = client.get("/tracks/advice", headers=h).json()
     assert a["source"] == "fallback"
     assert {f["subject_code"] for f in a["focus_now"]} <= {"COS120", "CMP175", "CMP172"}
+
+
+# --- Cố vấn AI (AI giả, không gọi Ollama) -----------------------------------------------------
+
+
+def test_ai_refresh_runs_in_background_and_is_cached(client, db, world):
+    h = _register(client)
+    r = client.post("/tracks/advice/refresh", headers=h)
+    # TestClient chạy xong việc nền trước khi trả response
+    assert r.status_code == 202 and r.json() == {"queued": True, "reason": "queued"}
+    a = client.get("/tracks/advice", headers=h).json()
+    assert (a["source"], a["model"], a["ai_pending"]) == ("ai", "fake", False)
+    assert [f["subject_code"] for f in a["focus_now"]] == ["CMP1074"]
+    assert client.post("/tracks/advice/refresh", headers=h).json()["reason"] == "up_to_date"
+    # Xem thử mục tiêu khác: chưa có bản AI cho mục tiêu đó
+    other = client.get("/tracks/advice", params={"track_code": "mang"}, headers=h).json()
+    assert other["source"] == "fallback"
+
+
+def _out(db, client):
+    _register(client)
+    user = _user(db)
+    return user, build_matrix(db, user).out
+
+
+def test_check_advice_rejects_unknown_codes_locked_focus_and_made_up_percent(client, db, world):
+    import json
+
+    from app.modules.track.advisor import check_advice
+
+    _, out = _out(db, client)
+    good = {
+        "headline": "Học CMP1074 trước.",
+        "focus_now": [{"subject_code": "CMP1074", "why": "Môn cốt lõi, bạn đang nắm 0%."}],
+        "warnings": [],
+        "can_defer": "Chưa vội CMP174.",
+    }
+    content, errors = check_advice(json.dumps(good), out)
+    assert errors == [] and content["focus_now"][0]["course_id"] == world["cmp1074"].id
+
+    bad = {
+        **good,
+        "headline": "Học XYZ999 và đạt 85% trong tuần.",
+        "focus_now": [{"subject_code": "COS136", "why": "Rất hay."}],
+    }
+    content, errors = check_advice(json.dumps(bad), out)
+    assert content is None
+    assert any("XYZ999" in e for e in errors)
+    assert any("85%" in e for e in errors)
+    assert any("COS136" in e for e in errors)  # đang bị khóa
+    assert check_advice("không phải json", out)[0] is None
+
+
+def test_run_refresh_fixes_once_then_falls_back_with_flag(client, db, world):
+    import json
+
+    from app.modules.ai.client import FakeClient
+    from app.modules.track import advisor
+
+    user, out = _out(db, client)
+    bad = json.dumps({"headline": "", "focus_now": [], "warnings": [], "can_defer": ""})
+    good = advisor.fake_reply(
+        advisor.messages_for(advisor.advice_input(out, advisor.gather_signals(db, user.id, out)))
+    )
+
+    def run(replies):
+        reason, job = advisor.request_refresh(db, user, None)
+        assert reason == "queued"
+        fake = FakeClient(replies=list(replies))
+        advisor.run_refresh(db.get_bind(), *job, client=fake)
+        return fake
+
+    fake = run([bad, bad])
+    assert len(fake.calls) == 2  # lần đầu + một lần sửa
+    assert db.query(TrackAdvice).count() == 0
+
+    r = client.post("/auth/login", data={"username": U["email"], "password": U["password"]}).json()
+    h = {"Authorization": f"Bearer {r['access_token']}"}
+    a = client.get("/tracks/advice", headers=h).json()
+    assert a["source"] == "fallback" and a["ai_error"] is True
+
+    fake = run([bad, good])
+    assert len(fake.calls) == 2 and "chưa đạt" in fake.calls[1][-1]["content"]
+    assert client.get("/tracks/advice", headers=h).json()["source"] == "ai"
