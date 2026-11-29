@@ -17,13 +17,13 @@ from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.models.ai import BehaviorInsight, SkillAssessment
+from app.models.ai import AiRun, BehaviorInsight, SkillAssessment
 from app.models.content import Skill
 from app.models.track import TrackAdvice
 from app.models.user import User
-from app.modules.ai.behavior import last_result
 from app.modules.ai.client import AiError, get_client, model_for
 from app.modules.ai.mastery import LEVEL_LABEL
+from app.modules.ai.service import DONE, HAS_RESULT
 from app.modules.track.schemas import (
     AdviceFocus,
     MatrixNode,
@@ -63,12 +63,8 @@ def _label(n: MatrixNode) -> str:
 
 
 def gather_signals(db: Session, user_id: int, out: TrackMatrixOut) -> dict:
-    """Kỹ năng yếu nhất và nhận định hành vi đáng lưu ý ở các môn đang học dở."""
-    learning = {
-        n.course_id: n
-        for n in out.nodes
-        if n.readiness in ("in_progress", "completed") and not n.is_background_known
-    }
+    """Kỹ năng yếu nhất và nhận định hành vi đáng lưu ý ở các môn đang học dở (chưa vững)."""
+    learning = {n.course_id: n for n in out.nodes if n.readiness == "in_progress"}
     weak: list[dict] = []
     behaviors: list[dict] = []
     if not learning:
@@ -98,7 +94,19 @@ def gather_signals(db: Session, user_id: int, out: TrackMatrixOut) -> dict:
     weak.sort(key=lambda w: (WEAK_LEVELS.index(w["level"]), w["subject_code"], w["skill"]))
 
     for cid, node in learning.items():
-        run = last_result(db, user_id, cid)
+        # Cùng lần phân tích mà trang Hành vi học tập đang hiển thị
+        run = db.scalar(
+            select(AiRun)
+            .where(
+                AiRun.user_id == user_id,
+                AiRun.course_id == cid,
+                AiRun.task == "behavior",
+                AiRun.status.in_(DONE),
+                HAS_RESULT,
+            )
+            .order_by(AiRun.id.desc())
+            .limit(1)
+        )
         if run is None:
             continue
         for ins in db.scalars(

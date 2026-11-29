@@ -483,3 +483,27 @@ def test_run_refresh_fixes_once_then_falls_back_with_flag(client, db, world):
     fake = run([bad, good])
     assert len(fake.calls) == 2 and "chưa đạt" in fake.calls[1][-1]["content"]
     assert client.get("/tracks/advice", headers=h).json()["source"] == "ai"
+
+
+def test_demo_accounts_match_the_demo_script(db):
+    """3 tài khoản demo cho ra đúng bức tranh kịch bản trình bày (không cần chạy AI)."""
+    from datetime import date
+
+    from scripts import demo_tracks
+
+    seed.seed(db, demo_users=False)
+    users = {u.email: u for u in demo_tracks.create(db, date(2026, 12, 1), seed=7)}
+
+    def rings(email):
+        out = build_matrix(db, users[email]).out
+        return out.track.code, {n.subject_code: n.ring for n in out.nodes}
+
+    track, r = rings("demo-moi@example.com")
+    assert track == "cnpm" and r["CMP1074"] == "near" and r["COS135"] == "mid"
+    track, r = rings("demo-httt@example.com")
+    assert track == "httt"
+    assert r["CMP1074"] == r["COS120"] == "completed" and r["COS135"] == "near"
+    assert r["COS136"] == "mid"
+    track, r = rings("demo-backend@example.com")
+    assert track == "backend" and r["COS135"] == "completed"
+    assert r["CMP175"] == r["COS136"] == "near"
