@@ -9,6 +9,7 @@ import {
   IconChevronRight,
   IconClock,
   IconClose,
+  IconCompass,
   IconGrid,
   IconLogout,
   IconMail,
@@ -26,6 +27,7 @@ import { usePanelCollapsed } from "../hooks/usePanelCollapsed";
 
 const NAV = [
   { to: "/", label: "Dashboard", icon: IconGrid, end: true },
+  { to: "/dinh-huong", label: "Định hướng", icon: IconCompass },
   { to: "/lo-trinh", label: "Lộ trình học", icon: IconRoute },
   { to: "/nang-luc", label: "Năng lực", icon: IconTrend },
   { to: "/hanh-vi", label: "Hành vi học tập", icon: IconClock },

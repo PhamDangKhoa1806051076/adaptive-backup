@@ -18,6 +18,7 @@ import type {
 } from "../api/types";
 import { IconCheck, IconChevronLeft, IconPanelToggle } from "../components/Icons";
 import { PassageBlock } from "../components/PassageBlock";
+import { QuestionText } from "../components/QuestionText";
 import { FinishConfirmDialog, type FinishDialogMode } from "../components/PracticeDialogs";
 import { SessionSummaryReview } from "../components/SessionSummaryReview";
 import {
@@ -481,9 +482,10 @@ function ActiveSessionWorkspace({
             <PassageBlock content={activeQuestion.passage} className="mt-4" />
           )}
 
-          <p className="mt-5 text-[17px] font-medium leading-[1.6] text-ink whitespace-pre-line">
-            {activeQuestion.content}
-          </p>
+          <QuestionText
+            content={activeQuestion.content}
+            className="mt-5 text-[17px] font-medium leading-[1.6] text-ink"
+          />
 
           <div className="mt-5 space-y-2.5">
             {activeQuestion.options.map((opt) => {

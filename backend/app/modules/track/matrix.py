@@ -15,8 +15,7 @@ PROPAGATION = 0.92  # môn tiên quyết thừa hưởng 92% độ quan trọng 
 NEAR_MIN = 0.55
 MID_MIN = 0.45
 RINGS = ("near", "mid", "far", "completed")
-# Góc bắt đầu mỗi vòng lệch nhau để các nút ở hai vòng kề không nằm thẳng hàng
-RING_START_DEG = {"completed": 250, "near": 270, "mid": 290, "far": 310}
+TOP_DEG = 270  # góc của môn gốc lớn nhất: đỉnh bản đồ (trục y của SVG hướng xuống)
 
 
 @dataclass(frozen=True)
@@ -90,6 +89,52 @@ def cosine(a: list[float], b: list[float]) -> float:
 
 def _satisfied(edge: Prereq, progress: Progress) -> bool:
     return progress.is_background_known or progress.mastery_ratio >= edge.min_mastery_ratio
+
+
+def slot_angles(course_ids: list[int], dependents: dict[int, list[int]]) -> dict[int, int]:
+    """Mỗi môn một góc cố định, chỉ phụ thuộc đồ thị tiên quyết (không phụ thuộc mục tiêu).
+
+    Đổi mục tiêu thì môn chỉ trượt vào gần hay ra xa tâm, không nhảy vòng quanh. Các môn trong
+    cùng một chuỗi tiên quyết nằm cạnh nhau: môn gốc ở giữa, các nhánh lớn tỏa sang trái, nhánh
+    nhỏ sang phải, nên mũi tên ngắn và ít cắt ngang tâm.
+    """
+    size: dict[int, int] = {}
+
+    def subtree(cid: int) -> int:
+        if cid not in size:
+            size[cid] = 1 + sum(subtree(k) for k in dependents[cid])
+        return size[cid]
+
+    has_parent = {k for ks in dependents.values() for k in ks}
+    roots = sorted((c for c in course_ids if c not in has_parent), key=lambda c: (-subtree(c), c))
+    seen: set[int] = set()
+
+    def chain(cid: int) -> list[int]:
+        """Môn rồi lần lượt các nhánh con, đi xa dần theo một chiều."""
+        if cid in seen:
+            return []
+        seen.add(cid)
+        out = [cid]
+        for k in sorted(dependents[cid], key=lambda k: (subtree(k), k)):
+            out += chain(k)
+        return out
+
+    order: list[int] = []
+    pivot = 0
+    for i, root in enumerate(roots):
+        seen.add(root)
+        kids = sorted(dependents[root], key=lambda k: (-subtree(k), k))
+        left, right = (
+            kids[: len(kids) // 2],
+            sorted(kids[len(kids) // 2 :], key=lambda k: (subtree(k), k)),
+        )
+        left_part = [c for k in left for c in chain(k)][::-1]
+        if i == 0:
+            pivot = len(left_part)
+        order += left_part + [root] + [c for k in right for c in chain(k)]
+    order += [c for c in course_ids if c not in set(order)]  # phòng hờ (đồ thị có chu trình)
+    step = 360 / max(1, len(order))
+    return {cid: round(TOP_DEG + (i - pivot) * step) % 360 for i, cid in enumerate(order)}
 
 
 def compute(track_vector: list[float], courses: list[CourseIn], prereqs: list[Prereq]) -> MatrixOut:
@@ -169,16 +214,11 @@ def compute(track_vector: list[float], courses: list[CourseIn], prereqs: list[Pr
         )
 
     raw.sort(key=lambda n: n["_key"])
-    counts = {r: sum(1 for n in raw if n["ring"] == r) for r in RINGS}
-    index_in_ring = {r: 0 for r in RINGS}
+    angles = slot_angles(list(by_id), dependents)
     nodes = []
     for n in raw:
         del n["_key"]
-        ring = n["ring"]
-        i = index_in_ring[ring]
-        index_in_ring[ring] += 1
-        angle = round(RING_START_DEG[ring] + 360 * i / counts[ring]) % 360
-        nodes.append(NodeOut(**n, angle_deg=angle))
+        nodes.append(NodeOut(**n, angle_deg=angles[n["course_id"]]))
 
     edge_out = [
         EdgeOut(e.prerequisite_id, e.course_id, _satisfied(e, by_id[e.prerequisite_id].progress))

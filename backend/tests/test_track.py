@@ -105,6 +105,22 @@ def test_deep_chain_depth_and_angles_spread_within_ring():
     assert all(0 <= n.angle_deg < 360 for n in out.nodes)
 
 
+def test_slot_angles_keep_chains_together_and_root_on_top():
+    # 1 → 2 → 3 và 1 → 4; 5 độc lập
+    deps = {1: [2, 4], 2: [3], 3: [], 4: [], 5: []}
+    angles = matrix.slot_angles([1, 2, 3, 4, 5], deps)
+    assert angles[1] == 270  # gốc lớn nhất ở đỉnh
+    assert len(set(angles.values())) == 5
+    step = 360 / 5
+
+    def gap(a, b):
+        d = abs(angles[a] - angles[b]) % 360
+        return min(d, 360 - d)
+
+    assert gap(1, 2) == pytest.approx(step, abs=1) and gap(2, 3) == pytest.approx(step, abs=1)
+    assert gap(1, 4) == pytest.approx(step, abs=1)
+
+
 def test_cycle_is_rejected():
     v = [1, 0, 0, 0, 0, 0, 0]
     courses = [CourseIn(1, 1.0, v, 1), CourseIn(2, 1.0, v, 2)]
@@ -231,6 +247,17 @@ def test_rings_change_with_track(client, world):
         return {n["course_code"]: n["ring"] for n in m["nodes"]}
 
     mang, frontend = rings("mang"), rings("frontend")
+    # Góc mỗi môn cố định giữa các mục tiêu: đổi hướng thì môn chỉ trượt gần / xa tâm
+    angles = {
+        code: {
+            n["course_code"]: n["angle_deg"]
+            for n in client.get("/tracks/matrix", params={"track_code": code}, headers=h).json()[
+                "nodes"
+            ]
+        }
+        for code in ("cnpm", "an_ninh_mang")
+    }
+    assert angles["cnpm"] == angles["an_ninh_mang"] and angles["cnpm"]["cmp1074"] == 270
     assert mang["cmp172"] == "mid" and mang["cos136"] == "far"
     assert frontend["cmp172"] == "far" and frontend["cmp175"] == "mid"
 

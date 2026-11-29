@@ -70,7 +70,8 @@ function summarize(
 
 /**
  * Hồ sơ, đánh giá năng lực và nhận xét hành vi của mọi khóa (dùng chung cache với trang
- * Hành vi và Năng lực). Khi AI còn đang chạy nền thì tự hỏi lại mỗi 4 giây.
+ * Hành vi và Năng lực); hai phần sau chỉ hỏi cho khóa đã có hoạt động. Khi AI còn đang chạy
+ * nền thì tự hỏi lại mỗi 4 giây.
  */
 export function useLearnerOverview(courses: CourseDetailOut[]) {
   const profiles = useQueries({
@@ -79,18 +80,22 @@ export function useLearnerOverview(courses: CourseDetailOut[]) {
       queryFn: () => getProfile(c.id),
     })),
   });
+  // 8 khóa × 3 lần gọi là nhiều: kết quả AI chỉ hỏi cho khóa đã có hoạt động học
+  const active = courses.map((_, i) => Boolean(profiles[i]?.data?.activity.last_active));
   const masteries = useQueries({
-    queries: courses.map((c) => ({
+    queries: courses.map((c, i) => ({
       queryKey: ["mastery", c.id],
       queryFn: () => getMastery(c.id),
+      enabled: active[i],
       refetchInterval: (q: { state: { data?: MasteryOut } }) =>
         q.state.data?.pending ? 4000 : false,
     })),
   });
   const behaviors = useQueries({
-    queries: courses.map((c) => ({
+    queries: courses.map((c, i) => ({
       queryKey: ["behavior-analysis", c.id],
       queryFn: () => getBehaviorAnalysis(c.id),
+      enabled: active[i],
       refetchInterval: (q: { state: { data?: BehaviorAnalysisOut } }) =>
         q.state.data?.pending ? 4000 : false,
     })),
@@ -99,7 +104,8 @@ export function useLearnerOverview(courses: CourseDetailOut[]) {
   const items = courses.map((c, i) =>
     summarize(c, profiles[i]?.data, masteries[i]?.data, behaviors[i]?.data)
   );
-  const isPending = [...profiles, ...masteries].some((q) => q.isPending);
+  // Query bị tắt (khóa chưa học) luôn ở trạng thái pending nên dùng isLoading cho phần AI
+  const isPending = profiles.some((q) => q.isPending) || masteries.some((q) => q.isLoading);
   // Khóa để nêu bật: đã có đánh giá năng lực, rồi đã nộp bài, rồi khóa đầu tiên
   const focus =
     items.find((it) => it.score !== null) ??

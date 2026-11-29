@@ -10,6 +10,7 @@ import { LibraryPage } from "./pages/LibraryPage";
 import { LoginPage } from "./pages/LoginPage";
 import { MasteryPage } from "./pages/MasteryPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
+import { OrientationPage } from "./pages/OrientationPage";
 import { PracticePage } from "./pages/PracticePage";
 import { PracticeSessionPage } from "./pages/PracticeSessionPage";
 import { RegisterPage } from "./pages/RegisterPage";
@@ -37,6 +38,7 @@ export const router = createBrowserRouter([
         element: <AppLayout />,
         children: [
           { path: "/", element: <DashboardPage /> },
+          { path: "/dinh-huong", element: <OrientationPage /> },
           { path: "/thu-vien", element: <LibraryPage /> },
           { path: "/bai-hoc/:id", element: <LessonPage /> },
           { path: "/luyen-tap", element: <PracticePage /> },
