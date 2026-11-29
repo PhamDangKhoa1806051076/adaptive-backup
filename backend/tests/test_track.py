@@ -1,0 +1,374 @@
+"""Tầng 1 định hướng đa môn: engine ma trận Gần – Xa, nạp data/tracks, API /tracks/*."""
+
+from datetime import UTC, datetime
+
+import pytest
+from sqlalchemy import select
+
+from app.models.activity import LessonProgress
+from app.models.ai import AiRun, SkillAssessment
+from app.models.content import Course, Lesson, Skill, Unit
+from app.models.track import CoursePrerequisite, Track, TrackAdvice, TrackCourse, UserTrack
+from app.models.user import User
+from app.modules.track import matrix
+from app.modules.track.advisor import fingerprint, gather_signals, short_name
+from app.modules.track.matrix import CourseIn, Prereq, Progress, compute, cosine
+from app.modules.track.service import build_matrix
+from scripts import seed
+
+CODES = ("cmp1074", "cos120", "sql", "cos136", "cmp175", "cmp172", "cmp174", "toeic")
+U = {"email": "sv@test.com", "password": "matkhau123", "full_name": "Sinh viên"}
+
+
+# --- Engine (không cần database) ---------------------------------------------------------------
+
+
+def test_cosine_basics():
+    assert cosine([1, 2, 3], [2, 4, 6]) == pytest.approx(1.0)
+    assert cosine([0, 0, 0], [1, 2, 3]) == 0.0
+    assert cosine([1, 0], [0, 1]) == 0.0
+    assert cosine([1, 2], [1, 2, 3]) == 0.0  # lệch số chiều
+
+
+def _chain(progress_a=None, progress_b=None, weight_b=1.0):
+    """Hai môn A → B (B cần A), vector trùng mục tiêu."""
+    progress_a, progress_b = progress_a or Progress(), progress_b or Progress()
+    v = [5, 0, 0, 0, 0, 0, 0]
+    return compute(
+        v,
+        [
+            CourseIn(1, weight=0.25, vector=v, position=1, progress=progress_a),
+            CourseIn(2, weight=weight_b, vector=v, position=2, progress=progress_b),
+        ],
+        [Prereq(2, 1)],
+    )
+
+
+def _node(out, cid):
+    return next(n for n in out.nodes if n.course_id == cid)
+
+
+def test_prerequisite_inherits_importance_and_locks_dependent():
+    out = _chain()
+    a, b = _node(out, 1), _node(out, 2)
+    # R(A) = 0.7·0.25 + 0.3·1 = 0.475, nhưng A mở khóa B (I = 1.0) nên thừa hưởng 0.92
+    assert a.effective_importance == pytest.approx(0.92)
+    assert b.effective_importance == pytest.approx(1.0)
+    assert (a.ring, a.readiness, a.prereq_depth) == ("near", "ready", 0)
+    assert (b.ring, b.readiness, b.prereq_depth) == ("mid", "locked", 1)
+    assert b.missing_prerequisites == [1] and a.unlocks == [2]
+    # D(B) = 0.55·(1 − 1) + 0.30·min(1, 1/2) + 0.15·(1 − 0)
+    assert b.distance == pytest.approx(0.30)
+    assert out.edges == [matrix.EdgeOut(1, 2, False)]
+    assert [n.course_id for n in out.nodes] == [1, 2]  # near trước mid
+
+
+def test_completing_prerequisite_unlocks_next_course():
+    out = _chain(progress_a=Progress(mastery_ratio=0.7))
+    a, b = _node(out, 1), _node(out, 2)
+    assert (a.ring, a.readiness, a.distance) == ("completed", "completed", 0.0)
+    assert (b.ring, b.readiness, b.prereq_depth) == ("near", "ready", 0)
+    assert out.edges[0].satisfied is True
+    assert out.nodes[-1].course_id == 1  # đã vững xếp cuối
+
+
+def test_background_known_counts_as_completed_and_activity_means_in_progress():
+    out = _chain(
+        progress_a=Progress(is_background_known=True),
+        progress_b=Progress(mastery_ratio=0.4, has_activity=True),
+    )
+    assert _node(out, 1).ring == "completed"
+    b = _node(out, 2)
+    assert b.readiness == "in_progress"
+    assert b.distance == pytest.approx(round(0.15 * 0.6, 4))  # học dở kéo gần tâm
+
+
+def test_mastery_below_threshold_is_not_completed():
+    out = _chain(progress_a=Progress(mastery_ratio=0.69, has_activity=True))
+    assert _node(out, 1).readiness == "in_progress"
+    assert _node(out, 2).readiness == "locked"
+
+
+def test_low_importance_course_lands_in_far_ring():
+    v = [5, 0, 0, 0, 0, 0, 0]
+    out = compute(v, [CourseIn(1, weight=0.05, vector=[0, 0, 0, 0, 0, 0, 5], position=1)], [])
+    assert _node(out, 1).ring == "far"
+
+
+def test_deep_chain_depth_and_angles_spread_within_ring():
+    v = [1, 1, 1, 1, 1, 1, 1]
+    courses = [CourseIn(i, weight=1.0, vector=v, position=i) for i in range(1, 5)]
+    out = compute(v, courses, [Prereq(2, 1), Prereq(3, 2), Prereq(4, 3)])
+    assert [_node(out, i).prereq_depth for i in range(1, 5)] == [0, 1, 2, 3]
+    mids = [n for n in out.nodes if n.ring == "mid"]
+    assert len({n.angle_deg for n in mids}) == len(mids) == 3
+    assert all(0 <= n.angle_deg < 360 for n in out.nodes)
+
+
+def test_cycle_is_rejected():
+    v = [1, 0, 0, 0, 0, 0, 0]
+    courses = [CourseIn(1, 1.0, v, 1), CourseIn(2, 1.0, v, 2)]
+    with pytest.raises(ValueError):
+        compute(v, courses, [Prereq(1, 2), Prereq(2, 1)])
+
+
+def test_short_name():
+    assert short_name("CMP1074 · Cơ sở lập trình", "CMP1074") == "Cơ sở lập trình"
+    assert short_name("SQL thực chiến với PostgreSQL: Từ cơ bản", "COS135") == (
+        "SQL thực chiến với PostgreSQL"
+    )
+
+
+# --- Dữ liệu data/tracks -----------------------------------------------------------------------
+
+
+def test_tracks_data_is_valid_and_matches_spec():
+    data = seed.load_tracks()
+    assert data is not None
+    assert set(data.courses) == set(CODES)
+    assert [t["code"] for t in data.tracks] == [
+        "cnpm",
+        "httt",
+        "mang",
+        "an_ninh_mang",
+        "backend",
+        "frontend",
+    ]
+    for t in data.tracks:
+        assert {c["course"] for c in t["courses"]} == set(CODES)
+    by = {t["code"]: {c["course"]: c["importance"] for c in t["courses"]} for t in data.tracks}
+    assert by["mang"]["cmp172"] == "core" and by["mang"]["cos136"] == "optional"
+    assert by["frontend"]["cmp175"] == "core" and by["backend"]["cos136"] == "core"
+    assert len(data.prerequisites) == 6
+
+
+def test_cyclic_prerequisites_are_rejected(tmp_path):
+    import json
+    import shutil
+
+    shutil.copytree(seed.TRACKS_DIR, tmp_path / "tracks")
+    (tmp_path / "tracks" / "prerequisites.json").write_text(
+        json.dumps(
+            [
+                {"course": "cos120", "prerequisite": "cmp1074"},
+                {"course": "cmp1074", "prerequisite": "cos120"},
+            ]
+        )
+    )
+    with pytest.raises(ValueError, match="vòng lặp"):
+        seed.load_tracks(tmp_path / "tracks")
+
+
+# --- Database và API ---------------------------------------------------------------------------
+
+
+def _courses(db, codes=CODES) -> dict[str, Course]:
+    out = {}
+    for code in codes:
+        c = Course(code=code, title=f"Khóa {code}", status="published")
+        db.add(c)
+        out[code] = c
+    db.flush()
+    return out
+
+
+@pytest.fixture
+def world(db):
+    courses = _courses(db)
+    seed.write_tracks(db, seed.load_tracks())
+    db.commit()
+    return courses
+
+
+def test_write_tracks_skips_missing_courses_and_is_idempotent(db, caplog):
+    _courses(db, ("cmp1074", "sql", "toeic"))
+    data = seed.load_tracks()
+    seed.write_tracks(db, data)
+    seed.write_tracks(db, data)
+    db.commit()
+    assert db.query(Track).count() == 6
+    assert db.query(TrackCourse).count() == 6 * 3
+    assert db.query(CoursePrerequisite).count() == 0  # chưa có cạnh nào đủ hai đầu
+    assert "cos120" in caplog.text
+
+
+def _register(client) -> dict:
+    client.post("/auth/register", json=U)
+    r = client.post("/auth/login", data={"username": U["email"], "password": U["password"]})
+    return {"Authorization": f"Bearer {r.json()['access_token']}"}
+
+
+def test_tracks_require_login(client, world):
+    assert client.get("/tracks").status_code == 401
+    assert client.get("/tracks/matrix").status_code == 401
+
+
+def test_list_tracks_and_default_matrix(client, world):
+    h = _register(client)
+    r = client.get("/tracks", headers=h).json()
+    assert r["active_track_code"] is None
+    cnpm = r["tracks"][0]
+    assert (cnpm["code"], cnpm["core_count"], cnpm["total_courses"]) == ("cnpm", 4, 8)
+
+    m = client.get("/tracks/matrix", headers=h).json()
+    assert m["has_selected_track"] is False and m["is_preview"] is False
+    assert m["track"]["code"] == "cnpm"
+    by = {n["course_code"]: n for n in m["nodes"]}
+    assert len(by) == 8 and len(m["edges"]) == 6
+    assert (by["cmp1074"]["ring"], by["cmp1074"]["readiness"]) == ("near", "ready")
+    assert by["sql"]["subject_code"] == "COS135" and by["sql"]["readiness"] == "locked"
+    assert by["sql"]["prereq_depth"] == 2  # cần COS120, mà COS120 lại cần CMP1074
+    assert [p["course_code"] for p in by["sql"]["missing_prerequisites"]] == ["cos120"]
+    assert [u["course_code"] for u in by["sql"]["unlocks"]] == ["cos136"]
+    assert m["summary"]["core_total"] == 4 and m["summary"]["completed_count"] == 0
+
+
+def test_rings_change_with_track(client, world):
+    h = _register(client)
+
+    def rings(code):
+        m = client.get("/tracks/matrix", params={"track_code": code}, headers=h).json()
+        return {n["course_code"]: n["ring"] for n in m["nodes"]}
+
+    mang, frontend = rings("mang"), rings("frontend")
+    assert mang["cmp172"] == "mid" and mang["cos136"] == "far"
+    assert frontend["cmp172"] == "far" and frontend["cmp175"] == "mid"
+
+
+def test_choose_track_and_preview_does_not_save(client, db, world):
+    h = _register(client)
+    r = client.put("/tracks/active", json={"track_code": "backend"}, headers=h)
+    assert r.status_code == 200
+    assert r.json()["active_track_code"] == "backend" and r.json()["is_preview"] is False
+
+    preview = client.get("/tracks/matrix", params={"track_code": "frontend"}, headers=h).json()
+    assert preview["is_preview"] is True and preview["track"]["code"] == "frontend"
+    assert preview["active_track_code"] == "backend"
+    assert client.get("/tracks", headers=h).json()["active_track_code"] == "backend"
+
+    client.put("/tracks/active", json={"track_code": "httt"}, headers=h)
+    assert db.query(UserTrack).count() == 1
+    assert (
+        client.put("/tracks/active", json={"track_code": "khong-co"}, headers=h).status_code == 404
+    )
+    assert (
+        client.get("/tracks/matrix", params={"track_code": "khong-co"}, headers=h).status_code
+        == 404
+    )
+
+
+def test_background_mark_unlocks_dependents(client, world):
+    h = _register(client)
+    pid = world["cmp1074"].id
+    r = client.put(f"/tracks/courses/{pid}/background", json={"known": True}, headers=h)
+    assert r.json() == {"course_id": pid, "known": True}
+    m = client.get("/tracks/matrix", headers=h).json()
+    by = {n["course_code"]: n for n in m["nodes"]}
+    assert by["cmp1074"]["ring"] == "completed" and by["cmp1074"]["is_background_known"]
+    assert by["cmp1074"]["mastery_ratio"] == 1.0
+    assert by["cos120"]["ring"] == "near" and by["cmp175"]["ring"] == "near"
+    assert all(e["satisfied"] for e in m["edges"] if e["from_subject_code"] == "CMP1074")
+
+    client.put(f"/tracks/courses/{pid}/background", json={"known": False}, headers=h)
+    m = client.get("/tracks/matrix", headers=h).json()
+    assert {n["course_code"]: n["ring"] for n in m["nodes"]}["cmp1074"] == "near"
+    assert (
+        client.put("/tracks/courses/999999/background", json={"known": True}, headers=h).status_code
+        == 404
+    )
+
+
+def _user(db) -> User:
+    return db.scalar(select(User).where(User.email == U["email"]))
+
+
+def test_progress_from_lessons_and_assessments(client, db, world):
+    _register(client)
+    user = _user(db)
+    course = world["cmp1074"]
+    unit = Unit(course_id=course.id, code="u1", title="C1", position=1)
+    db.add(unit)
+    db.flush()
+    lessons = [
+        Lesson(unit_id=unit.id, code=f"l{i}", title=f"B{i}", position=i, body="x", est_minutes=15)
+        for i in (1, 2)
+    ]
+    skills = [Skill(course_id=course.id, code=f"s{i}", name=f"KN{i}", position=i) for i in (1, 2)]
+    db.add_all(lessons + skills)
+    db.flush()
+    now = datetime.now(UTC)
+    db.add(
+        LessonProgress(
+            user_id=user.id, lesson_id=lessons[0].id, completed_at=now, completed_via="manual"
+        )
+    )
+    db.commit()
+
+    by = {n.course_code: n for n in build_matrix(db, user).out.nodes}
+    # Chỉ đọc bài: 0.35 · 1/2
+    assert by["cmp1074"].mastery_ratio == round(0.35 * 0.5, 2)
+    assert by["cmp1074"].readiness == "in_progress"
+    assert (by["cmp1074"].completed_lessons, by["cmp1074"].total_lessons) == (1, 2)
+
+    run = AiRun(user_id=user.id, course_id=course.id, task="mastery", trigger="x", status="ok")
+    db.add(run)
+    db.flush()
+    for skill, level in zip(skills, ("mastered", "proficient"), strict=True):
+        db.add(
+            SkillAssessment(
+                run_id=run.id,
+                user_id=user.id,
+                skill_id=skill.id,
+                level=level,
+                confidence="high",
+                main_error="none",
+                reason="r",
+                evidence={},
+            )
+        )
+    db.commit()
+    by = {n.course_code: n for n in build_matrix(db, user).out.nodes}
+    # 0.75 · (1.0 + 0.85)/2 + 0.25 · 1/2 = 0.81875 → vững, mở khóa COS120
+    assert by["cmp1074"].mastery_ratio == pytest.approx(0.82)
+    assert by["cmp1074"].ring == "completed"
+    assert by["cos120"].ring == "near"
+
+
+def test_advice_fallback_is_immediate_and_ai_cache_is_used(client, db, world):
+    h = _register(client)
+    r = client.get("/tracks/advice", headers=h)
+    assert r.status_code == 200
+    a = r.json()
+    assert a["source"] == "fallback" and a["track_code"] == "cnpm"
+    assert "CMP1074" in a["headline"]
+    assert [f["subject_code"] for f in a["focus_now"]] == ["CMP1074"]
+    assert a["warnings"] and "CMP1074" in a["warnings"][0]  # CMP175 cốt lõi còn chờ CMP1074
+    assert "CMP172" in a["can_defer"]
+
+    user = _user(db)
+    out = build_matrix(db, user).out
+    fp = fingerprint(out, gather_signals(db, user.id, out))
+    db.add(
+        TrackAdvice(
+            user_id=user.id,
+            track_id=out.track.id,
+            fingerprint=fp,
+            source="ai",
+            model="qwen3:4b-instruct",
+            content={
+                "headline": "Bản AI",
+                "focus_now": [],
+                "warnings": [],
+                "can_defer": "Chưa vội CMP174.",
+            },
+        )
+    )
+    db.commit()
+    a = client.get("/tracks/advice", headers=h).json()
+    assert (a["source"], a["headline"], a["model"]) == ("ai", "Bản AI", "qwen3:4b-instruct")
+
+    # Dữ liệu đổi (đánh dấu nền tảng) thì bản AI cũ không còn khớp
+    client.put(f"/tracks/courses/{world['cmp1074'].id}/background", json={"known": True}, headers=h)
+    a = client.get("/tracks/advice", headers=h).json()
+    assert a["source"] == "fallback"
+    assert {f["subject_code"] for f in a["focus_now"]} <= {"COS120", "CMP175", "CMP172"}
