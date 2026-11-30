@@ -94,6 +94,9 @@ export function useLessonTracker(lessonId: number): LessonTracker {
       { type: "complete", at: new Date().toISOString() },
     ]);
     queryClient.setQueryData(["lesson-progress", lessonId], progress);
+    void queryClient.invalidateQueries({ queryKey: ["profile"] });
+    void queryClient.invalidateQueries({ queryKey: ["track-matrix"] });
+    void queryClient.invalidateQueries({ queryKey: ["track-advice"] });
   }, [lessonId, queryClient]);
 
   const setPlaying = useCallback((value: boolean) => {

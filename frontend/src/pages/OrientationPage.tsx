@@ -184,6 +184,36 @@ function CourseDetail({
         <Stat label="Bài đã xong" value={`${node.completed_lessons}/${node.total_lessons}`} />
       </div>
 
+      <details className="mt-3 rounded-[14px] border border-line px-3.5 py-2.5 text-[12px] text-muted">
+        <summary className="cursor-pointer select-none font-medium text-ink-2">
+          Cách tính vị trí Gần – Xa
+        </summary>
+        <dl className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <dt>Trọng số mục tiêu</dt>
+            <dd className="font-medium text-ink">{percent(node.weight)}</dd>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <dt>Tương đồng vector</dt>
+            <dd className="font-medium text-ink">{percent(node.vector_similarity)}</dd>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <dt>Quan trọng hiệu dụng</dt>
+            <dd className="font-medium text-ink">{percent(node.effective_importance)}</dd>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <dt>Khoảng cách tới tâm</dt>
+            <dd className="font-medium text-ink">{node.distance.toFixed(2)}</dd>
+          </div>
+          <div className="col-span-2 flex items-center justify-between gap-2 border-t border-line pt-1.5">
+            <dt>Tầng tiên quyết còn thiếu</dt>
+            <dd className="font-medium text-ink">
+              {node.prereq_depth === 0 ? "0 (đủ tiên quyết)" : `${node.prereq_depth} tầng`}
+            </dd>
+          </div>
+        </dl>
+      </details>
+
       <p className="eyebrow mt-5 text-faint">Lý do trong ngành</p>
       <p className="mt-1 text-[13px] leading-relaxed text-ink-2">{node.reason}</p>
 
@@ -515,6 +545,7 @@ export function OrientationPage() {
           <div className="min-w-0 space-y-6">
             {selected && <CourseDetail node={selected} matrix={data} onSelect={setPicked} />}
             <AdvisorPanel
+              key={viewCode ?? active ?? "default"}
               trackCode={viewCode}
               advice={advice.data}
               isPending={advice.isPending}

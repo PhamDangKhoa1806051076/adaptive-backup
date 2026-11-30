@@ -260,6 +260,11 @@ def test_rings_change_with_track(client, world):
     assert angles["cnpm"] == angles["an_ninh_mang"] and angles["cnpm"]["cmp1074"] == 270
     assert mang["cmp172"] == "mid" and mang["cos136"] == "far"
     assert frontend["cmp172"] == "far" and frontend["cmp175"] == "mid"
+    # ENC (TOEIC) nhất quán ở Vòng 2 trên cả 4 chuyên ngành đại học, Vòng 3 ở vai trò nghề
+    for major in ("cnpm", "httt", "mang", "an_ninh_mang"):
+        assert rings(major)["toeic"] == "mid"
+    for career in ("backend", "frontend"):
+        assert rings(career)["toeic"] == "far"
 
 
 def test_choose_track_and_preview_does_not_save(client, db, world):
@@ -450,6 +455,70 @@ def test_check_advice_rejects_unknown_codes_locked_focus_and_made_up_percent(cli
     assert any("85%" in e for e in errors)
     assert any("COS136" in e for e in errors)  # đang bị khóa
     assert check_advice("không phải json", out)[0] is None
+
+    # Không cho lặp mã môn trong focus_now
+    dup = {
+        **good,
+        "focus_now": [
+            {"subject_code": "CMP1074", "why": "Lý do 1."},
+            {"subject_code": "CMP1074", "why": "Lý do 2."},
+        ],
+    }
+    assert any("trùng" in e for e in check_advice(json.dumps(dup), out)[1])
+
+    # Phần trăm có trong nhận định hành vi (từ signals) được phép trích lại trong warnings
+    sig = {"behaviors": [{"subject_code": "CMP1074", "summary": "47% câu bạn trả lời quá nhanh."}]}
+    with_beh = {**good, "warnings": ["CMP1074: 47% câu trả lời quá nhanh."]}
+    assert check_advice(json.dumps(with_beh), out, sig)[1] == []
+    assert any("47%" in e for e in check_advice(json.dumps(with_beh), out)[1])
+
+
+def test_check_advice_allows_empty_focus_when_all_courses_completed(client, db, world):
+    import json
+
+    from app.modules.track import advisor
+
+    h = _register(client)
+    for c in world.values():
+        client.put(f"/tracks/courses/{c.id}/background", json={"known": True}, headers=h)
+    user = _user(db)
+    out = build_matrix(db, user).out
+    assert all(n.ring == "completed" for n in out.nodes)
+
+    reply = advisor.fake_reply(advisor.messages_for(advisor.advice_input(out, {})))
+    content, errors = advisor.check_advice(reply, out)
+    assert errors == [] and content["focus_now"] == []
+
+    # Nếu vẫn cố nhét môn đã xong vào focus_now thì bị chặn
+    bad = json.loads(reply)
+    bad["focus_now"] = [{"subject_code": "CMP1074", "why": "Đã xong."}]
+    assert advisor.check_advice(json.dumps(bad), out)[0] is None
+
+
+def test_run_refresh_recomputes_fingerprint_and_handles_missing_user(client, db, world):
+    from app.modules.ai.client import FakeClient
+    from app.modules.track import advisor
+
+    user, out = _out(db, client)
+    reason, job = advisor.request_refresh(db, user, None)
+    assert reason == "queued"
+    # Người học đổi nền tảng giữa lúc việc nền chưa kịp chạy: kết quả lưu phải gắn fingerprint mới
+    token = client.post(
+        "/auth/login", data={"username": U["email"], "password": U["password"]}
+    ).json()["access_token"]
+    h = {"Authorization": f"Bearer {token}"}
+    client.put(f"/tracks/courses/{world['cmp1074'].id}/background", json={"known": True}, headers=h)
+    out_new = build_matrix(db, user).out
+    sig_new = advisor.gather_signals(db, user.id, out_new)
+    fp_new = advisor.fingerprint(out_new, sig_new)
+    good = advisor.fake_reply(advisor.messages_for(advisor.advice_input(out_new, sig_new)))
+    advisor.run_refresh(db.get_bind(), *job, client=FakeClient(replies=[good]))
+    saved = db.scalar(select(TrackAdvice).order_by(TrackAdvice.id.desc()).limit(1))
+    assert saved is not None and saved.fingerprint == fp_new
+    assert client.get("/tracks/advice", headers=h).json()["source"] == "ai"
+
+    # Người dùng không tồn tại: thoát êm, không lỗi
+    advisor.run_refresh(db.get_bind(), 999_999, out.track.id, out.track.code, "x")
 
 
 def test_run_refresh_fixes_once_then_falls_back_with_flag(client, db, world):

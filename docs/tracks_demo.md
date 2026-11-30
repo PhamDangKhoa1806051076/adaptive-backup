@@ -29,6 +29,9 @@
 
 - **Khoảng cách**: `m(u, c)` trong công thức mục 2.4 đặc tả không định nghĩa; dùng `m = 1 − mastery_ratio`
   (học dở thì kéo gần tâm).
+- **Ngưỡng Vòng 1 (`NEAR_MIN = 0.60`)**: nâng từ 0,55 lên 0,60 để `ENC` (TOEIC, `effective_importance`
+  0,546–0,567) nằm nhất quán ở Vòng 2 trên cả 4 chuyên ngành đại học, còn Vòng 1 tập trung đúng các
+  môn chuyên môn cốt lõi/quan trọng đã đủ tiên quyết.
 - **Góc nút (`angle_deg`)**: cố định theo đồ thị tiên quyết, không phụ thuộc mục tiêu. Đổi mục tiêu thì môn
   chỉ trượt gần / xa tâm; môn gốc lớn nhất (CMP1074) ở đỉnh, các chuỗi tiên quyết nằm cạnh nhau.
 - **Mức vững tạm tính** khi chưa có đánh giá AI: tỉ lệ đúng (không tính câu đoán mò), nhân 0,7 nếu dưới 10

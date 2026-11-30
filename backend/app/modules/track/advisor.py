@@ -297,8 +297,9 @@ trạng thái sẵn sàng, tỉ lệ nắm vững, môn tiên quyết còn thi�
 
 Viết lời khuyên ngắn gọn bằng tiếng Việt, xưng "bạn", chỉ dựa trên dữ kiện được cho:
 - headline: một câu nêu việc quan trọng nhất cần làm lúc này.
-- focus_now: 1–2 môn nên tập trung ngay (chỉ chọn môn ở trạng thái ready hoặc in_progress), mỗi \
-môn một câu "why" có dẫn chứng từ dữ kiện (mức quan trọng, môn được mở khóa, tỉ lệ nắm vững).
+- focus_now: 1–2 môn nên tập trung ngay (chỉ chọn môn ở trạng thái ready hoặc in_progress, không \
+trùng mã; nếu tất cả các môn đều đã vững thì để mảng rỗng []), mỗi môn một câu "why" có dẫn chứng \
+từ dữ kiện (mức quan trọng, môn được mở khóa, tỉ lệ nắm vững).
 - warnings: 0–3 cảnh báo về lỗ hổng kiến thức hoặc thói quen học, dựa trên weak_skills, behaviors \
 hoặc môn cốt lõi đang bị khóa.
 - can_defer: một câu nêu các môn ở vòng 3 (bổ trợ) chưa cần vội.
@@ -405,7 +406,9 @@ def fake_reply(messages: list[dict]) -> str:
     )
 
 
-def check_advice(raw: str, out: TrackMatrixOut) -> tuple[dict | None, list[str]]:
+def check_advice(
+    raw: str, out: TrackMatrixOut, signals: dict | None = None
+) -> tuple[dict | None, list[str]]:
     """Hậu kiểm: đúng khuôn, chỉ nhắc mã môn có thật, môn tập trung phải học được ngay, không
     bịa phần trăm. Trả (nội dung đã chuẩn hóa, danh sách lỗi)."""
     try:
@@ -416,6 +419,7 @@ def check_advice(raw: str, out: TrackMatrixOut) -> tuple[dict | None, list[str]]
     if not isinstance(data, dict):
         return None, ["Kết quả phải là một đối tượng JSON."]
     by_code = {n.subject_code: n for n in out.nodes}
+    has_open = any(n.readiness in ("ready", "in_progress") for n in out.nodes)
     texts: list[str] = []
     for key in ("headline", "can_defer"):
         if not isinstance(data.get(key), str) or not data[key].strip():
@@ -429,20 +433,28 @@ def check_advice(raw: str, out: TrackMatrixOut) -> tuple[dict | None, list[str]]
     texts += warnings
     focus_raw = data.get("focus_now")
     focus: list[AdviceFocus] = []
-    if not isinstance(focus_raw, list) or not focus_raw:
+    if not isinstance(focus_raw, list):
+        errors.append("focus_now phải là danh sách.")
+    elif has_open and not focus_raw:
         errors.append("focus_now cần 1–2 môn.")
+    elif not has_open and focus_raw:
+        errors.append("Tất cả các môn đều đã vững, focus_now phải để rỗng.")
     else:
+        seen_codes: set[str] = set()
         for f in focus_raw[:2]:
             code = f.get("subject_code") if isinstance(f, dict) else None
             node = by_code.get(code or "")
             why = f.get("why") if isinstance(f, dict) else None
             if node is None:
                 errors.append(f"focus_now có mã môn lạ '{code}'.")
+            elif code in seen_codes:
+                errors.append(f"focus_now bị trùng mã môn {code}.")
             elif node.readiness not in ("ready", "in_progress"):
                 errors.append(f"{code} đang {node.readiness}, không đưa vào focus_now.")
             elif not isinstance(why, str) or not why.strip():
                 errors.append(f"Thiếu lý do (why) cho {code}.")
             else:
+                seen_codes.add(code)
                 texts.append(why)
                 focus.append(
                     AdviceFocus(
@@ -455,6 +467,9 @@ def check_advice(raw: str, out: TrackMatrixOut) -> tuple[dict | None, list[str]]
     allowed_percent = {round(n.mastery_ratio * 100) for n in out.nodes} | {
         round(n.vector_similarity * 100) for n in out.nodes
     }
+    for b in (signals or {}).get("behaviors", []):
+        for p in PERCENT_RE.findall(b.get("summary", "")):
+            allowed_percent.add(int(p))
     for t in texts:
         for code in CODE_RE.findall(t):
             if code not in by_code:
@@ -491,17 +506,23 @@ def request_refresh(db: Session, user: User, track_code: str | None) -> tuple[st
 def run_refresh(bind, user_id: int, track_id: int, track_code: str, fp: str, client=None) -> None:
     """Chạy nền: gọi model, hậu kiểm (sửa một lần nếu sai), đạt thì lưu track_advices."""
     key = (user_id, track_id)
+    actual_fp = fp
     with Session(bind=bind) as db:
         try:
-            out = build_matrix(db, db.get(User, user_id), track_code).out
-            data = advice_input(out, gather_signals(db, user_id, out))
+            user = db.get(User, user_id)
+            if user is None:
+                return
+            out = build_matrix(db, user, track_code).out
+            signals = gather_signals(db, user_id, out)
+            actual_fp = fingerprint(out, signals)
+            data = advice_input(out, signals)
             messages = messages_for(data)
             client = client or get_client(fake_reply, model=model_for(TASK))
             schema = advice_schema([n.subject_code for n in out.nodes])
             content, errors = None, ["chưa gọi"]
             for _ in range(2):  # lần đầu và một lần sửa
                 reply = client.chat(messages, schema)
-                content, errors = check_advice(reply.content, out)
+                content, errors = check_advice(reply.content, out, signals)
                 if content is not None:
                     break
                 messages = [
@@ -515,7 +536,7 @@ def run_refresh(bind, user_id: int, track_id: int, track_code: str, fp: str, cli
                 TrackAdvice(
                     user_id=user_id,
                     track_id=track_id,
-                    fingerprint=fp,
+                    fingerprint=actual_fp,
                     source="ai",
                     model=getattr(client, "model", None),
                     content=content,
@@ -525,7 +546,7 @@ def run_refresh(bind, user_id: int, track_id: int, track_code: str, fp: str, cli
         except Exception as e:  # lỗi gì cũng phải bật cờ lỗi, không làm sập luồng nền
             log.warning("Cố vấn AI lỗi (user %s, %s): %s", user_id, track_code, e)
             with _lock:
-                _failed[key] = fp
+                _failed[key] = actual_fp
         finally:
             with _lock:
                 _running.discard(key)

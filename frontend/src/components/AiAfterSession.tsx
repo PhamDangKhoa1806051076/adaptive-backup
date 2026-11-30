@@ -1,8 +1,19 @@
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useBehaviorAnalysis, useMastery } from "../api/insights";
-import { IconArrowRight, IconCheck, IconClock, IconRefresh, IconRoute, IconTrend, type IconProps } from "./Icons";
+import { useTrackMatrix } from "../api/track";
+import {
+  IconArrowRight,
+  IconCheck,
+  IconClock,
+  IconCompass,
+  IconRefresh,
+  IconRoute,
+  IconTrend,
+  type IconProps,
+} from "./Icons";
 import { journeyLink } from "./journey";
+import { RING_LABEL, percent } from "./trackMeta";
 
 type Status =
   | "loading"
@@ -95,6 +106,11 @@ export function AiAfterSession({
   const since = finishedAt ? new Date(finishedAt).getTime() : mountedAt;
   const behavior = useBehaviorAnalysis(courseId);
   const mastery = useMastery(courseId);
+  const track = useTrackMatrix();
+  const trackNode =
+    track.data?.has_selected_track
+      ? track.data.nodes.find((n) => n.course_id === courseId) ?? null
+      : null;
 
   const b = behavior.data;
   let behaviorStatus: Status = "loading";
@@ -208,6 +224,22 @@ export function AiAfterSession({
           to={journeyLink("/lo-trinh", courseId)}
           action="Xem lộ trình"
         />
+        {trackNode && track.data && (
+          <Row
+            icon={IconCompass}
+            title={`Định hướng · ${track.data.track.title}`}
+            status={trackNode.ring === "completed" ? "fresh" : "open"}
+            text={
+              trackNode.ring === "completed"
+                ? trackNode.unlocks.length > 0
+                  ? `Bạn đã vững ${trackNode.subject_code} (${percent(trackNode.mastery_ratio)}) — mở khóa ${trackNode.unlocks.map((u) => u.subject_code).join(", ")} trên Bản đồ định hướng.`
+                  : `Bạn đã vững ${trackNode.subject_code} (${percent(trackNode.mastery_ratio)}) trong lộ trình ${track.data.track.title}.`
+                : `${trackNode.subject_code} đang ở ${RING_LABEL[trackNode.ring]} (${percent(trackNode.mastery_ratio)} nắm vững).`
+            }
+            to="/dinh-huong"
+            action="Xem bản đồ"
+          />
+        )}
       </ul>
     </section>
   );

@@ -1,14 +1,15 @@
 import type { TrackMatrixOut, TrackNode, TrackRing } from "../api/types";
 import { RING_LABEL, RING_STYLE, shortName } from "./trackMeta";
 
-const SIZE = 780;
+const SIZE = 840;
 const C = SIZE / 2;
-// Bán kính đặt nút theo vòng; môn đã vững nằm sát tâm
-const RADIUS: Record<TrackRing, number> = { completed: 148, near: 214, mid: 278, far: 338 };
+// Bán kính đặt nút theo vòng; môn đã vững nằm sát tâm (đủ rộng để không chồng góc ở mọi góc 45°)
+const RADIUS: Record<TrackRing, number> = { completed: 156, near: 222, mid: 288, far: 354 };
 // Viền mỗi vùng: nửa khoảng giữa hai bán kính đặt nút
-const BORDER: Record<TrackRing, number> = { completed: 181, near: 246, mid: 308, far: 372 };
-const NODE_W = 108;
-const NODE_H = 46;
+const BORDER: Record<TrackRing, number> = { completed: 189, near: 255, mid: 321, far: 388 };
+const NODE_W = 104;
+const NODE_H = 44;
+const CENTER_R = 60;
 
 function position(node: TrackNode) {
   const a = (node.angle_deg * Math.PI) / 180;
@@ -29,7 +30,7 @@ function wrap(title: string, width = 12): string[] {
 }
 
 /** Rút ngắn tên cho vừa thẻ nút. */
-function clip(text: string, max = 16): string {
+function clip(text: string, max = 15): string {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
@@ -108,11 +109,15 @@ export function ProximityMap({
         const a = pos.get(e.from_course_id);
         const b = pos.get(e.to_course_id);
         if (!a || !b) return null;
-        // Dừng mũi tên ở mép thẻ nút đích
+        // Dừng mũi tên đúng mép thẻ nút đích (giao tia với hình chữ nhật + đệm 3px)
         const dx = b.x - a.x;
         const dy = b.y - a.y;
         const len = Math.hypot(dx, dy) || 1;
-        const shrink = Math.min(len / 2, NODE_H / 2 / Math.max(Math.abs(dy / len), 0.38));
+        const ux = dx / len;
+        const uy = dy / len;
+        const tx = Math.abs(ux) > 1e-6 ? (NODE_W / 2 + 3) / Math.abs(ux) : Infinity;
+        const ty = Math.abs(uy) > 1e-6 ? (NODE_H / 2 + 3) / Math.abs(uy) : Infinity;
+        const shrink = Math.min(len / 2, tx, ty);
         const highlight =
           selectedId !== null && (e.from_course_id === selectedId || e.to_course_id === selectedId);
         return (
@@ -120,19 +125,20 @@ export function ProximityMap({
             key={`${e.from_course_id}-${e.to_course_id}`}
             x1={a.x}
             y1={a.y}
-            x2={b.x - (dx / len) * shrink}
-            y2={b.y - (dy / len) * shrink}
+            x2={b.x - ux * shrink}
+            y2={b.y - uy * shrink}
             stroke={e.satisfied ? "#27836b" : "#b9b4c6"}
             strokeWidth={highlight ? 3 : 1.8}
             strokeDasharray={e.satisfied ? undefined : "6 5"}
             markerEnd={`url(#arrow-${e.satisfied ? "ok" : "off"})`}
             opacity={selectedId === null || highlight ? 1 : 0.45}
+            className="transition-opacity duration-200"
           />
         );
       })}
 
       {/* Tâm: mục tiêu */}
-      <circle cx={C} cy={C} r={62} fill="#7561e7" />
+      <circle cx={C} cy={C} r={CENTER_R} fill="#7561e7" />
       <text x={C} y={C - 16} textAnchor="middle" fill="#fff" fontSize="10" opacity="0.85">
         {matrix.track.kind === "major" ? "CHUYÊN NGÀNH" : "VAI TRÒ"}
       </text>
@@ -158,7 +164,10 @@ export function ProximityMap({
         return (
           <g
             key={n.course_id}
-            transform={`translate(${p.x - NODE_W / 2}, ${p.y - NODE_H / 2})`}
+            style={{
+              transform: `translate(${p.x - NODE_W / 2}px, ${p.y - NODE_H / 2}px)`,
+              transition: "transform 280ms ease",
+            }}
             onClick={() => onSelect(n.course_id)}
             onKeyDown={(ev) => {
               if (ev.key === "Enter" || ev.key === " ") {

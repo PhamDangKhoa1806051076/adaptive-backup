@@ -241,7 +241,7 @@ export function LibraryPage() {
 
       {ordered.map((course) => (
         <CourseTreeCard
-          key={course.id}
+          key={`${course.id}-${focused?.id ?? "all"}`}
           course={course}
           defaultOpen={!focused || course === focused}
           busyLessonId={busyLessonId}

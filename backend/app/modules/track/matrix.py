@@ -12,7 +12,7 @@ COMPLETED_RATIO = 0.70  # vững từ 70% trở lên thì coi như đã xong mô
 W_IMPORTANCE = 0.70  # R = 0.70·w + 0.30·sim
 W_SIMILARITY = 0.30
 PROPAGATION = 0.92  # môn tiên quyết thừa hưởng 92% độ quan trọng của môn nó mở khóa
-NEAR_MIN = 0.55
+NEAR_MIN = 0.60  # môn chuyên môn >= 0.63 vào Vòng 1; ENC (~0.55) ở Vòng 2 cả 4 chuyên ngành
 MID_MIN = 0.45
 RINGS = ("near", "mid", "far", "completed")
 TOP_DEG = 270  # góc của môn gốc lớn nhất: đỉnh bản đồ (trục y của SVG hướng xuống)

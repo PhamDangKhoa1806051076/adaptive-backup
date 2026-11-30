@@ -63,6 +63,8 @@ export function invalidateSessionRelated(
     void queryClient.invalidateQueries({ queryKey: ["mastery", courseId] });
     void queryClient.invalidateQueries({ queryKey: ["profile", courseId] });
   }
+  void queryClient.invalidateQueries({ queryKey: ["track-matrix"] });
+  void queryClient.invalidateQueries({ queryKey: ["track-advice"] });
 }
 
 export function useCurrentSession(courseId: number | undefined) {
