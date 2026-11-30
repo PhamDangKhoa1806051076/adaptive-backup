@@ -1,0 +1,21 @@
+{
+  "code": "cmp175",
+  "title": "CMP175 · Lập trình Web",
+  "description": "Khóa gọn theo môn Lập trình Web (CMP175) của HUTECH: HTML ngữ nghĩa, Box Model, Flexbox và responsive; JavaScript DOM, sự kiện và bất đồng bộ; HTTP, REST API và xác thực cơ bản. Gồm 2 chương, 3 kỹ năng, 3 bài giảng và 18 câu hỏi trắc nghiệm.",
+  "status": "published",
+  "ai": {
+    "subject": "Lập trình Web: HTML/CSS, JavaScript DOM và fetch, HTTP và REST API",
+    "rapid_guess_ms": 3000,
+    "behavior_thresholds": {
+      "rush_sec": 12,
+      "slow_sec": 60
+    },
+    "errors": {
+      "css_layout_error": "Hiểu sai HTML ngữ nghĩa, Box Model, Flexbox hoặc responsive (media query)",
+      "dom_event_error": "Chọn sai phần tử DOM, gắn sai sự kiện hoặc nhầm thứ tự chạy mã với trang",
+      "async_promise_error": "Hiểu sai bất đồng bộ: Promise, async/await, fetch chưa chờ kết quả",
+      "http_method_status": "Nhầm phương thức HTTP (GET/POST/PUT/DELETE) hoặc ý nghĩa mã trạng thái",
+      "cors_auth_mix": "Nhầm xác thực với phân quyền, cách gửi token/cookie hoặc lỗi CORS"
+    }
+  }
+}

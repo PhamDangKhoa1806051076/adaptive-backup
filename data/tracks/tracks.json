@@ -1,0 +1,332 @@
+{
+  "courses": {
+    "cmp1074": {
+      "subject_code": "CMP1074",
+      "vector": [5, 2, 1, 1, 1, 1, 0]
+    },
+    "cos120": {
+      "subject_code": "COS120",
+      "vector": [4, 5, 1, 1, 1, 2, 0]
+    },
+    "sql": {
+      "subject_code": "COS135",
+      "vector": [2, 1, 5, 2, 0, 1, 0]
+    },
+    "cos136": {
+      "subject_code": "COS136",
+      "vector": [1, 1, 5, 1, 1, 2, 0]
+    },
+    "cmp175": {
+      "subject_code": "CMP175",
+      "vector": [3, 1, 2, 5, 1, 1, 0]
+    },
+    "cmp172": {
+      "subject_code": "CMP172",
+      "vector": [1, 1, 0, 1, 5, 3, 0]
+    },
+    "cmp174": {
+      "subject_code": "CMP174",
+      "vector": [2, 1, 1, 1, 4, 5, 0]
+    },
+    "toeic": {
+      "subject_code": "ENC",
+      "vector": [0, 0, 0, 0, 0, 0, 5]
+    }
+  },
+  "tracks": [
+    {
+      "code": "cnpm",
+      "title": "Công nghệ phần mềm",
+      "kind": "major",
+      "description": "Định hướng xây dựng, thiết kế và phát triển hệ thống phần mềm hoàn chỉnh.",
+      "vector": [5, 4, 4, 5, 1, 2, 3],
+      "courses": [
+        {
+          "course": "cmp1074",
+          "importance": "core",
+          "reason": "Nền tảng tư duy lập trình bắt buộc cho mọi môn chuyên ngành."
+        },
+        {
+          "course": "cos120",
+          "importance": "core",
+          "reason": "Tư duy cấu trúc dữ liệu và giải thuật cốt lõi khi thiết kế phần mềm."
+        },
+        {
+          "course": "sql",
+          "importance": "core",
+          "reason": "Lưu trữ và truy vấn dữ liệu là thành phần không thể thiếu của phần mềm."
+        },
+        {
+          "course": "cmp175",
+          "importance": "core",
+          "reason": "Kỹ năng trực tiếp xây dựng ứng dụng web hiện đại."
+        },
+        {
+          "course": "cos136",
+          "importance": "important",
+          "reason": "Giúp tối ưu thiết kế và vận hành cơ sở dữ liệu cho hệ thống lớn."
+        },
+        {
+          "course": "toeic",
+          "importance": "important",
+          "reason": "Chuẩn đầu ra ngoại ngữ bắt buộc và đọc hiểu tài liệu kỹ thuật."
+        },
+        {
+          "course": "cmp172",
+          "importance": "elective",
+          "reason": "Kiến thức bổ trợ giúp hiểu tầng truyền tải khi triển khai ứng dụng."
+        },
+        {
+          "course": "cmp174",
+          "importance": "elective",
+          "reason": "Bổ trợ kiến thức bảo mật cơ bản cho ứng dụng."
+        }
+      ]
+    },
+    {
+      "code": "httt",
+      "title": "Hệ thống thông tin",
+      "kind": "major",
+      "description": "Định hướng phân tích, thiết kế và quản trị hệ thống dữ liệu phục vụ tổ chức, doanh nghiệp.",
+      "vector": [4, 3, 5, 3, 1, 2, 3],
+      "courses": [
+        {
+          "course": "cmp1074",
+          "importance": "core",
+          "reason": "Nền tảng lập trình để xây dựng và tự động hóa hệ thống thông tin."
+        },
+        {
+          "course": "sql",
+          "importance": "core",
+          "reason": "Truy vấn dữ liệu là kỹ năng hằng ngày của người làm hệ thống thông tin."
+        },
+        {
+          "course": "cos136",
+          "importance": "core",
+          "reason": "Thiết kế, chuẩn hóa và quản trị cơ sở dữ liệu là trọng tâm của ngành."
+        },
+        {
+          "course": "cos120",
+          "importance": "important",
+          "reason": "Giúp xử lý dữ liệu lớn hiệu quả và hiểu cách hệ quản trị CSDL vận hành."
+        },
+        {
+          "course": "cmp175",
+          "importance": "important",
+          "reason": "Hệ thống thông tin hiện đại thường được phục vụ qua giao diện web."
+        },
+        {
+          "course": "toeic",
+          "importance": "important",
+          "reason": "Chuẩn đầu ra ngoại ngữ bắt buộc và đọc tài liệu nghiệp vụ, kỹ thuật."
+        },
+        {
+          "course": "cmp172",
+          "importance": "elective",
+          "reason": "Bổ trợ hiểu biết về hạ tầng nơi hệ thống thông tin vận hành."
+        },
+        {
+          "course": "cmp174",
+          "importance": "elective",
+          "reason": "Bổ trợ kiến thức bảo vệ dữ liệu của tổ chức."
+        }
+      ]
+    },
+    {
+      "code": "mang",
+      "title": "Mạng máy tính",
+      "kind": "major",
+      "description": "Định hướng thiết kế, vận hành và bảo trì hạ tầng mạng máy tính.",
+      "vector": [3, 2, 1, 1, 5, 4, 3],
+      "courses": [
+        {
+          "course": "cmp1074",
+          "importance": "core",
+          "reason": "Nền tảng lập trình để viết script cấu hình và tự động hóa mạng."
+        },
+        {
+          "course": "cmp172",
+          "importance": "core",
+          "reason": "Môn trung tâm của ngành: mô hình phân tầng, địa chỉ IP và giao thức."
+        },
+        {
+          "course": "cmp174",
+          "importance": "important",
+          "reason": "Bảo mật là yêu cầu bắt buộc khi vận hành hạ tầng mạng."
+        },
+        {
+          "course": "toeic",
+          "importance": "important",
+          "reason": "Chuẩn đầu ra ngoại ngữ và đọc tài liệu thiết bị, chuẩn giao thức."
+        },
+        {
+          "course": "cos120",
+          "importance": "elective",
+          "reason": "Bổ trợ tư duy giải thuật, ví dụ thuật toán định tuyến."
+        },
+        {
+          "course": "sql",
+          "importance": "elective",
+          "reason": "Bổ trợ khi quản lý dữ liệu giám sát và nhật ký mạng."
+        },
+        {
+          "course": "cos136",
+          "importance": "optional",
+          "reason": "Ít liên quan trực tiếp tới công việc vận hành mạng."
+        },
+        {
+          "course": "cmp175",
+          "importance": "optional",
+          "reason": "Ít liên quan trực tiếp tới công việc vận hành mạng."
+        }
+      ]
+    },
+    {
+      "code": "an_ninh_mang",
+      "title": "An ninh mạng",
+      "kind": "major",
+      "description": "Định hướng bảo vệ hệ thống, dữ liệu và hạ tầng mạng trước các mối đe dọa.",
+      "vector": [4, 3, 3, 2, 5, 5, 3],
+      "courses": [
+        {
+          "course": "cmp1074",
+          "importance": "core",
+          "reason": "Nền tảng lập trình để đọc mã độc, viết công cụ kiểm thử bảo mật."
+        },
+        {
+          "course": "cmp172",
+          "importance": "core",
+          "reason": "Phải hiểu mạng mới phát hiện và chặn được tấn công trên mạng."
+        },
+        {
+          "course": "cmp174",
+          "importance": "core",
+          "reason": "Môn trung tâm của ngành: mật mã, xác thực và các lỗ hổng phổ biến."
+        },
+        {
+          "course": "cos120",
+          "importance": "important",
+          "reason": "Tư duy giải thuật cần cho mật mã học và phân tích mã nguồn."
+        },
+        {
+          "course": "sql",
+          "importance": "important",
+          "reason": "Hiểu SQL để phát hiện và phòng chống SQL Injection."
+        },
+        {
+          "course": "toeic",
+          "importance": "important",
+          "reason": "Chuẩn đầu ra ngoại ngữ và đọc báo cáo lỗ hổng, tài liệu bảo mật."
+        },
+        {
+          "course": "cos136",
+          "importance": "elective",
+          "reason": "Bổ trợ kiến thức phân quyền và sao lưu cơ sở dữ liệu."
+        },
+        {
+          "course": "cmp175",
+          "importance": "elective",
+          "reason": "Bổ trợ hiểu cách ứng dụng web bị tấn công (XSS, CSRF)."
+        }
+      ]
+    },
+    {
+      "code": "backend",
+      "title": "Backend Developer",
+      "kind": "career",
+      "description": "Vai trò xây dựng API, xử lý nghiệp vụ và lưu trữ dữ liệu phía máy chủ.",
+      "vector": [5, 4, 5, 4, 3, 3, 2],
+      "courses": [
+        {
+          "course": "cmp1074",
+          "importance": "core",
+          "reason": "Nền tảng lập trình bắt buộc trước khi viết mã phía máy chủ."
+        },
+        {
+          "course": "cos120",
+          "importance": "core",
+          "reason": "Chọn cấu trúc dữ liệu và giải thuật đúng giúp API chạy nhanh."
+        },
+        {
+          "course": "sql",
+          "importance": "core",
+          "reason": "Backend đọc ghi cơ sở dữ liệu trong hầu hết mọi API."
+        },
+        {
+          "course": "cos136",
+          "importance": "core",
+          "reason": "Thiết kế bảng, chỉ mục và giao dịch quyết định hiệu năng backend."
+        },
+        {
+          "course": "cmp175",
+          "importance": "core",
+          "reason": "Hiểu HTTP và REST API là công việc chính của backend."
+        },
+        {
+          "course": "cmp172",
+          "importance": "important",
+          "reason": "Hiểu TCP, DNS, HTTPS giúp triển khai và gỡ lỗi dịch vụ."
+        },
+        {
+          "course": "cmp174",
+          "importance": "important",
+          "reason": "Backend phải tự bảo vệ trước SQL Injection, lộ dữ liệu, xác thực yếu."
+        },
+        {
+          "course": "toeic",
+          "importance": "elective",
+          "reason": "Bổ trợ đọc tài liệu thư viện và framework bằng tiếng Anh."
+        }
+      ]
+    },
+    {
+      "code": "frontend",
+      "title": "Frontend Developer",
+      "kind": "career",
+      "description": "Vai trò xây dựng giao diện web và trải nghiệm người dùng trên trình duyệt.",
+      "vector": [4, 2, 1, 5, 1, 1, 2],
+      "courses": [
+        {
+          "course": "cmp1074",
+          "importance": "core",
+          "reason": "Nền tảng lập trình bắt buộc trước khi viết JavaScript."
+        },
+        {
+          "course": "cmp175",
+          "importance": "core",
+          "reason": "Môn trung tâm của vai trò: HTML, CSS, JavaScript và gọi API."
+        },
+        {
+          "course": "cos120",
+          "importance": "important",
+          "reason": "Giúp xử lý danh sách, cây giao diện và trạng thái hiệu quả."
+        },
+        {
+          "course": "sql",
+          "importance": "elective",
+          "reason": "Bổ trợ hiểu dữ liệu phía sau API mà giao diện hiển thị."
+        },
+        {
+          "course": "toeic",
+          "importance": "elective",
+          "reason": "Bổ trợ đọc tài liệu framework và thư viện giao diện."
+        },
+        {
+          "course": "cos136",
+          "importance": "optional",
+          "reason": "Ít liên quan trực tiếp tới công việc giao diện."
+        },
+        {
+          "course": "cmp172",
+          "importance": "optional",
+          "reason": "Ít liên quan trực tiếp tới công việc giao diện."
+        },
+        {
+          "course": "cmp174",
+          "importance": "optional",
+          "reason": "Ít liên quan trực tiếp; phần bảo mật web cơ bản đã có trong CMP175."
+        }
+      ]
+    }
+  ]
+}

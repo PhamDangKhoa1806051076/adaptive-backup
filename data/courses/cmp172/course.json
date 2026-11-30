@@ -1,0 +1,21 @@
+{
+  "code": "cmp172",
+  "title": "CMP172 · Mạng máy tính",
+  "description": "Khóa gọn theo môn Mạng máy tính (CMP172) của HUTECH: mô hình OSI và TCP/IP, đóng gói dữ liệu; địa chỉ IPv4, subnet mask và định tuyến cơ bản; TCP/UDP, bắt tay 3 bước, DNS và HTTP/HTTPS. Gồm 2 chương, 3 kỹ năng, 3 bài giảng và 18 câu hỏi trắc nghiệm.",
+  "status": "published",
+  "ai": {
+    "subject": "Mạng máy tính: mô hình OSI/TCP-IP, địa chỉ IPv4 và mạng con, TCP/UDP, DNS",
+    "rapid_guess_ms": 3000,
+    "behavior_thresholds": {
+      "rush_sec": 12,
+      "slow_sec": 60
+    },
+    "errors": {
+      "layer_confusion": "Nhầm tầng trong mô hình OSI/TCP-IP hoặc đơn vị dữ liệu, thiết bị của từng tầng",
+      "subnet_calc_error": "Tính sai mạng con: địa chỉ mạng, broadcast, số host, ý nghĩa /prefix",
+      "tcp_udp_mix": "Nhầm đặc điểm TCP với UDP (tin cậy, kết nối, bắt tay 3 bước)",
+      "port_protocol_mix": "Nhầm số cổng hoặc giao thức tầng ứng dụng (80, 443, 53, 22...)",
+      "dns_http_flow": "Hiểu sai trình tự DNS phân giải tên miền, HTTP và HTTPS khi truy cập web"
+    }
+  }
+}

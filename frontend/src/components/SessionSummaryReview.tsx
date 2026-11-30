@@ -9,6 +9,7 @@ import type {
 import { AiAfterSession } from "./AiAfterSession";
 import { IconChevronLeft } from "./Icons";
 import { PassageBlock } from "./PassageBlock";
+import { QuestionText } from "./QuestionText";
 import {
   DIFFICULTY_LABEL,
   SESSION_END_BADGE,
@@ -73,9 +74,10 @@ function QuestionReviewCard({
 
       {question.passage && <PassageBlock content={question.passage} className="mt-3" />}
 
-      <p className="mt-2.5 text-[15px] leading-relaxed text-ink whitespace-pre-line">
-        {question.content}
-      </p>
+      <QuestionText
+        content={question.content}
+        className="mt-2.5 text-[15px] leading-relaxed text-ink"
+      />
 
       {res && (
         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-3 text-[13px]">

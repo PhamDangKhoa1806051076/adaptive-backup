@@ -1,0 +1,41 @@
+[
+  {
+    "code": "browser_ui",
+    "title": "Giao diện và tương tác trình duyệt",
+    "lessons": [
+      {
+        "code": "cmp175_html_css_01",
+        "title": "HTML ngữ nghĩa, Box Model, Flexbox và Responsive",
+        "est_minutes": 20,
+        "skills": [
+          "web_html_css"
+        ],
+        "video": null
+      },
+      {
+        "code": "cmp175_js_dom_01",
+        "title": "JavaScript DOM, sự kiện và bất đồng bộ (fetch/async)",
+        "est_minutes": 20,
+        "skills": [
+          "web_js_dom"
+        ],
+        "video": null
+      }
+    ]
+  },
+  {
+    "code": "client_server",
+    "title": "Giao tiếp Client – Server",
+    "lessons": [
+      {
+        "code": "cmp175_http_api_01",
+        "title": "HTTP Request/Response, REST API và xác thực cơ bản",
+        "est_minutes": 18,
+        "skills": [
+          "web_http_rest"
+        ],
+        "video": null
+      }
+    ]
+  }
+]

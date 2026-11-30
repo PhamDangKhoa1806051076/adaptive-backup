@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useCourseDetails } from "../api/content";
 import { extractApiErrorMessage } from "../api/errors";
 import { getCurrentSession, useStartSession } from "../api/practice";
@@ -25,12 +25,14 @@ function CourseTreeCard({
   course,
   busyLessonId,
   onStartExercise,
+  defaultOpen = true,
 }: {
   course: CourseDetailOut;
   busyLessonId: number | null;
   onStartExercise: (course: CourseDetailOut, lessonId: number) => void;
+  defaultOpen?: boolean;
 }) {
-  const [courseOpen, setCourseOpen] = useState(true);
+  const [courseOpen, setCourseOpen] = useState(defaultOpen);
   const [unitOverrides, setUnitOverrides] = useState<Record<number, boolean>>({});
 
   const isUnitOpen = (unitId: number) => unitOverrides[unitId] ?? true;
@@ -162,6 +164,11 @@ export function LibraryPage() {
   const queryClient = useQueryClient();
   const { data: courses, isPending, error } = useCourseDetails();
   const startSession = useStartSession();
+  // ?khoa=<id> (từ trang Định hướng): đưa khóa đó lên đầu và mở sẵn, các khóa khác thu gọn
+  const [params] = useSearchParams();
+  const focusId = Number(params.get("khoa")) || null;
+  const focused = courses.find((c) => c.id === focusId);
+  const ordered = focused ? [focused, ...courses.filter((c) => c !== focused)] : courses;
 
   const [busyLessonId, setBusyLessonId] = useState<number | null>(null);
   const [pendingStart, setPendingStart] = useState<PendingLessonStart | null>(null);
@@ -232,10 +239,11 @@ export function LibraryPage() {
         </p>
       )}
 
-      {courses.map((course) => (
+      {ordered.map((course) => (
         <CourseTreeCard
-          key={course.id}
+          key={`${course.id}-${focused?.id ?? "all"}`}
           course={course}
+          defaultOpen={!focused || course === focused}
           busyLessonId={busyLessonId}
           onStartExercise={(c, lid) => void handleStartExercise(c, lid)}
         />

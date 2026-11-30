@@ -1,0 +1,24 @@
+[
+  {
+    "code": "sec_cia_crypto",
+    "name": "Bộ ba CIA, mã hóa và hàm băm",
+    "description": "Ba mục tiêu bảo mật: bí mật (confidentiality), toàn vẹn (integrity), sẵn sàng (availability); mã hóa đối xứng (AES, một khóa chung) và bất đối xứng (RSA, khóa công khai mã hóa – khóa riêng giải mã, ký số bằng khóa riêng); hàm băm một chiều (SHA-256) để kiểm tra toàn vẹn; lưu mật khẩu bằng hàm băm chậm có muối (bcrypt, argon2).",
+    "prerequisites": []
+  },
+  {
+    "code": "sec_auth_tls",
+    "name": "Xác thực (Session, JWT, MFA) và HTTPS/TLS",
+    "description": "Xác thực khác phân quyền; phiên lưu ở máy chủ với cookie HttpOnly, Secure; JWT gồm header.payload.signature, payload chỉ mã hóa base64 không bí mật, chữ ký chống sửa đổi, có hạn dùng; MFA kết hợp nhiều yếu tố; TLS dùng chứng chỉ để xác thực máy chủ và trao đổi khóa phiên đối xứng.",
+    "prerequisites": [
+      "sec_cia_crypto"
+    ]
+  },
+  {
+    "code": "sec_web_attacks",
+    "name": "OWASP: SQL Injection, XSS, CSRF và phòng tránh",
+    "description": "SQL Injection do nối chuỗi đầu vào vào câu SQL, phòng bằng truy vấn tham số hóa; XSS chèn script vào trang người khác xem, phòng bằng mã hóa đầu ra (escape), CSP, cookie HttpOnly; CSRF lợi dụng cookie tự gửi kèm để thực hiện hành động thay nạn nhân, phòng bằng token CSRF, SameSite cookie; nguyên tắc không tin đầu vào.",
+    "prerequisites": [
+      "sec_auth_tls"
+    ]
+  }
+]

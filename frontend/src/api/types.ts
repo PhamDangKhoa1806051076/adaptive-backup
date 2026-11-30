@@ -508,3 +508,102 @@ export interface PlanItemFeedbackOut {
   item: PlanItemOut;
   replan_queued: boolean;
 }
+
+/* ---- Định hướng đa môn – Tầng 1 (backend app/modules/track/schemas.py) ---- */
+
+export type TrackKind = "major" | "career";
+export type TrackImportance = "core" | "important" | "elective" | "optional";
+export type TrackRing = "near" | "mid" | "far" | "completed";
+export type TrackReadiness = "ready" | "in_progress" | "locked" | "completed";
+
+export interface TrackBrief {
+  id: number;
+  code: string;
+  title: string;
+  kind: TrackKind;
+  description: string;
+}
+
+export interface TrackListItem extends TrackBrief {
+  core_count: number;
+  total_courses: number;
+}
+
+export interface TrackListOut {
+  active_track_code: string | null;
+  tracks: TrackListItem[];
+}
+
+export interface TrackCourseRef {
+  course_id: number;
+  course_code: string;
+  subject_code: string;
+  title: string;
+}
+
+export interface TrackNode extends TrackCourseRef {
+  importance: TrackImportance;
+  weight: number;
+  vector_similarity: number;
+  effective_importance: number;
+  distance: number;
+  ring: TrackRing;
+  readiness: TrackReadiness;
+  prereq_depth: number;
+  mastery_ratio: number;
+  completed_lessons: number;
+  total_lessons: number;
+  is_background_known: boolean;
+  missing_prerequisites: TrackCourseRef[];
+  unlocks: TrackCourseRef[];
+  reason: string;
+  angle_deg: number;
+}
+
+export interface TrackEdge {
+  from_course_id: number;
+  from_subject_code: string;
+  to_course_id: number;
+  to_subject_code: string;
+  satisfied: boolean;
+}
+
+export interface TrackSummary {
+  total_courses: number;
+  completed_count: number;
+  near_count: number;
+  mid_count: number;
+  far_count: number;
+  core_completed: number;
+  core_total: number;
+}
+
+export interface TrackMatrixOut {
+  has_selected_track: boolean;
+  is_preview: boolean;
+  active_track_code: string | null;
+  track: TrackBrief;
+  summary: TrackSummary;
+  nodes: TrackNode[];
+  edges: TrackEdge[];
+}
+
+export interface TrackAdviceFocus {
+  course_id: number;
+  subject_code: string;
+  title: string;
+  why: string;
+}
+
+export interface TrackAdviceOut {
+  track_code: string;
+  source: "ai" | "fallback";
+  model: string | null;
+  generated_at: string;
+  headline: string;
+  focus_now: TrackAdviceFocus[];
+  warnings: string[];
+  can_defer: string;
+  ai_error: boolean;
+  ai_pending: boolean;
+}

@@ -178,6 +178,13 @@ export const IconCheck = (p: IconProps) => (
   </Svg>
 );
 
+export const IconCompass = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M15.5 8.5l-2 5-5 2 2-5z" />
+  </Svg>
+);
+
 /** Ngôi sao 4 cánh của logo luma. */
 export function Sparkle({ size = 20, ...rest }: IconProps) {
   return (

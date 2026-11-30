@@ -5,6 +5,8 @@ Chạy từ thư mục backend/:
     python -m scripts.seed
 
 Mỗi thư mục con của data/courses/ có course.json là một khóa (xem data/courses/README.md).
+Sau các khóa là mục tiêu định hướng và tiên quyết liên môn trong data/tracks/ (tracks.json,
+prerequisites.json); môn nào chưa có khóa trong database thì bỏ qua kèm cảnh báo.
 Toàn bộ dữ liệu được kiểm tra trước khi ghi; gặp lỗi thì dừng và báo mã gây lỗi.
 
 Chạy lại nhiều lần không sinh bản ghi trùng: tìm theo mã (code) rồi tạo mới hoặc cập nhật.
@@ -15,6 +17,8 @@ python -m scripts.reset_db.
 
 import argparse
 import json
+import logging
+import math
 import re
 from dataclasses import dataclass, field
 from functools import lru_cache
@@ -41,10 +45,21 @@ from app.models.content import (
     SkillPrerequisite,
     Unit,
 )
+from app.models.track import (
+    IMPORTANCE_WEIGHTS,
+    TRACK_KINDS,
+    CoursePrerequisite,
+    Track,
+    TrackCourse,
+)
 from app.models.user import Enrollment, User
 from app.modules.content.course_config import CourseConfig
 
+log = logging.getLogger(__name__)
+
 DATA_DIR = Path(__file__).resolve().parents[2] / "data" / "courses"
+TRACKS_DIR = Path(__file__).resolve().parents[2] / "data" / "tracks"
+VECTOR_DIM = 7  # [prog, dsa, db_sql, web, network, security, english]
 CODE_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 YOUTUBE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
 
@@ -529,10 +544,184 @@ def write_demo_users(db: Session, courses: list[Course]) -> None:
     db.flush()
 
 
-def seed(db: Session, data_dir: Path = DATA_DIR, demo_users: bool = True) -> list[Course]:
+# --- Mục tiêu định hướng (data/tracks) ---------------------------------------------------------
+
+
+@dataclass
+class TracksData:
+    courses: dict[str, dict[str, Any]]  # mã khóa → {subject_code, vector}
+    tracks: list[dict[str, Any]]
+    prerequisites: list[dict[str, Any]]
+
+
+def _check_vector(vector: Any, where: str) -> None:
+    ok = (
+        isinstance(vector, list)
+        and len(vector) == VECTOR_DIM
+        and all(isinstance(x, int | float) and 0 <= x <= 5 for x in vector)
+    )
+    if not ok:
+        raise ValueError(f"{where}: vector phải gồm {VECTOR_DIM} số trong khoảng 0..5")
+
+
+def load_tracks(tracks_dir: Path = TRACKS_DIR) -> TracksData | None:
+    """Đọc và kiểm tra data/tracks. Không có thư mục thì trả None (bỏ qua bước này)."""
+    if not (tracks_dir / "tracks.json").exists():
+        return None
+    raw = _load_json(tracks_dir / "tracks.json")
+    prereq_path = tracks_dir / "prerequisites.json"
+    prerequisites = _load_json(prereq_path) if prereq_path.exists() else []
+    courses = raw.get("courses", {})
+    for code, info in courses.items():
+        _check_code(code, "tracks.json courses")
+        sc = info.get("subject_code")
+        if not isinstance(sc, str) or not sc or len(sc) > 30:
+            raise ValueError(f"tracks.json courses.{code}: thiếu subject_code (tối đa 30 ký tự)")
+        _check_vector(info.get("vector"), f"tracks.json courses.{code}")
+    tracks = raw.get("tracks", [])
+    _unique([t.get("code", "") for t in tracks], "Mục tiêu")
+    for t in tracks:
+        where = f"tracks.json {t.get('code')}"
+        _check_code(t.get("code"), where)
+        if t.get("kind") not in TRACK_KINDS:
+            raise ValueError(f"{where}: kind phải là một trong {TRACK_KINDS}")
+        for key in ("title", "description"):
+            if not t.get(key):
+                raise ValueError(f"{where}: thiếu {key}")
+        _check_vector(t.get("vector"), where)
+        _unique([c.get("course", "") for c in t.get("courses", [])], f"{where}: môn")
+        for c in t.get("courses", []):
+            if c.get("course") not in courses:
+                raise ValueError(f"{where}: môn '{c.get('course')}' chưa khai báo trong courses")
+            if c.get("importance") not in IMPORTANCE_WEIGHTS:
+                raise ValueError(f"{where}: importance của '{c['course']}' không hợp lệ")
+            if not c.get("reason"):
+                raise ValueError(f"{where}: thiếu reason cho môn '{c['course']}'")
+    edges: dict[str, list[str]] = {}
+    for p in prerequisites:
+        a, b = p.get("course"), p.get("prerequisite")
+        if a not in courses or b not in courses or a == b:
+            raise ValueError(f"prerequisites.json: cạnh {a} ← {b} không hợp lệ")
+        ratio = p.get("min_mastery_ratio", 0.7)
+        if not isinstance(ratio, int | float) or not 0 < ratio <= 1:
+            raise ValueError(f"prerequisites.json: min_mastery_ratio của {a} ← {b} ngoài (0, 1]")
+        edges.setdefault(a, []).append(b)
+    _check_acyclic(edges)
+    return TracksData(courses=courses, tracks=tracks, prerequisites=prerequisites)
+
+
+def _check_acyclic(edges: dict[str, list[str]]) -> None:
+    state: dict[str, int] = {}  # 1 đang duyệt, 2 xong
+
+    def visit(code: str) -> None:
+        if state.get(code) == 2:
+            return
+        if state.get(code) == 1:
+            raise ValueError(f"prerequisites.json: tiên quyết liên môn có vòng lặp tại '{code}'")
+        state[code] = 1
+        for nxt in edges.get(code, []):
+            visit(nxt)
+        state[code] = 2
+
+    for code in edges:
+        visit(code)
+
+
+def write_tracks(db: Session, data: TracksData) -> list[Track]:
+    db.flush()
+    course_ids = {
+        code: cid
+        for code, cid in db.execute(
+            select(Course.code, Course.id).where(Course.code.in_(list(data.courses)))
+        ).all()
+    }
+    for code in data.courses:
+        if code not in course_ids:
+            log.warning("Bỏ qua môn '%s' trong data/tracks: chưa có khóa này trong database", code)
+
+    tracks: list[Track] = []
+    for pos, t in enumerate(data.tracks, start=1):
+        track = _get_or_new(db, Track, code=t["code"])
+        _apply(
+            track,
+            {
+                "title": t["title"],
+                "description": t["description"],
+                "kind": t["kind"],
+                "skill_vector": t["vector"],
+                "position": pos,
+                "status": t.get("status", "published"),
+            },
+        )
+        db.flush()
+        tracks.append(track)
+        existing = {
+            tc.course_id: tc
+            for tc in db.scalars(select(TrackCourse).where(TrackCourse.track_id == track.id))
+        }
+        keep: set[int] = set()
+        for cpos, c in enumerate(t["courses"], start=1):
+            cid = course_ids.get(c["course"])
+            if cid is None:
+                continue
+            keep.add(cid)
+            row = existing.get(cid) or TrackCourse(track_id=track.id, course_id=cid)
+            if cid not in existing:
+                db.add(row)
+            info = data.courses[c["course"]]
+            _apply(
+                row,
+                {
+                    "subject_code": info["subject_code"],
+                    "importance": c["importance"],
+                    "weight": IMPORTANCE_WEIGHTS[c["importance"]],
+                    "course_vector": info["vector"],
+                    "position": cpos,
+                    "reason": c["reason"],
+                },
+            )
+        for cid, row in existing.items():
+            if cid not in keep:
+                db.delete(row)
+
+    # Mục tiêu bị xoá khỏi file thì ẩn (có thể đang có người học chọn)
+    listed = [t["code"] for t in data.tracks]
+    for track in db.scalars(select(Track).where(Track.code.not_in(listed))):
+        track.status = "hidden"
+
+    wanted = {
+        (course_ids[p["course"]], course_ids[p["prerequisite"]]): p.get("min_mastery_ratio", 0.7)
+        for p in data.prerequisites
+        if p["course"] in course_ids and p["prerequisite"] in course_ids
+    }
+    for row in db.scalars(select(CoursePrerequisite)).all():
+        key = (row.course_id, row.prerequisite_course_id)
+        if key in wanted:
+            if not math.isclose(row.min_mastery_ratio, wanted[key]):
+                row.min_mastery_ratio = wanted[key]
+            del wanted[key]
+        else:
+            db.delete(row)
+    for (cid, pid), ratio in wanted.items():
+        db.add(
+            CoursePrerequisite(course_id=cid, prerequisite_course_id=pid, min_mastery_ratio=ratio)
+        )
+    db.flush()
+    return tracks
+
+
+def seed(
+    db: Session,
+    data_dir: Path = DATA_DIR,
+    demo_users: bool = True,
+    tracks_dir: Path = TRACKS_DIR,
+) -> list[Course]:
     """Kiểm tra toàn bộ dữ liệu rồi ghi trong một transaction."""
     all_data = load_all(data_dir)
+    tracks_data = load_tracks(tracks_dir)
     courses = [write_course(db, data) for data in all_data]
+    if tracks_data is not None:
+        write_tracks(db, tracks_data)
     if demo_users:
         write_demo_users(db, courses)
     db.commit()
@@ -560,16 +749,24 @@ def summary(db: Session) -> str:
         lines.append(
             f"  {course.code}: {len(units)} chương, {n_lessons} bài, {n_questions} câu hỏi"
         )
+    for track in db.scalars(
+        select(Track).where(Track.status == "published").order_by(Track.position)
+    ).all():
+        rows = db.scalars(select(TrackCourse.course_id).where(TrackCourse.track_id == track.id))
+        n = len(rows.all())
+        lines.append(f"  mục tiêu {track.code}: {n} môn")
     return "\n".join(lines)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--data-dir", type=Path, default=DATA_DIR)
+    parser.add_argument("--tracks-dir", type=Path, default=TRACKS_DIR)
     parser.add_argument("--no-demo-users", action="store_true", help="không tạo tài khoản mẫu")
     args = parser.parse_args()
+    logging.basicConfig(level=logging.WARNING, format="Cảnh báo: %(message)s")
     with SessionLocal() as db:
-        seed(db, args.data_dir, demo_users=not args.no_demo_users)
+        seed(db, args.data_dir, demo_users=not args.no_demo_users, tracks_dir=args.tracks_dir)
         print("Đã nạp:")
         print(summary(db))
         if not args.no_demo_users:

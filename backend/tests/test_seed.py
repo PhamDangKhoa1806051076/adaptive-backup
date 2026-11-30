@@ -23,15 +23,19 @@ from app.modules.content.course_config import parse_course_config
 from scripts import seed
 from tests.support.big_course import write_big_course
 
+SHORT_COURSES = ("cmp1074", "cos120", "cos136", "cmp175", "cmp172", "cmp174")
+
 
 def test_data_files_are_valid():
     courses = seed.load_all()
     codes = {c.course["code"]: c for c in courses}
-    assert set(codes) == {"toeic", "sql"}
     expected = {
         "toeic": (5, 16, 16, 336),
         "sql": (5, 12, 12, 240),
+        # 6 khóa gọn theo sơ đồ môn HUTECH (Tầng 1 định hướng): 2 chương, 3 bài, 3 kỹ năng, 18 câu
+        **{code: (2, 3, 3, 18) for code in SHORT_COURSES},
     }
+    assert set(codes) == set(expected)
     for code, c in codes.items():
         got = (
             len(c.units),
@@ -51,19 +55,19 @@ def test_data_files_are_valid():
 def test_seed_writes_courses_and_demo_users(db):
     seed.seed(db)
 
-    assert db.scalar(select(func.count()).select_from(Course)) == 2
-    assert db.scalar(select(func.count()).select_from(Unit)) == 10
-    assert db.scalar(select(func.count()).select_from(Lesson)) == 28
-    assert db.scalar(select(func.count()).select_from(Question)) == 576
-    assert db.scalar(select(func.count()).select_from(QuestionOption)) == 2304
-    assert db.scalar(select(func.count()).select_from(LessonSkill)) == 28
+    assert db.scalar(select(func.count()).select_from(Course)) == 8
+    assert db.scalar(select(func.count()).select_from(Unit)) == 22
+    assert db.scalar(select(func.count()).select_from(Lesson)) == 46
+    assert db.scalar(select(func.count()).select_from(Question)) == 684
+    assert db.scalar(select(func.count()).select_from(QuestionOption)) == 2736
+    assert db.scalar(select(func.count()).select_from(LessonSkill)) == 46
     # Mỗi câu đúng một phương án đúng, phương án nào cũng có lý do
     per_question = db.execute(
         select(QuestionOption.question_id, func.count())
         .where(QuestionOption.is_correct)
         .group_by(QuestionOption.question_id)
     ).all()
-    assert len(per_question) == 576 and all(n == 1 for _, n in per_question)
+    assert len(per_question) == 684 and all(n == 1 for _, n in per_question)
     assert db.scalar(select(func.count()).where(QuestionOption.rationale == "")) == 0
 
     sql = db.scalar(select(Course).where(Course.code == "sql"))
@@ -80,12 +84,11 @@ def test_seed_writes_courses_and_demo_users(db):
     roles = db.execute(
         select(User.email, Enrollment.role).join(Enrollment, Enrollment.user_id == User.id)
     ).all()
-    assert sorted(roles) == [
-        ("giangvien@example.com", "teacher"),
-        ("giangvien@example.com", "teacher"),
-        ("hocvien@example.com", "learner"),
-        ("hocvien@example.com", "learner"),
-    ]
+    # Mỗi tài khoản mẫu được ghi danh vào cả 8 khóa
+    assert (
+        sorted(roles)
+        == [("giangvien@example.com", "teacher")] * 8 + [("hocvien@example.com", "learner")] * 8
+    )
 
 
 def test_seed_twice_creates_no_duplicates(db):
@@ -191,7 +194,7 @@ AI_BLOCK = {
 def test_current_courses_declare_ai_config_and_empty_uses_defaults(db, tmp_path):
     seed.seed(db, demo_users=False)
     by_code = {c.code: c for c in db.scalars(select(Course))}
-    assert set(by_code) == {"toeic", "sql"}
+    assert set(by_code) == {"toeic", "sql", *SHORT_COURSES}
 
     toeic_ai = parse_course_config(by_code["toeic"].config).ai
     assert toeic_ai.subject and len(toeic_ai.errors) == 20

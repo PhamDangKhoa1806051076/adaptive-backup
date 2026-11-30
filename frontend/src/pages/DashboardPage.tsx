@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { flattenLessons, useCourseDetails, type LessonEntry } from "../api/content";
 import { usePlan } from "../api/plan";
+import { useTrackMatrix } from "../api/track";
 import type { DayPart, PlanItemKind } from "../api/types";
 import { useAuth } from "../auth/useAuth";
 import { Avatar } from "../components/Avatar";
@@ -14,11 +15,13 @@ import {
   IconChevronLeft,
   IconChevronRight,
   IconClock,
+  IconCompass,
   IconPlay,
   IconRoute,
   IconTrend,
 } from "../components/Icons";
 import { BannerSparkles } from "../components/Sparkles";
+import { shortName } from "../components/trackMeta";
 
 const CARD_IMAGES = ["/images/lesson-1.jpg", "/images/lesson-2.jpg", "/images/lesson-3.jpg"];
 const TAG_STYLES = [
@@ -30,6 +33,64 @@ const PAGE_SIZE = 3;
 
 function Panel({ className = "", children }: { className?: string; children: ReactNode }) {
   return <section className={`rounded-[22px] bg-white ${className}`}>{children}</section>;
+}
+
+/* ---------------- Định hướng (Tầng 1) ---------------- */
+
+function OrientationCard() {
+  const { data, isPending, error } = useTrackMatrix();
+  if (error) return null;
+  if (isPending || !data) return <div className="h-[132px] animate-pulse rounded-[22px] bg-white" />;
+  const near = data.nodes.filter((n) => n.ring === "near").slice(0, 2);
+  return (
+    <Panel className="px-5 py-5 sm:px-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-brand-soft text-brand">
+            <IconCompass size={20} />
+          </span>
+          <div className="min-w-0">
+            <p className="eyebrow text-faint">Định hướng học tập</p>
+            {data.has_selected_track ? (
+              <p className="mt-1 text-[15px] font-medium text-ink">
+                Đang theo: {data.track.title} · {data.summary.core_completed}/
+                {data.summary.core_total} môn cốt lõi đã vững
+              </p>
+            ) : (
+              <p className="mt-1 text-[15px] font-medium text-ink">
+                Chưa chọn chuyên ngành hoặc vai trò hướng tới
+              </p>
+            )}
+          </div>
+        </div>
+        <Link
+          to="/dinh-huong"
+          className="inline-flex h-[36px] items-center gap-1.5 rounded-full bg-page px-4 text-[13px] text-ink transition hover:bg-brand-soft"
+        >
+          {data.has_selected_track ? "Xem bản đồ" : "Chọn mục tiêu"} <IconArrowRight size={14} />
+        </Link>
+      </div>
+      {data.has_selected_track && near.length > 0 && (
+        <div className="mt-4 grid gap-2 sm:grid-cols-2">
+          {near.map((n) => (
+            <Link
+              key={n.course_id}
+              to={`/thu-vien?khoa=${n.course_id}`}
+              className="flex items-center justify-between gap-3 rounded-[16px] border border-brand/40 bg-brand-soft px-4 py-3 transition hover:border-brand"
+            >
+              <span className="min-w-0">
+                <span className="block text-[12px] font-semibold text-brand-ink">
+                  {n.subject_code} · Học ngay
+                </span>
+                <span className="block truncate text-[13px] text-ink-2">{shortName(n)}</span>
+              </span>
+              <IconChevronRight size={16} className="shrink-0 text-brand-ink" />
+            </Link>
+          ))}
+        </div>
+      )}
+    </Panel>
+  );
 }
 
 /* ---------------- Cột chính ---------------- */
@@ -597,6 +658,7 @@ export function DashboardPage() {
             sub="Số ngày có học trong tuần qua"
           />
         </div>
+        <OrientationCard />
         <ContinueLearning
           lessons={lessons}
           progress={progress}

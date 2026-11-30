@@ -1,0 +1,21 @@
+{
+  "code": "cos120",
+  "title": "COS120 · Cấu trúc dữ liệu và giải thuật",
+  "description": "Khóa gọn theo môn Cấu trúc dữ liệu và giải thuật (COS120) của HUTECH: phân tích độ phức tạp Big-O và mảng; danh sách liên kết, Stack, Queue; tìm kiếm nhị phân, sắp xếp và cây tìm kiếm nhị phân. Gồm 2 chương, 3 kỹ năng, 3 bài giảng và 18 câu hỏi trắc nghiệm.",
+  "status": "published",
+  "ai": {
+    "subject": "Cấu trúc dữ liệu và giải thuật: Big-O, Stack/Queue, tìm kiếm nhị phân, cây BST",
+    "rapid_guess_ms": 3000,
+    "behavior_thresholds": {
+      "rush_sec": 12,
+      "slow_sec": 60
+    },
+    "errors": {
+      "complexity_misread": "Đọc sai độ phức tạp Big-O (đếm sai vòng lặp lồng, nhầm hằng số với bậc tăng)",
+      "lifo_fifo_mix": "Nhầm nguyên tắc LIFO của Stack với FIFO của Queue",
+      "pointer_logic": "Sai thao tác con trỏ/liên kết hoặc chỉ số khi thêm, xoá, truy cập phần tử",
+      "binary_search_cond": "Sai điều kiện áp dụng hoặc cập nhật biên của tìm kiếm nhị phân",
+      "bst_order_error": "Sai quy tắc thứ tự của cây tìm kiếm nhị phân hoặc thứ tự duyệt cây"
+    }
+  }
+}

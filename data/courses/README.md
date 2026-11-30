@@ -8,6 +8,15 @@ không ghi gì. Chạy lại nhiều lần không sinh bản ghi trùng.
 |---|---|---|---|---|---|---|
 | TOEIC Reading: Ngữ pháp, Từ vựng & Đọc hiểu (Part 5–7) | `toeic/` | 5 | 16 | 16 | 18 | 336 |
 | SQL thực chiến với PostgreSQL: Từ cơ bản đến nâng cao | `sql/` | 5 | 12 | 12 | 3 | 240 |
+| CMP1074 · Cơ sở lập trình | `cmp1074/` | 2 | 3 | 3 | 0 | 18 |
+| COS120 · Cấu trúc dữ liệu và giải thuật | `cos120/` | 2 | 3 | 3 | 0 | 18 |
+| COS136 · Phân tích và quản trị cơ sở dữ liệu | `cos136/` | 2 | 3 | 3 | 0 | 18 |
+| CMP175 · Lập trình Web | `cmp175/` | 2 | 3 | 3 | 0 | 18 |
+| CMP172 · Mạng máy tính | `cmp172/` | 2 | 3 | 3 | 0 | 18 |
+| CMP174 · Bảo mật thông tin | `cmp174/` | 2 | 3 | 3 | 0 | 18 |
+
+Sáu khóa gọn mang mã môn HUTECH phục vụ phần định hướng đa môn (Tầng 1, xem `docs/tracks_spec.md`);
+mục tiêu chuyên ngành/vai trò và tiên quyết liên môn nằm ở `data/tracks/`.
 
 ## Các file của một khóa
 
@@ -88,6 +97,7 @@ Câu hoặc bài bị xoá khỏi file sẽ bị ẩn (`status = hidden`), khôn
 - Câu hỏi do nhóm tự soạn theo dạng đề, **không chép đề ETS hay sách luyện thi**.
 - **TOEIC (`toeic/`):** 336 câu (65 câu bài tập trong bài + 271 câu kho luyện tập/kiểm tra) phủ đủ 16 kỹ năng thuộc 5 chương (Part 5 ngữ pháp & từ vựng thương mại, Part 6 hoàn thành đoạn văn 8 đoạn × 4 chỗ trống, Part 7 đọc hiểu 6 đoạn đơn + 4 cặp đoạn kép), đủ 3 mức độ khó, khai báo 20 mã lỗi tư duy trong `ai.errors`.
 - **SQL (`sql/`):** 240 câu (48 câu bài tập trong bài + 192 câu kho luyện tập/kiểm tra) biên soạn theo lộ trình W3Schools, freeCodeCamp và tài liệu PostgreSQL 16; phủ đủ 12 kỹ năng thuộc 5 chương (truy vấn một bảng, hàm & `CASE`, gộp nhóm, JOIN & tập hợp, Subquery/CTE/Window Functions, DML/DDL & Index). Dùng 3 bộ bảng mẫu (`sql/passages.json`); các câu tính toán/truy vấn đã được kiểm chứng chạy thật trên PostgreSQL 16; khai báo 16 mã lỗi tư duy trong `ai.errors`.
+- **6 khóa gọn (`cmp1074`, `cos120`, `cos136`, `cmp175`, `cmp172`, `cmp174`):** mỗi khóa 3 bài giảng, 3 kỹ năng nối tiếp nhau và 18 câu (6 câu/kỹ năng: 2 câu bài tập trong bài + 4 câu kho luyện tập, đủ 3 mức khó), 5 mã lỗi tư duy mỗi khóa; nhóm tự soạn theo đề cương môn HUTECH, ví dụ lập trình viết bằng Python. Chưa gắn video.
 - Video bài giảng cả hai khóa đều là video YouTube công khai, nhúng bằng trình phát YouTube, không tải về; đã kiểm (tồn tại, cho phép nhúng, khớp thời lượng `duration_sec`) ngày 25/11/2026.
 
 ### Video khóa TOEIC (`toeic/`)
