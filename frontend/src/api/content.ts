@@ -6,8 +6,22 @@ export async function listCourses(): Promise<CourseOut[]> {
   return (await apiClient.get<CourseOut[]>("/courses")).data;
 }
 
+const courseCache = new Map<number, Promise<CourseDetailOut>>();
+
 export async function getCourse(id: number): Promise<CourseDetailOut> {
   return (await apiClient.get<CourseDetailOut>(`/courses/${id}`)).data;
+}
+
+/** Bản có bộ đệm nhẹ trong phiên, dùng khi cần đọc danh sách chương/bài/kỹ năng cho lớp mô phỏng AI. */
+export function getCourseCached(id: number): Promise<CourseDetailOut> {
+  const hit = courseCache.get(id);
+  if (hit) return hit;
+  const req = getCourse(id).catch((err) => {
+    courseCache.delete(id);
+    throw err;
+  });
+  courseCache.set(id, req);
+  return req;
 }
 
 export async function getLesson(id: number): Promise<LessonOut> {

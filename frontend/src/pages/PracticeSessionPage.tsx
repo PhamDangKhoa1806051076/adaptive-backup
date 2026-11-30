@@ -59,28 +59,28 @@ function OptionButton({
   isAnswered: boolean;
   onSelect: () => void;
 }) {
-  let rowCls = "border-line bg-white text-ink hover:border-brand/50";
-  let badgeCls = "bg-page text-ink";
+  let rowCls = "liquid-glass-surface text-ink hover:border-brand/50";
+  let badgeCls = "bg-white/90 text-ink shadow-2xs";
   let tagText: string | null = null;
   let tagCls = "";
 
   if (isAnswered) {
     if (isCorrect) {
-      rowCls = "border-ok/45 bg-[#E8F4EF]/75 text-ink";
+      rowCls = "border-ok/45 bg-[#E8F4EF]/85 text-ink shadow-xs";
       badgeCls = "bg-ok text-white";
       tagText = "Đáp án đúng";
       tagCls = "text-ok";
     } else if (isWrongPicked) {
-      rowCls = "border-warn/45 bg-[#FCF1EB]/85 text-ink";
+      rowCls = "border-warn/45 bg-[#FCF1EB]/90 text-ink shadow-xs";
       badgeCls = "bg-warn text-white";
       tagText = "Bạn chọn";
       tagCls = "text-warn";
     } else {
-      rowCls = "border-line bg-white text-muted";
-      badgeCls = "bg-page text-muted";
+      rowCls = "border-white/70 bg-white/45 text-muted";
+      badgeCls = "bg-white/70 text-muted";
     }
   } else if (isSelected) {
-    rowCls = "border-brand bg-brand-soft/70 text-ink";
+    rowCls = "border-brand bg-brand-soft/85 text-ink shadow-[0_8px_20px_-10px_rgb(117_97_231/0.45)]";
     badgeCls = "bg-brand text-white";
   }
 
@@ -124,7 +124,7 @@ function InlineExplanation({ question }: { question: QuestionOut }) {
   }
 
   return (
-    <div className="mt-6 space-y-4 rounded-[18px] border border-line p-5">
+    <div className="liquid-glass-surface mt-6 space-y-4 rounded-[20px] p-5">
       <div className="flex flex-wrap items-center gap-2.5">
         <span className={`rounded-full px-3 py-1 text-[12px] font-medium ${statusPill.cls}`}>
           {statusPill.label}
@@ -418,7 +418,7 @@ function ActiveSessionWorkspace({
         }`}
       >
         {/* Cột trái: câu hỏi đang làm */}
-        <section className="min-w-0 rounded-[22px] bg-white px-4 py-5 sm:px-8 sm:py-6">
+        <section className="liquid-glass-card min-w-0 rounded-[24px] px-4 py-5 sm:px-8 sm:py-6">
           <div className="h-[4px] w-full overflow-hidden rounded-full bg-track">
             <div
               className="h-full rounded-full bg-brand transition-all duration-200"
@@ -570,7 +570,7 @@ function ActiveSessionWorkspace({
         {/* Cột phải: điều hướng câu hỏi & nộp bài */}
         <aside className="min-w-0 space-y-4">
           {railCollapsed ? (
-            <section className="rounded-[22px] bg-white xl:sticky xl:top-6">
+            <section className="liquid-glass-card rounded-[24px] xl:sticky xl:top-6">
               {/* Desktop: thanh dọc thu gọn */}
               <div className="hidden flex-col items-center gap-4 px-2 py-5 xl:flex">
                 <button
@@ -630,7 +630,7 @@ function ActiveSessionWorkspace({
               </div>
             </section>
           ) : (
-            <section className="rounded-[22px] bg-white px-5 py-5 xl:sticky xl:top-6">
+            <section className="liquid-glass-card rounded-[24px] px-5 py-5 xl:sticky xl:top-6">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-[15px] font-medium text-ink">Danh sách câu</h2>
                 <button

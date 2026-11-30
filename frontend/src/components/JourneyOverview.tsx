@@ -70,7 +70,7 @@ export function JourneyOverview({ focus }: { focus: CourseOverview | undefined }
             <li key={s.key}>
               <Link
                 to={journeyLink(s.to, courseId)}
-                className="flex h-full flex-col rounded-[20px] bg-white px-4 py-4 transition hover:shadow-[0_10px_28px_rgb(24_23_31/0.07)]"
+                className="liquid-glass-card flex h-full flex-col rounded-[20px] px-4 py-4 transition hover:-translate-y-0.5 hover:border-brand/35"
               >
                 <div className="flex items-center justify-between">
                   <span

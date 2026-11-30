@@ -185,6 +185,49 @@ export const IconCompass = (p: IconProps) => (
   </Svg>
 );
 
+export const IconSend = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M21 3L10 14" />
+    <path d="M21 3l-6.5 18-4-7.5L3 9.5z" />
+  </Svg>
+);
+
+export const IconMessage = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5 7.7 7.7 0 0 1-3.3-.7L4 20l1.4-4.5a7.5 7.5 0 1 1 14.6-4z" />
+  </Svg>
+);
+
+export const IconLock = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="5" y="11" width="14" height="9" rx="2.5" />
+    <path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3" />
+  </Svg>
+);
+
+export const IconNote = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M14.5 4.5l5 5L8.5 20.5H3.5v-5z" />
+    <path d="M12.5 6.5l5 5" />
+  </Svg>
+);
+
+export const IconList = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M8 6h12M8 12h12M8 18h12" />
+    <circle cx="4" cy="6" r="1" fill="currentColor" stroke="none" />
+    <circle cx="4" cy="12" r="1" fill="currentColor" stroke="none" />
+    <circle cx="4" cy="18" r="1" fill="currentColor" stroke="none" />
+  </Svg>
+);
+
+export const IconAward = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="12" cy="9" r="5" />
+    <path d="M9.5 13.5L8 21l4-2.2L16 21l-1.5-7.5" />
+  </Svg>
+);
+
 /** Ngôi sao 4 cánh của logo luma. */
 export function Sparkle({ size = 20, ...rest }: IconProps) {
   return (

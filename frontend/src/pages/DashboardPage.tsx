@@ -32,7 +32,7 @@ const TAG_STYLES = [
 const PAGE_SIZE = 3;
 
 function Panel({ className = "", children }: { className?: string; children: ReactNode }) {
-  return <section className={`rounded-[22px] bg-white ${className}`}>{children}</section>;
+  return <section className={`liquid-glass-card rounded-[24px] ${className}`}>{children}</section>;
 }
 
 /* ---------------- Định hướng (Tầng 1) ---------------- */
@@ -97,7 +97,7 @@ function OrientationCard() {
 
 function Banner({ firstLesson, started }: { firstLesson?: LessonEntry; started: boolean }) {
   return (
-    <section className="relative overflow-hidden rounded-[24px] bg-brand px-6 py-7 text-white sm:px-[26px] sm:py-[26px]">
+    <section className="relative overflow-hidden rounded-[26px] border border-white/30 bg-gradient-to-br from-[#8370f0] via-brand to-[#5a45d4] px-6 py-7 text-white shadow-[0_18px_40px_-16px_rgb(95_75_216/0.55)] sm:px-[26px] sm:py-[26px]">
       <BannerSparkles />
       <div className="relative">
         <p className="eyebrow text-[11px] text-white/90">Lộ trình học cá nhân hóa của bạn</p>
@@ -145,7 +145,7 @@ function StatCard({
   return (
     <Link
       to={to}
-      className="flex items-center gap-4 rounded-[22px] bg-white px-3.5 py-4 transition hover:shadow-[0_10px_28px_rgb(24_23_31/0.07)]"
+      className="liquid-glass-card flex items-center gap-4 rounded-[22px] px-3.5 py-4 transition hover:-translate-y-0.5 hover:border-brand/35"
     >
       <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] ${tone}`}>
         {icon}
@@ -171,7 +171,7 @@ function LessonCard({
   return (
     <Link
       to={`/bai-hoc/${lesson.lessonId}`}
-      className="group flex flex-col rounded-[20px] bg-white p-3.5 transition hover:shadow-[0_10px_28px_rgb(24_23_31/0.07)]"
+      className="liquid-glass-card group flex flex-col rounded-[22px] p-3.5 transition hover:-translate-y-0.5 hover:border-brand/35"
     >
       <div className="relative aspect-[214/128] overflow-hidden rounded-[14px] bg-brand-soft">
         <img
@@ -385,7 +385,7 @@ function LearningRhythm({ focus, minutes7d }: { focus?: CourseOverview; minutes7
   const max = Math.max(...counts);
   const top = max > 0 ? DAY_PARTS[counts.indexOf(max)].label.toLowerCase() : null;
   return (
-    <div className="rounded-[18px] bg-page px-4 pb-3.5 pt-4">
+    <div className="liquid-glass-surface rounded-[18px] px-4 pb-3.5 pt-4">
       <div className="flex items-baseline justify-between">
         <h3 className="text-[15px] font-medium text-ink">Nhịp học</h3>
         <span className="text-[12px] text-brand-ink">{minutes7d} phút / 7 ngày</span>
@@ -501,7 +501,7 @@ function SmallStep({ focus }: { focus?: CourseOverview }) {
       ? (focus.behavior.insights.find((i) => i.suggestion)?.suggestion ?? null)
       : null;
   return (
-    <div className="rounded-[18px] bg-brand-tint px-4 pb-3.5 pt-5">
+    <div className="liquid-glass-banner rounded-[18px] px-4 pb-3.5 pt-5">
       <p className="text-[14px] font-medium text-ink">Một bước nhỏ. Một kỹ năng vững hơn.</p>
       <p className="mt-2 text-[11px] leading-relaxed text-muted">
         {skill

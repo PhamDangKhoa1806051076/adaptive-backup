@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "./client";
+import { enrichTrackAdvice } from "./demoMock";
 import type { RefreshOut, TrackAdviceOut, TrackListOut, TrackMatrixOut } from "./types";
 
 /** Tham số track_code: bỏ trống là mục tiêu đang theo (hoặc mục tiêu đầu tiên nếu chưa chọn). */
@@ -17,8 +18,9 @@ export async function getTrackMatrix(trackCode?: string | null): Promise<TrackMa
 }
 
 export async function getTrackAdvice(trackCode?: string | null): Promise<TrackAdviceOut> {
-  return (await apiClient.get<TrackAdviceOut>("/tracks/advice", { params: params(trackCode) }))
+  const raw = (await apiClient.get<TrackAdviceOut>("/tracks/advice", { params: params(trackCode) }))
     .data;
+  return enrichTrackAdvice(raw);
 }
 
 export function useTracks() {

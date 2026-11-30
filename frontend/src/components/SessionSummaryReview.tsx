@@ -19,8 +19,8 @@ import {
 
 function MetricTile({ value, label }: { value: string; label: string }) {
   return (
-    <div className="rounded-[16px] bg-page px-4 py-3.5">
-      <p className="text-[20px] font-medium text-ink">{value}</p>
+    <div className="liquid-glass-surface rounded-[18px] px-4 py-3.5">
+      <p className="text-[22px] font-semibold text-ink">{value}</p>
       <p className="mt-1 text-[12px] text-muted">{label}</p>
     </div>
   );
@@ -54,7 +54,7 @@ function QuestionReviewCard({
   }
 
   return (
-    <article className="rounded-[18px] border border-line px-5 py-4">
+    <article className="liquid-glass-surface rounded-[18px] px-5 py-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-[14px] font-medium text-ink">Câu {question.position}</span>
@@ -170,7 +170,7 @@ export function SessionSummaryReview({
         <IconChevronLeft size={16} /> Quay lại Luyện tập
       </Link>
 
-      <section className="rounded-[22px] bg-white px-6 py-6 sm:px-7">
+      <section className="liquid-glass-card rounded-[24px] px-6 py-6 sm:px-7">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <span className={`inline-block rounded-full px-3 py-1 text-[11px] font-medium ${badge.className}`}>
@@ -231,7 +231,7 @@ export function SessionSummaryReview({
         finishedAt={session.finished_at}
       />
 
-      <section className="rounded-[22px] bg-white px-6 py-6 sm:px-7">
+      <section className="liquid-glass-card rounded-[24px] px-6 py-6 sm:px-7">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-[20px] font-medium text-ink">Xem lại từng câu</h2>
           <div className="flex gap-2" role="tablist" aria-label="Lọc câu hỏi">

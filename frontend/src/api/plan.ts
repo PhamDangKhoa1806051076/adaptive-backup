@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 import { apiClient } from "./client";
+import { getCourseCached } from "./content";
+import { DEMO_MOCK_ENABLED, enrichPlan, saveDemoPlanItemFeedback } from "./demoMock";
 import type {
   GoalIn,
   GoalOut,
@@ -11,8 +13,16 @@ import type {
 } from "./types";
 
 export async function getPlan(courseId: number): Promise<PlanOut> {
-  return (await apiClient.get<PlanOut>("/plans/current", { params: { course_id: courseId } }))
+  const raw = (await apiClient.get<PlanOut>("/plans/current", { params: { course_id: courseId } }))
     .data;
+  if (!DEMO_MOCK_ENABLED) return raw;
+  let course;
+  try {
+    course = await getCourseCached(courseId);
+  } catch {
+    course = undefined;
+  }
+  return enrichPlan(raw, course);
 }
 
 export async function refreshPlan(courseId: number): Promise<RefreshOut> {
@@ -25,6 +35,26 @@ export async function sendPlanItemFeedback(
   itemId: number,
   status: PlanItemFeedback
 ): Promise<PlanItemFeedbackOut> {
+  if (DEMO_MOCK_ENABLED && itemId < 0) {
+    saveDemoPlanItemFeedback(itemId, status);
+    return {
+      item: {
+        id: itemId,
+        day: "",
+        position: 1,
+        kind: "new_lesson",
+        lesson_id: null,
+        lesson_title: null,
+        skill_id: null,
+        skill_name: null,
+        difficulty: null,
+        minutes: 15,
+        reason: "",
+        status: status === "done" ? "done" : status === "too_hard" ? "skipped" : "todo",
+      },
+      replan_queued: false,
+    };
+  }
   return (await apiClient.patch<PlanItemFeedbackOut>(`/plans/items/${itemId}`, { status })).data;
 }
 

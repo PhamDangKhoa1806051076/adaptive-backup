@@ -40,9 +40,13 @@ const SIDEBAR_STORAGE_KEY = "luma_sidebar_collapsed";
 
 function getNavClass(collapsed: boolean) {
   return ({ isActive }: { isActive: boolean }) =>
-    `flex h-11 items-center rounded-[12px] text-[15px] transition ${
+    `flex h-11 items-center rounded-[14px] text-[14.5px] transition ${
       collapsed ? "mx-auto w-11 justify-center px-0" : "gap-3.5 px-4"
-    } ${isActive ? "bg-brand-soft font-medium text-brand-ink" : "text-ink hover:bg-page"}`;
+    } ${
+      isActive
+        ? "border border-brand/20 bg-brand-soft/90 font-semibold text-brand-ink shadow-[0_4px_12px_-6px_rgb(117_97_231/0.35)]"
+        : "text-ink hover:bg-white/70"
+    }`;
 }
 
 function SectionLabel({ children }: { children: ReactNode }) {
@@ -203,10 +207,10 @@ function SearchBox() {
         }}
         placeholder="Tìm bài học, chương hoặc khóa học"
         aria-label="Tìm kiếm"
-        className="h-[50px] w-full rounded-full border border-field bg-white pl-[52px] pr-5 text-[15px] text-ink placeholder:text-muted focus:border-brand focus:outline-none"
+        className="liquid-glass-input h-[48px] w-full rounded-full pl-[50px] pr-5 text-[14.5px] text-ink placeholder:text-muted"
       />
       {open && q && (
-        <div className="absolute left-0 right-0 top-[58px] z-30 overflow-hidden rounded-[18px] border border-line bg-white py-2 shadow-[0_12px_32px_rgb(24_23_31/0.10)]">
+        <div className="liquid-glass-modal absolute left-0 right-0 top-[56px] z-30 overflow-hidden rounded-[20px] py-2">
           {results.length === 0 ? (
             <p className="px-5 py-3 text-[14px] text-muted">Không tìm thấy bài nào.</p>
           ) : (
@@ -237,7 +241,7 @@ function RoundIconButton({ label, children }: { label: string; children: ReactNo
       disabled
       title={`${label}: chưa có`}
       aria-label={label}
-      className="hidden h-[50px] w-[50px] shrink-0 items-center justify-center rounded-full border border-field bg-white text-ink sm:flex"
+      className="liquid-glass-pill hidden h-[48px] w-[48px] shrink-0 items-center justify-center rounded-full text-ink sm:flex"
     >
       {children}
     </button>
@@ -257,9 +261,9 @@ export function AppLayout() {
   const name = user?.full_name ?? "";
 
   return (
-    <div className="flex min-h-screen bg-page">
+    <div className="liquid-glass-canvas flex min-h-screen">
       <aside
-        className={`sticky top-0 hidden h-screen shrink-0 overflow-y-auto overflow-x-hidden border-r border-line/60 bg-white transition-[width] duration-200 lg:block ${
+        className={`sticky top-0 hidden h-screen shrink-0 overflow-y-auto overflow-x-hidden border-r border-white/80 bg-white/75 backdrop-blur-xl transition-[width] duration-200 lg:block ${
           collapsed ? "w-[78px]" : "w-[224px]"
         }`}
       >
@@ -272,9 +276,9 @@ export function AppLayout() {
             type="button"
             aria-label="Đóng menu"
             onClick={() => setDrawer(false)}
-            className="absolute inset-0 bg-ink/30"
+            className="absolute inset-0 bg-ink/25 backdrop-blur-sm"
           />
-          <div className="relative h-full w-[260px] overflow-y-auto bg-white">
+          <div className="relative h-full w-[260px] overflow-y-auto border-r border-white/80 bg-white/88 backdrop-blur-xl">
             <button
               type="button"
               onClick={() => setDrawer(false)}
@@ -294,7 +298,7 @@ export function AppLayout() {
             type="button"
             onClick={() => setDrawer(true)}
             aria-label="Mở menu"
-            className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-full border border-field bg-white lg:hidden"
+            className="liquid-glass-pill flex h-[48px] w-[48px] shrink-0 items-center justify-center rounded-full lg:hidden"
           >
             <IconMenu size={20} />
           </button>
