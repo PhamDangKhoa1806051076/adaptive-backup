@@ -9,16 +9,18 @@ tiến trình backend cùng mở thì chỉ tiến trình giữ được khóa P
 import logging
 import threading
 
-from sqlalchemy import Engine, select, text
+from sqlalchemy import Engine, func, select, text
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.db import engine
 from app.models.content import Course
+from app.models.knowledge import KnowledgeChunk
 from app.modules.ai.client import AiError, get_embedder
 from app.modules.tutor import knowledge
 
-log = logging.getLogger(__name__)
+# Ghi vào log của uvicorn để hiện ngay trên màn hình chạy backend (logger của app mặc định ẩn INFO)
+log = logging.getLogger("uvicorn.error")
 LOCK_KEY = 7_240_001  # khác khóa của luồng AI (ai/queue.py)
 
 
@@ -41,6 +43,20 @@ def index_all(bind: Engine = engine) -> dict[str, int]:
             embedder = get_embedder()
             if embedder is None:
                 return total
+            missing = db.scalar(
+                select(func.count(KnowledgeChunk.id)).where(
+                    KnowledgeChunk.course_id.in_(ids),
+                    KnowledgeChunk.embed_model.is_distinct_from(embedder.model),
+                )
+            )
+            if not missing:
+                return total
+            log.info(
+                "Gia sư AI: đang nhúng %s đoạn bằng %s (chạy nền, lần đầu có thể mất vài phút; "
+                "trong lúc chờ gia sư vẫn trả lời được)",
+                missing,
+                embedder.model,
+            )
             try:
                 for cid in ids:
                     total["embedded"] += knowledge.embed_missing(db, cid, embedder)
@@ -61,7 +77,12 @@ def _run() -> None:
     try:
         stats = index_all()
         if any(stats.values()):
-            log.info("Gia sư AI: kho tri thức %s", stats)
+            log.info(
+                "Gia sư AI: kho tri thức xong (thêm %s, xóa %s, nhúng %s đoạn)",
+                stats["added"],
+                stats["removed"],
+                stats["embedded"],
+            )
     except Exception:  # noqa: BLE001 - lỗi gì cũng không được làm sập backend
         log.exception("Gia sư AI: dựng kho tri thức lỗi")
 
