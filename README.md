@@ -37,6 +37,9 @@ Hiện có hai khóa mô phỏng: TOEIC (ngữ pháp Part 5) và SQL cơ bản. 
 
 ## Cách chạy từ đầu
 
+> Chuẩn bị máy demo nhanh (dữ liệu, 5 tài khoản demo, chạy sẵn mọi kết quả AI bằng một lệnh
+> `python -m scripts.demo_prepare`): xem [docs/tracks_demo.md](docs/tracks_demo.md).
+
 ### 1. Tạo database PostgreSQL
 
 Tạo user và 2 database `edu_dev` (cho ứng dụng và migration) và `edu_test` (cho `pytest`, bắt buộc khác `edu_dev`), khớp với cấu hình mẫu trong `backend/.env.example`:

@@ -17,10 +17,11 @@ import type {
 } from "./types";
 
 /**
- * Bật/tắt lớp dữ liệu mô phỏng AI ở frontend (dùng khi máy demo không chạy được Ollama GPU).
- * Khi chuyển sang backend AI thật (model != "fake" và state == "ready"), dữ liệu thật luôn được ưu tiên.
+ * Bật lớp dữ liệu mô phỏng AI ở frontend bằng VITE_DEMO_MOCK=true (chỉ dùng khi máy demo không chạy
+ * được Ollama). Mặc định TẮT: khi bật, khóa chưa có kết quả AI vẫn hiện năng lực / lộ trình giả và lỗi
+ * AI thật bị che. Khi bật mà backend đã có kết quả AI thật thì dữ liệu thật vẫn được ưu tiên.
  */
-export const DEMO_MOCK_ENABLED = import.meta.env.VITE_DEMO_MOCK !== "false";
+export const DEMO_MOCK_ENABLED = import.meta.env.VITE_DEMO_MOCK === "true";
 
 const DEMO_MODEL_LABEL = "Mô phỏng";
 const INSIGHT_FB_KEY = "luma_demo_insight_feedback_v1";
