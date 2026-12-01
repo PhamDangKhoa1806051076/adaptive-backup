@@ -134,7 +134,7 @@ SCHEMA = {
                     "skill": {"type": "string"},
                     "level": {"type": "string", "enum": list(LEVELS)},
                     "main_error": {"type": "string", "enum": list(MAIN_ERRORS)},
-                    "reason": {"type": "string"},
+                    "reason": {"type": "string", "maxLength": 400},
                     "evidence": {
                         "type": "array",
                         "minItems": 1,
@@ -157,7 +157,7 @@ SCHEMA = {
             "properties": {
                 "low": {"type": "integer"},
                 "high": {"type": "integer"},
-                "reason": {"type": "string"},
+                "reason": {"type": "string", "maxLength": 400},
             },
             "required": ["low", "high", "reason"],
         },
@@ -171,10 +171,22 @@ def schema(data: dict) -> dict:
     codes = list(data["assess"])
     skills_schema = SCHEMA["properties"]["skills"]
     skill_item = skills_schema["items"]
+    # Ép sẵn khoảng dự đoán vào khuôn để model không phải sửa lại vì lệch khoảng tham khảo
+    pred = data["prediction"]
+    lo, hi, width = pred["reference_low"], pred["reference_high"], pred["min_width"]
+    pred_schema = SCHEMA["properties"]["prediction"]
     return {
         **SCHEMA,
         "properties": {
             **SCHEMA["properties"],
+            "prediction": {
+                **pred_schema,
+                "properties": {
+                    **pred_schema["properties"],
+                    "low": {"type": "integer", "minimum": lo, "maximum": max(lo, hi - width)},
+                    "high": {"type": "integer", "minimum": min(hi, lo + width), "maximum": hi},
+                },
+            },
             "skills": {
                 **skills_schema,
                 "minItems": len(codes),

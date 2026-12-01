@@ -185,7 +185,7 @@ def schema(data: dict) -> dict:
     kinds = [s["kind"] for s in found]
     soft = [s["kind"] for s in found if s["dismissible"]]
     metrics = sorted({x["metric"] for s in found for x in (*s["metrics"], *s["context"])})
-    text = {"type": "string"}
+    text = {"type": "string", "maxLength": 400}
     evidence = {
         "type": "array",
         "minItems": 1,

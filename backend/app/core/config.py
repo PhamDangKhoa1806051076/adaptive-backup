@@ -38,7 +38,8 @@ class Settings(BaseSettings):
     AI_TASK_MODELS: dict[str, str] = {}
     AI_EMBED_MODEL: str = "bge-m3"  # tạo vector cho kho tri thức (RAG)
     AI_NUM_CTX: int = 8192  # độ dài ngữ cảnh (token); tăng thì tốn bộ nhớ hơn
-    AI_NUM_PREDICT: int = 1200  # giới hạn token trả lời, để model nhỏ không lặp chữ vô hạn
+    # Giới hạn token trả lời (chặn lặp chữ vô hạn). Đánh giá năng lực khóa 12-16 kỹ năng cần ~2000
+    AI_NUM_PREDICT: int = 2560
     AI_TEMPERATURE: float = 0.1
     AI_REPEAT_PENALTY: float = 1.1  # giảm lặp ý khi viết tiếng Việt
     AI_NUM_THREAD: int | None = (
