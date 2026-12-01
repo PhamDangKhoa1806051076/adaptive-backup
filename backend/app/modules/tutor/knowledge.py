@@ -186,11 +186,19 @@ def _normalize(vec: list[float]) -> list[float]:
 
 
 WORD_RE = re.compile(r"\w+", re.UNICODE)
+# Hư từ hay gặp trong câu hỏi: tìm OR mà giữ chúng thì đoạn nào cũng khớp, xếp hạng bị nhiễu
+STOPWORDS = frozenset(
+    "là và của các những cho với để trong một khi này đó nào gì làm sao tại vì thế có được thì "
+    "mình bạn ra vào lại rồi cũng nếu muốn hãy giúp ở từ theo đã sẽ đang hay hoặc nhé ạ à ơi "
+    "nhưng mà nên cần phải bị về như thì".split()
+)
 
 
 def keyword_ranking(db: Session, course_ids: list[int], query: str, limit: int) -> list[int]:
     """Xếp hạng theo từ khóa: khớp BẤT KỲ từ nào (OR), đoạn khớp nhiều từ hơn đứng trước."""
-    words = sorted({w.lower() for w in WORD_RE.findall(query) if len(w) > 1})
+    words = sorted(
+        {w for w in (x.lower() for x in WORD_RE.findall(query)) if len(w) > 1} - STOPWORDS
+    )
     if not words:
         return []
     tsq = func.to_tsquery(text(f"'{TS_CONFIG}'::regconfig"), " | ".join(words))
