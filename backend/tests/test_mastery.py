@@ -127,7 +127,6 @@ def test_check_accepts_grounded_output_and_adds_code_rows():
         ({"skill": {"reason": "Bạn đúng 73%."}}, "con số 73"),
         ({"skill": {"reason": "Bạn có hint_rate thấp."}}, "không dùng tên trường 'hint_rate'"),
         ({"prediction": {"low": 0, "high": 100}}, "phải nằm trong"),
-        ({"prediction": {"low": 50, "high": 55}}, "hẹp quá"),
     ],
 )
 def test_check_rejects_ungrounded_output(changes, expected):
@@ -135,6 +134,27 @@ def test_check_rejects_ungrounded_output(changes, expected):
     result, errors = mastery.check(_reply(data, **changes), data)
     assert result is None
     assert any(expected in e for e in errors), errors
+
+
+def test_check_widens_narrow_prediction_inside_reference():
+    data = _data(_skill())
+    pred = data["prediction"]
+    lo = pred["reference_low"]
+    result, errors = mastery.check(_reply(data, prediction={"low": lo, "high": lo + 1}), data)
+    assert errors == []
+    got = result["prediction"]
+    assert pred["reference_low"] <= got["low"] <= got["high"] <= pred["reference_high"]
+    assert got["high"] - got["low"] >= pred["min_width"]
+    assert any("nới thành" in a for a in result["adjusted"])
+
+
+def test_schema_pins_prediction_to_reference():
+    data = _data(_skill())
+    pred = data["prediction"]
+    props = mastery.schema(data)["properties"]["prediction"]["properties"]
+    assert props["low"]["minimum"] == pred["reference_low"]
+    assert props["high"]["maximum"] == pred["reference_high"]
+    assert props["low"]["maximum"] <= pred["reference_high"] - pred["min_width"]
 
 
 def test_check_keeps_causal_nen_but_drops_advice():

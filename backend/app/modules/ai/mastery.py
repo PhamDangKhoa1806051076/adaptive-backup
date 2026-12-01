@@ -134,7 +134,7 @@ SCHEMA = {
                     "skill": {"type": "string"},
                     "level": {"type": "string", "enum": list(LEVELS)},
                     "main_error": {"type": "string", "enum": list(MAIN_ERRORS)},
-                    "reason": {"type": "string"},
+                    "reason": {"type": "string", "maxLength": 400},
                     "evidence": {
                         "type": "array",
                         "minItems": 1,
@@ -157,7 +157,7 @@ SCHEMA = {
             "properties": {
                 "low": {"type": "integer"},
                 "high": {"type": "integer"},
-                "reason": {"type": "string"},
+                "reason": {"type": "string", "maxLength": 400},
             },
             "required": ["low", "high", "reason"],
         },
@@ -171,10 +171,22 @@ def schema(data: dict) -> dict:
     codes = list(data["assess"])
     skills_schema = SCHEMA["properties"]["skills"]
     skill_item = skills_schema["items"]
+    # Ép sẵn khoảng dự đoán vào khuôn để model không phải sửa lại vì lệch khoảng tham khảo
+    pred = data["prediction"]
+    lo, hi, width = pred["reference_low"], pred["reference_high"], pred["min_width"]
+    pred_schema = SCHEMA["properties"]["prediction"]
     return {
         **SCHEMA,
         "properties": {
             **SCHEMA["properties"],
+            "prediction": {
+                **pred_schema,
+                "properties": {
+                    **pred_schema["properties"],
+                    "low": {"type": "integer", "minimum": lo, "maximum": max(lo, hi - width)},
+                    "high": {"type": "integer", "minimum": min(hi, lo + width), "maximum": hi},
+                },
+            },
             "skills": {
                 **skills_schema,
                 "minItems": len(codes),
@@ -648,7 +660,16 @@ def check(raw: str, data: dict) -> tuple[dict | None, list[str]]:
             f"{pred['reference_high']}"
         )
     elif hi - lo < pred["min_width"]:
-        errors.append(f"Dự đoán: khoảng {lo}-{hi} hẹp quá, high - low phải từ {pred['min_width']}")
+        # Code tự nới khoảng quanh lựa chọn của AI (vẫn trong khoảng tham khảo) thay vì bắt model
+        # viết lại cả bài: một lượt sửa với khóa nhiều kỹ năng tốn ngang lượt đầu
+        ref_lo, ref_hi, old = pred["reference_low"], pred["reference_high"], (lo, hi)
+        need = pred["min_width"] - (hi - lo)
+        up = min(ref_hi - hi, (need + 1) // 2)
+        hi, need = hi + up, need - up
+        down = min(lo - ref_lo, need)
+        lo, need = lo - down, need - down
+        hi += min(ref_hi - hi, need)
+        adjusted.append(f"Dự đoán: khoảng {old[0]}-{old[1]} hẹp quá, nới thành {lo}-{hi}")
     chosen = {sk["main_error"] for sk in skills}
     drop = re.compile(f"{error_talk(chosen).pattern}|tham khảo", re.IGNORECASE)
     reason = tidy("Dự đoán", result.prediction.reason, drop)

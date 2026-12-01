@@ -75,3 +75,281 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
+
+/* Nền gradient pastel dịu để bề mặt Liquid Glass khúc xạ sáng đẹp mắt. */
+.liquid-glass-canvas {
+  background-color: var(--color-page);
+  background-image:
+    radial-gradient(640px 420px at 14% 8%, rgb(225 216 255 / 0.55), transparent 70%),
+    radial-gradient(580px 420px at 88% 12%, rgb(216 240 253 / 0.58), transparent 70%),
+    radial-gradient(520px 420px at 78% 86%, rgb(247 228 250 / 0.45), transparent 72%);
+  background-attachment: fixed;
+}
+
+/* Viên thuốc con nhọng hiệu ứng Liquid Glass (iOS) cho thanh chọn mục tiêu. */
+.liquid-glass-dock {
+  background: linear-gradient(
+    135deg,
+    rgb(255 255 255 / 0.82) 0%,
+    rgb(244 240 255 / 0.64) 52%,
+    rgb(235 246 253 / 0.78) 100%
+  );
+  backdrop-filter: blur(22px) saturate(185%);
+  -webkit-backdrop-filter: blur(22px) saturate(185%);
+  border: 1px solid rgb(255 255 255 / 0.92);
+  box-shadow:
+    0 12px 32px -12px rgb(95 75 216 / 0.18),
+    0 2px 8px rgb(24 23 31 / 0.05),
+    inset 0 1.5px 0 rgb(255 255 255 / 0.98),
+    inset 0 -1px 0 rgb(117 97 231 / 0.09);
+}
+
+.liquid-glass-thumb {
+  background: linear-gradient(
+    180deg,
+    rgb(142 124 248 / 0.96) 0%,
+    rgb(106 83 226 / 0.98) 100%
+  );
+  box-shadow:
+    0 8px 20px -6px rgb(117 97 231 / 0.58),
+    0 2px 6px rgb(91 71 214 / 0.24),
+    inset 0 1.5px 0 rgb(255 255 255 / 0.52),
+    inset 0 -1.5px 2px rgb(53 34 160 / 0.25);
+}
+
+.liquid-glass-banner {
+  background: linear-gradient(
+    135deg,
+    rgb(241 237 255 / 0.82) 0%,
+    rgb(255 255 255 / 0.72) 100%
+  );
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border: 1px solid rgb(117 97 231 / 0.22);
+  box-shadow:
+    0 8px 22px -10px rgb(117 97 231 / 0.2),
+    inset 0 1px 0 rgb(255 255 255 / 0.9);
+}
+
+/* Thẻ bề mặt kính lỏng iOS (Liquid Glass card & sub-surface). */
+.liquid-glass-card {
+  background: linear-gradient(
+    145deg,
+    rgb(255 255 255 / 0.86) 0%,
+    rgb(250 248 255 / 0.76) 55%,
+    rgb(255 255 255 / 0.84) 100%
+  );
+  backdrop-filter: blur(22px) saturate(175%);
+  -webkit-backdrop-filter: blur(22px) saturate(175%);
+  border: 1px solid rgb(255 255 255 / 0.92);
+  box-shadow:
+    0 14px 36px -18px rgb(91 71 214 / 0.16),
+    0 2px 10px rgb(24 23 31 / 0.04),
+    inset 0 1.5px 0 rgb(255 255 255 / 0.98),
+    inset 0 -1px 0 rgb(117 97 231 / 0.06);
+}
+
+.liquid-glass-surface {
+  background: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.78) 0%,
+    rgb(245 243 252 / 0.65) 100%
+  );
+  backdrop-filter: blur(14px) saturate(150%);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  border: 1px solid rgb(255 255 255 / 0.85);
+  box-shadow:
+    0 4px 14px -6px rgb(24 23 31 / 0.07),
+    inset 0 1px 0 rgb(255 255 255 / 0.95);
+}
+
+.liquid-glass-input {
+  background: rgb(255 255 255 / 0.76);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgb(220 216 231 / 0.85);
+  box-shadow: inset 0 1px 2px rgb(24 23 31 / 0.03);
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.liquid-glass-input:focus {
+  outline: none;
+  background: rgb(255 255 255 / 0.96);
+  border-color: var(--color-brand);
+  box-shadow: 0 0 0 3px rgb(117 97 231 / 0.14);
+}
+
+.liquid-glass-pill {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.88) 0%, rgb(247 245 255 / 0.72) 100%);
+  backdrop-filter: blur(12px) saturate(150%);
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
+  border: 1px solid rgb(255 255 255 / 0.9);
+  box-shadow:
+    0 3px 10px -4px rgb(24 23 31 / 0.08),
+    inset 0 1px 0 rgb(255 255 255 / 0.96);
+}
+
+.liquid-glass-modal {
+  background: linear-gradient(
+    145deg,
+    rgb(255 255 255 / 0.94) 0%,
+    rgb(248 246 255 / 0.9) 100%
+  );
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  border: 1px solid rgb(255 255 255 / 0.96);
+  box-shadow:
+    0 24px 60px -18px rgb(24 23 31 / 0.24),
+    inset 0 1.5px 0 rgb(255 255 255 / 1);
+}
+
+/* Văn bản bài giảng chuẩn LMS: tách bạch tiêu đề, mã lệnh, bảng biểu và ghi chú. */
+.lms-prose h2 {
+  margin-top: 1.75rem;
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.45rem;
+  border-bottom: 1px solid rgb(231 228 239 / 0.8);
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: var(--color-ink);
+  scroll-margin-top: 5.5rem;
+}
+
+.lms-prose h2:first-child {
+  margin-top: 0;
+}
+
+.lms-prose h3 {
+  margin-top: 1.35rem;
+  margin-bottom: 0.5rem;
+  font-size: 1.03rem;
+  font-weight: 600;
+  color: var(--color-brand-ink);
+}
+
+.lms-prose p {
+  color: var(--color-ink-2);
+  line-height: 1.75;
+}
+
+.lms-prose pre {
+  border-radius: 16px;
+  background: #1b1926;
+  color: #f3f1fb;
+  padding: 1rem 1.15rem;
+  overflow-x: auto;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  box-shadow: 0 10px 26px -14px rgb(24 23 31 / 0.45);
+}
+
+.lms-prose pre code {
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  font-size: 0.875rem;
+}
+
+.lms-prose :not(pre) > code {
+  border-radius: 6px;
+  background: rgb(241 237 255 / 0.85);
+  color: var(--color-brand-ink);
+  padding: 0.14rem 0.42rem;
+  font-size: 0.87em;
+  font-weight: 500;
+}
+
+.lms-prose blockquote {
+  border-left: 3px solid var(--color-brand);
+  background: rgb(241 237 255 / 0.5);
+  border-radius: 0 14px 14px 0;
+  padding: 0.75rem 1rem;
+  font-style: normal;
+  color: var(--color-ink-2);
+}
+
+.lms-prose table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  background: rgb(255 255 255 / 0.72);
+}
+
+.lms-prose thead th {
+  background: rgb(241 237 255 / 0.65);
+  color: var(--color-ink);
+  font-weight: 600;
+  padding: 0.6rem 0.85rem;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.lms-prose tbody td {
+  padding: 0.55rem 0.85rem;
+  border-bottom: 1px solid rgb(231 228 239 / 0.6);
+}
+
+.lms-prose tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* Chuyển động nhẹ & hiệu ứng phát sáng cho bản đồ đồng tâm Gần – Xa. */
+@keyframes map-float {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-3.5px);
+  }
+}
+
+@keyframes map-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.45;
+  }
+  100% {
+    transform: scale(1.52);
+    opacity: 0;
+  }
+}
+
+@keyframes map-dash-flow {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.map-node-float {
+  animation: map-float 4.8s ease-in-out infinite;
+}
+
+.map-node-float-paused {
+  animation-play-state: paused;
+}
+
+.map-center-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: map-pulse 3.4s cubic-bezier(0.2, 0.7, 0.3, 1) infinite;
+}
+
+.map-edge-flow {
+  animation: map-dash-flow 1.3s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-node-float,
+  .map-center-pulse,
+  .map-edge-flow {
+    animation: none;
+  }
+}

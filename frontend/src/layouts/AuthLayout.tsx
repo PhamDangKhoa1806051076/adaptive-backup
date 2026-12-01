@@ -35,9 +35,9 @@ export function AuthLayout({ initialSlide = 0, topRight, children }: AuthLayoutP
   const next = () => setIndex((i) => (i + 1) % SLIDES.length);
 
   return (
-    <div className="flex min-h-screen bg-white p-3 sm:p-6">
+    <div className="liquid-glass-canvas flex min-h-screen p-3 sm:p-6">
       {/* Bảng tím bên trái */}
-      <aside className="relative hidden w-[45%] max-w-[660px] shrink-0 flex-col overflow-hidden rounded-[28px] bg-brand px-[42px] pb-7 pt-7 text-white lg:flex">
+      <aside className="relative hidden w-[45%] max-w-[660px] shrink-0 flex-col overflow-hidden rounded-[28px] border border-white/25 bg-gradient-to-br from-[#8370f0] via-brand to-[#5a45d4] px-[42px] pb-7 pt-7 text-white shadow-[0_24px_54px_-18px_rgb(91_71_214/0.55)] lg:flex">
         <Sparkle
           size={170}
           className="pointer-events-none absolute right-[18px] top-[52px] text-brand-glow"
@@ -137,8 +137,10 @@ export function AuthLayout({ initialSlide = 0, topRight, children }: AuthLayoutP
           </Link>
           <div className="ml-auto text-[14px] text-muted">{topRight}</div>
         </div>
-        <div className="flex flex-1 items-center py-10">
-          <div className="w-full max-w-[468px]">{children}</div>
+        <div className="flex flex-1 items-center py-8">
+          <div className="liquid-glass-card w-full max-w-[496px] rounded-[28px] p-6 sm:p-8">
+            {children}
+          </div>
         </div>
         <footer className="flex flex-wrap items-center justify-between gap-3 pb-2 text-[12px] text-faint">
           <span>© 2026 Luma Learning</span>

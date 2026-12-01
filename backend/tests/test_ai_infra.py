@@ -279,7 +279,7 @@ def test_model_call_limits_output_and_reports_truncation(monkeypatch):
     monkeypatch.setattr(httpx, "post", post)
     reply = OllamaClient().chat([], {})
     assert reply.truncated and (reply.prompt_tokens, reply.output_tokens) == (7, 9)
-    assert sent["num_predict"] == 1200 and sent["num_ctx"] == 8192
+    assert sent["num_predict"] == 2560 and sent["num_ctx"] == 8192
 
 
 # --- Nối với phiên làm bài ---------------------------------------------------------------------

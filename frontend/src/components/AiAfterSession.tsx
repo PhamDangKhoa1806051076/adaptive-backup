@@ -102,7 +102,9 @@ export function AiAfterSession({
 }) {
   const [mountedAt] = useState(() => Date.now());
   // Vừa nộp bài từ giữa trang làm bài: đưa về đầu trang tổng kết
-  useEffect(() => window.scrollTo({ top: 0 }), []);
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, []);
   const since = finishedAt ? new Date(finishedAt).getTime() : mountedAt;
   const behavior = useBehaviorAnalysis(courseId);
   const mastery = useMastery(courseId);
@@ -176,7 +178,7 @@ export function AiAfterSession({
   const loading = behaviorStatus === "loading" || masteryStatus === "loading";
 
   return (
-    <section className="rounded-[22px] bg-white px-6 py-6 sm:px-7" aria-live="polite">
+    <section className="liquid-glass-card rounded-[24px] px-6 py-6 sm:px-7" aria-live="polite">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="eyebrow text-[11px] text-brand-ink">Bước tiếp theo</p>

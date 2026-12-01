@@ -2,7 +2,48 @@
 
 Đặc tả gốc: `docs/tracks_spec.md`. File này ghi cách dựng dữ liệu demo và những chỗ bản cài đặt khác đặc tả.
 
-## Dựng dữ liệu (chạy trong `backend/`)
+## Máy demo: pull về rồi chạy
+
+Máy đã cài sẵn Postgres (có user `edu_app`, database `edu_dev`), Python, Node và Ollama.
+
+```bash
+git pull
+ollama pull qwen3:4b-instruct                 # nếu máy chưa có model
+
+cd backend
+# Windows: .venv\Scripts\activate   ·   Linux/macOS: source .venv/bin/activate
+pip install -e .                              # lần đầu hoặc khi pyproject đổi
+python -m scripts.demo_prepare                # TẮT backend trước; làm hết mọi bước bên dưới, in thời gian từng việc AI
+uvicorn app.main:app                          # mở backend
+
+cd ../frontend
+npm ci                                        # lần đầu hoặc khi package-lock đổi
+npm run demo                                  # bản build (mượt hơn npm run dev), mở http://localhost:5173
+```
+
+`backend/.env` của máy demo chỉ cần (các giá trị khác dùng mặc định trong code):
+
+```
+DATABASE_URL=postgresql+psycopg://edu_app:<mật khẩu>@localhost:5432/edu_dev
+JWT_SECRET=<chuỗi bất kỳ dài ít nhất 32 ký tự>
+AI_PROVIDER=ollama
+OLLAMA_URL=http://127.0.0.1:11434
+AI_KEEP_ALIVE=2h
+```
+
+- `demo_prepare` tạo lại 5 tài khoản với lịch sử học tính tới hôm nay, nên chạy vào ngày demo.
+  Máy GPU khoảng 10-20 phút; máy chỉ có CPU hơn 1 tiếng. `--keep` giữ tài khoản cũ, `--no-ai` bỏ phần AI.
+- Lớp AI mô phỏng ở frontend mặc định **tắt**; chỉ bật (`VITE_DEMO_MOCK=true` trong `frontend/.env.local`)
+  khi máy không chạy được Ollama.
+- Card đồ họa 4 GB (vd RTX 3050 Ti): `ollama ps` báo model chỉ nằm một phần trên GPU khi `num_ctx` 8192. Có
+  thể thử đặt biến môi trường của Ollama `OLLAMA_FLASH_ATTENTION=1` và `OLLAMA_KV_CACHE_TYPE=q8_0`
+  (Windows: `setx` rồi thoát hẳn Ollama ở khay hệ thống và mở lại) để bộ nhớ ngữ cảnh nhỏ đi một nửa;
+  chạy lại `ollama ps`, tỉ lệ GPU tăng là nhanh hơn. Không giảm `AI_NUM_CTX` dưới 8192: lượt sửa của
+  đánh giá năng lực khóa SQL cần gần 8000 token.
+- Khung chat "Hỏi đáp tiếp với Trợ lý AI" ở /dinh-huong là câu trả lời mẫu theo từ khóa (nhãn "AI · Mô
+  phỏng"), chưa gọi model.
+
+## Dựng dữ liệu từng bước (chạy trong `backend/`)
 
 ```bash
 .venv/bin/alembic upgrade head              # tới 0005_tracks

@@ -107,9 +107,12 @@ export function useLearnerOverview(courses: CourseDetailOut[]) {
   // Query bị tắt (khóa chưa học) luôn ở trạng thái pending nên dùng isLoading cho phần AI
   const isPending = profiles.some((q) => q.isPending) || masteries.some((q) => q.isLoading);
   // Khóa để nêu bật: đã có đánh giá năng lực, rồi đã nộp bài, rồi khóa đầu tiên
+  // Trong mỗi nhóm, ưu tiên khóa học gần đây nhất (khóa đang học, không phải khóa đứng đầu danh sách)
+  const lastActive = (it: (typeof items)[number]) => it.profile?.activity.last_active ?? "";
+  const recent = [...items].sort((a, b) => lastActive(b).localeCompare(lastActive(a)));
   const focus =
-    items.find((it) => it.score !== null) ??
-    items.find((it) => it.submittedSessions > 0) ??
+    recent.find((it) => it.score !== null) ??
+    recent.find((it) => it.submittedSessions > 0) ??
     items[0];
 
   const scored = items.filter((it) => it.score !== null);

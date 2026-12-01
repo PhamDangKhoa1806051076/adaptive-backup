@@ -42,9 +42,9 @@ function ModalDialog({
         type="button"
         aria-label="Đóng hộp thoại"
         onClick={onClose}
-        className="absolute inset-0 bg-ink/30"
+        className="absolute inset-0 bg-ink/25 backdrop-blur-sm"
       />
-      <div className="relative w-full max-w-[440px] rounded-[22px] bg-white p-6">
+      <div className="liquid-glass-modal relative w-full max-w-[440px] rounded-[24px] p-6">
         <div className="flex items-start justify-between gap-3">
           <h2 id="practice-modal-title" className="text-[18px] font-medium text-ink">
             {title}
