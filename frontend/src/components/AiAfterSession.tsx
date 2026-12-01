@@ -102,7 +102,9 @@ export function AiAfterSession({
 }) {
   const [mountedAt] = useState(() => Date.now());
   // Vừa nộp bài từ giữa trang làm bài: đưa về đầu trang tổng kết
-  useEffect(() => window.scrollTo({ top: 0 }), []);
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, []);
   const since = finishedAt ? new Date(finishedAt).getTime() : mountedAt;
   const behavior = useBehaviorAnalysis(courseId);
   const mastery = useMastery(courseId);

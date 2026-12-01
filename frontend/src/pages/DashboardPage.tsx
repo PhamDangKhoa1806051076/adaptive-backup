@@ -618,13 +618,22 @@ export function DashboardPage() {
     return map;
   }, [items]);
   const lessons = useMemo(() => {
-    const all = flattenLessons(courses);
+    // Khóa đang nêu bật lên đầu, rồi khóa đã có hoạt động, rồi khóa chưa học
+    const rank = (courseId: number) => {
+      if (courseId === focus?.course.id) return 0;
+      const it = items.find((x) => x.course.id === courseId);
+      return it?.profile?.activity.last_active ? 1 : 2;
+    };
+    const all = flattenLessons(courses)
+      .map((l, i) => ({ l, i }))
+      .sort((a, b) => rank(a.l.courseId) - rank(b.l.courseId) || a.i - b.i)
+      .map((x) => x.l);
     // Bài chưa xong lên trước, giữ nguyên thứ tự trong khóa
     return [
       ...all.filter((l) => (progress.get(l.lessonCode) ?? 0) < 100),
       ...all.filter((l) => (progress.get(l.lessonCode) ?? 0) >= 100),
     ];
-  }, [courses, progress]);
+  }, [courses, progress, focus, items]);
   const started = [...progress.values()].some((v) => v > 0);
   const scoreSub =
     overallScore === null
