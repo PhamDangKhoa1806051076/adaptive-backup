@@ -123,3 +123,93 @@ def test_embed_wrong_count_is_an_error(monkeypatch):
     )
     with pytest.raises(AiError):
         OllamaClient().embed(["a"])
+
+
+# --- Trò chuyện stream (gia sư) -----------------------------------------------------------------
+
+
+class _Stream:
+    """Giả httpx.stream: trả từng dòng NDJSON như Ollama, có thể ngắt giữa chừng."""
+
+    def __init__(self, lines, status=200, break_after=None):
+        self.lines, self.status_code, self.break_after = lines, status, break_after
+        self.text = "lỗi"
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def read(self):
+        return b""
+
+    def iter_lines(self):
+        import json as _json
+
+        for i, line in enumerate(self.lines):
+            if self.break_after is not None and i == self.break_after:
+                raise httpx.ReadError("đứt")
+            yield _json.dumps(line)
+
+
+def _chunks(*pieces, done_reason="stop"):
+    return [{"message": {"content": p}, "done": False} for p in pieces] + [
+        {"done": True, "done_reason": done_reason, "prompt_eval_count": 50, "eval_count": 3}
+    ]
+
+
+def test_chat_stream_yields_pieces_and_sends_tutor_options(monkeypatch):
+    seen = {}
+
+    def stream(method, url, json, timeout):
+        seen.update(url=url, body=json)
+        return _Stream(_chunks("Xin ", "chào", "!", done_reason="length"))
+
+    monkeypatch.setattr(ai_client.httpx, "stream", stream)
+    c = OllamaClient(url=A)
+    out = list(c.chat_stream([{"role": "user", "content": "hi"}], num_predict=99, temperature=0.3))
+    assert out == ["Xin ", "chào", "!"]
+    assert seen["url"] == f"{A}/api/chat" and seen["body"]["stream"] is True
+    assert "format" not in seen["body"]  # trò chuyện tự do, không ép JSON
+    assert seen["body"]["options"]["num_predict"] == 99
+    assert seen["body"]["options"]["temperature"] == 0.3
+    assert (c.last.prompt_tokens, c.last.output_tokens, c.last.truncated) == (50, 3, True)
+
+
+def test_chat_stream_fails_over_before_first_piece_only(monkeypatch, two_hosts):
+    _ollama(monkeypatch, {A: ["qwen3:4b-instruct"], B: ["qwen3:4b-instruct"]})
+    calls = []
+
+    def stream(method, url, json, timeout):
+        calls.append(url)
+        if url.startswith(A):
+            raise httpx.ConnectError("tắt")
+        return _Stream(_chunks("ok"))
+
+    monkeypatch.setattr(ai_client.httpx, "stream", stream)
+    c = OllamaClient()
+    assert list(c.chat_stream([])) == ["ok"] and c.host == "may_ban"
+    assert [u.split("/api")[0] for u in calls] == [A, B]
+
+    # đã nhận chữ rồi mới đứt: báo lỗi, không hỏi máy khác (tránh trả lời hai lần)
+    calls.clear()
+    monkeypatch.setattr(ai_client, "_hosts", None)
+    monkeypatch.setattr(
+        ai_client.httpx,
+        "stream",
+        lambda *a, **k: (calls.append(1), _Stream(_chunks("a", "b"), break_after=1))[1],
+    )
+    got = []
+    with pytest.raises(AiError, match="Mất kết nối"):
+        for p in OllamaClient().chat_stream([]):
+            got.append(p)
+    assert got == ["a"] and len(calls) == 1
+
+
+def test_chat_stream_reports_ollama_error_line(monkeypatch):
+    monkeypatch.setattr(
+        ai_client.httpx, "stream", lambda *a, **k: _Stream([{"error": "model not found"}])
+    )
+    with pytest.raises(AiError, match="model not found"):
+        list(OllamaClient(url=A).chat_stream([]))

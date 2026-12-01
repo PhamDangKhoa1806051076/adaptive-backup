@@ -1,0 +1,118 @@
+import { apiClient, getAccessToken } from "./client";
+
+/** Phạm vi hội thoại: theo bài (trang bài học) hoặc theo mục tiêu (trang Định hướng). */
+export type TutorScope =
+  | { scope: "lesson"; lesson_id: number }
+  | { scope: "track"; track_code?: string | null };
+
+export interface TutorCitation {
+  n: number;
+  chunk_id: number;
+  label: string;
+  source_type: "lesson" | "explanation" | "note";
+  lesson_id: number | null;
+  course_id: number;
+  cited: boolean;
+}
+
+export interface TutorMessageOut {
+  id: number;
+  role: "learner" | "assistant";
+  content: string;
+  citations: TutorCitation[];
+  created_at: string;
+}
+
+export interface TutorHistoryOut {
+  scope: "lesson" | "track";
+  title: string;
+  track_code: string | null;
+  ai_mode: "fake" | "ollama";
+  messages: TutorMessageOut[];
+}
+
+function scopeParams(s: TutorScope) {
+  return s.scope === "lesson"
+    ? { scope: "lesson", lesson_id: s.lesson_id }
+    : { scope: "track", ...(s.track_code ? { track_code: s.track_code } : {}) };
+}
+
+export async function getTutorHistory(s: TutorScope): Promise<TutorHistoryOut> {
+  return (await apiClient.get<TutorHistoryOut>("/tutor/messages", { params: scopeParams(s) }))
+    .data;
+}
+
+export async function clearTutorHistory(s: TutorScope): Promise<void> {
+  await apiClient.delete("/tutor/messages", { params: scopeParams(s) });
+}
+
+export interface StreamHandlers {
+  onMeta?: (data: { question_id: number; sources: TutorCitation[] }) => void;
+  onDelta: (text: string) => void;
+  onDone: (data: { message_id: number | null; citations: TutorCitation[]; flags: string[] }) => void;
+}
+
+/**
+ * Hỏi gia sư; câu trả lời về dạng Server-Sent Events. Dùng fetch (không phải EventSource) vì cần
+ * POST và gửi kèm token. Lỗi mạng / lỗi model ném Error với thông báo tiếng Việt.
+ */
+export async function streamTutorChat(
+  s: TutorScope,
+  message: string,
+  handlers: StreamHandlers,
+  signal?: AbortSignal
+): Promise<void> {
+  const token = getAccessToken();
+  const res = await fetch(`${apiClient.defaults.baseURL}/tutor/chat`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "text/event-stream",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({ ...scopeParams(s), message }),
+    signal,
+  });
+  if (!res.ok || !res.body) {
+    let detail = "Không gửi được câu hỏi, bạn thử lại nhé.";
+    try {
+      const body = await res.json();
+      if (typeof body?.detail === "string") detail = body.detail;
+    } catch {
+      // giữ thông báo mặc định
+    }
+    throw new Error(detail);
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let finished = false;
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let cut: number;
+    while ((cut = buffer.indexOf("\n\n")) >= 0) {
+      const block = buffer.slice(0, cut);
+      buffer = buffer.slice(cut + 2);
+      let event = "message";
+      let data = "";
+      for (const line of block.split("\n")) {
+        if (line.startsWith("event: ")) event = line.slice(7);
+        else if (line.startsWith("data: ")) data += line.slice(6);
+      }
+      if (!data) continue;
+      const payload = JSON.parse(data);
+      if (event === "meta") handlers.onMeta?.(payload);
+      else if (event === "delta") handlers.onDelta(payload.text);
+      else if (event === "done") {
+        finished = true;
+        handlers.onDone(payload);
+      } else if (event === "error") {
+        throw new Error(payload.detail ?? "Gia sư AI đang bận, bạn thử lại sau nhé.");
+      }
+    }
+  }
+  if (!finished) throw new Error("Mất kết nối giữa chừng, câu trả lời chưa đầy đủ.");
+}

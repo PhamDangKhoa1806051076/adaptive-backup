@@ -3,14 +3,14 @@
 Nội dung bài giảng, lời giải và ghi chú cắt thành đoạn ngắn, mỗi đoạn một dòng; dựng lại khi
 bài hoặc câu hỏi thay đổi. Luôn lọc theo khóa (và kỹ năng) trước khi tìm.
 
-Cột embedding (pgvector, chỉ mục HNSW) chưa có: số chiều phụ thuộc model embedding sẽ chọn
-theo cấu hình máy, nên thêm bằng một migration riêng khi chốt model.
+Vector lưu dạng mảng REAL[] kèm tên model đã nhúng (đổi model thì nhúng lại). Mỗi khóa chỉ vài
+trăm đoạn nên tính cosine trong Python sau khi lọc theo khóa, không cần cài pgvector.
 """
 
 from datetime import datetime
 
-from sqlalchemy import ForeignKey, Index, Integer, String, Text, text
-from sqlalchemy.dialects.postgresql import TSVECTOR
+from sqlalchemy import REAL, ForeignKey, Index, Integer, String, Text, text
+from sqlalchemy.dialects.postgresql import ARRAY, TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base
@@ -42,5 +42,7 @@ class KnowledgeChunk(Base):
     search_text: Mapped[str | None] = mapped_column(TSVECTOR)
     # Biết đoạn nào đổi để nhúng lại
     content_hash: Mapped[str] = mapped_column(String(64))
+    embedding: Mapped[list[float] | None] = mapped_column(ARRAY(REAL))
+    embed_model: Mapped[str | None] = mapped_column(String(100))
     status: Mapped[str] = mapped_column(Text, default="active", server_default=text("'active'"))
     created_at: Mapped[datetime] = created_at_column()

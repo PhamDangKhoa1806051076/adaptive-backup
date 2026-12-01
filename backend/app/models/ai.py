@@ -94,7 +94,8 @@ class AiRun(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     # null với tóm tắt lớp
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
-    course_id: Mapped[int] = mapped_column(ForeignKey("courses.id", ondelete="CASCADE"))
+    # null với chat theo mục tiêu (nhiều môn)
+    course_id: Mapped[int | None] = mapped_column(ForeignKey("courses.id", ondelete="CASCADE"))
     task: Mapped[str] = mapped_column(Text)
     # session_end, test_submit, user_click, teacher_open…
     trigger: Mapped[str] = mapped_column(Text)
@@ -295,17 +296,20 @@ class AiFeedback(Base):
 
 
 class TutorMessage(Base):
-    """Hỏi đáp với gia sư, gộp theo bài."""
+    """Hỏi đáp với gia sư, gộp theo bài (trang bài học) hoặc theo mục tiêu (trang Định hướng)."""
 
     __tablename__ = "tutor_messages"
     __table_args__ = (
         check_in("role", TUTOR_ROLES, "ck_tutor_messages_role"),
+        CheckConstraint("num_nonnulls(lesson_id, track_id) = 1", name="ck_tutor_messages_scope"),
         Index("ix_tutor_messages_user_id_lesson_id", "user_id", "lesson_id"),
+        Index("ix_tutor_messages_user_id_track_id", "user_id", "track_id"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
-    lesson_id: Mapped[int] = mapped_column(ForeignKey("lessons.id", ondelete="RESTRICT"))
+    lesson_id: Mapped[int | None] = mapped_column(ForeignKey("lessons.id", ondelete="RESTRICT"))
+    track_id: Mapped[int | None] = mapped_column(ForeignKey("tracks.id", ondelete="CASCADE"))
     role: Mapped[str] = mapped_column(Text)
     content: Mapped[str] = mapped_column(Text)
     citations: Mapped[list | None] = mapped_column(JSONB)

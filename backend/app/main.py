@@ -18,6 +18,7 @@ from app.modules.plan.router import router as plan_router
 from app.modules.practice.router import router as practice_router
 from app.modules.profile.router import router as profile_router
 from app.modules.track.router import router as track_router
+from app.modules.tutor.router import router as tutor_router
 
 
 @asynccontextmanager
@@ -46,6 +47,7 @@ app.include_router(profile_router)
 app.include_router(ai_router)
 app.include_router(plan_router)
 app.include_router(track_router)
+app.include_router(tutor_router)
 
 
 @app.get("/health")

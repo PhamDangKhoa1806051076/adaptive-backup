@@ -24,19 +24,21 @@ import {
   IconChevronRight,
   IconClock,
   IconList,
+  IconMessage,
   IconNote,
   IconPanelToggle,
   IconPlay,
   IconPractice,
   Sparkle,
 } from "../components/Icons";
+import { LessonTutorChat } from "../components/LessonTutorChat";
 import { LiquidSegmentedTabs } from "../components/LiquidTabs";
 import { OpenSessionDialog } from "../components/PracticeDialogs";
 import { YouTubeLessonPlayer } from "../components/YouTubeLessonPlayer";
 import { useLessonTracker, type LessonTracker } from "../hooks/useLessonTracker";
 import { usePanelCollapsed } from "../hooks/usePanelCollapsed";
 
-type ClassroomTab = "lecture" | "summary" | "notes" | "exercise";
+type ClassroomTab = "lecture" | "summary" | "notes" | "exercise" | "tutor";
 
 interface LessonSection {
   id: string;
@@ -562,6 +564,11 @@ function LessonClassroom({
       badge: lesson.exercise_count > 0 ? `${lesson.exercise_count} câu` : undefined,
       icon: <IconPractice size={14} />,
     },
+    {
+      value: "tutor" as const,
+      label: "Hỏi gia sư AI",
+      icon: <IconMessage size={14} />,
+    },
   ];
 
   const activeSection =
@@ -1009,6 +1016,15 @@ function LessonClassroom({
                 className="liquid-glass-input mt-3.5 w-full rounded-[18px] p-4 text-[14px] leading-relaxed text-ink placeholder:text-faint"
               />
             </section>
+          )}
+
+          {/* TAB 5: GIA SƯ AI — hỏi đáp theo nội dung bài và kết quả học của bạn */}
+          {tab === "tutor" && (
+            <LessonTutorChat
+              lesson={lesson}
+              sectionTitles={sections.map((s) => s.title)}
+              skills={linkedSkills}
+            />
           )}
 
           {/* TAB 4: BÀI TẬP BÀI NÀY */}

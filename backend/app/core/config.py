@@ -37,6 +37,9 @@ class Settings(BaseSettings):
     # để trống: hai model khác nhau phải nạp lần lượt vào bộ nhớ
     AI_TASK_MODELS: dict[str, str] = {}
     AI_EMBED_MODEL: str = "bge-m3"  # tạo vector cho kho tri thức (RAG)
+    # Tách khỏi AI_PROVIDER: máy yếu để chat giả nhưng vẫn nhúng vector thật bằng bge-m3.
+    # fake: vector băm từ (test), off: chỉ tìm theo từ khóa
+    AI_EMBED_PROVIDER: Literal["ollama", "fake", "off"] = "ollama"
     AI_NUM_CTX: int = 8192  # độ dài ngữ cảnh (token); tăng thì tốn bộ nhớ hơn
     # Giới hạn token trả lời (chặn lặp chữ vô hạn). Đánh giá năng lực khóa 12-16 kỹ năng cần ~2000
     AI_NUM_PREDICT: int = 2560
@@ -51,6 +54,13 @@ class Settings(BaseSettings):
     AI_KEEP_ALIVE: str = "10m"  # giữ model trong bộ nhớ bao lâu sau lần gọi cuối
     AI_MAX_FIXES: int = 2  # số lần cho AI sửa khi kết quả sai mẫu hoặc sai số liệu
     AI_WORKER: bool = True  # chạy nền các lần gọi AI trong backend
+
+    # Gia sư trò chuyện (chat có RAG)
+    TUTOR_TOP_K: int = 4  # số đoạn trích đưa vào mỗi câu hỏi
+    TUTOR_HISTORY_TURNS: int = 6  # số tin gần nhất đưa lại cho model
+    TUTOR_NUM_PREDICT: int = 768  # giới hạn token mỗi câu trả lời (nhỏ hơn AI_NUM_PREDICT)
+    TUTOR_TEMPERATURE: float = 0.3  # trò chuyện cần tự nhiên hơn các việc phân tích
+    TUTOR_MAX_QUESTION: int = 1000  # số ký tự tối đa của một câu hỏi
 
 
 settings = Settings()

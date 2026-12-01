@@ -12,6 +12,7 @@ assert settings.TEST_DATABASE_URL and settings.TEST_DATABASE_URL != settings.DAT
 # Test không chạy luồng AI nền và không gọi Ollama thật
 settings.AI_WORKER = False
 settings.AI_PROVIDER = "fake"
+settings.AI_EMBED_PROVIDER = "fake"
 
 engine = create_engine(settings.TEST_DATABASE_URL, connect_args=CONNECT_ARGS)
 TestSession = sessionmaker(bind=engine, autoflush=False)

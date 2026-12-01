@@ -7,7 +7,8 @@ Chạy từ thư mục backend/ (Postgres đang chạy, đã có backend/.env; n
     python -m scripts.demo_prepare --keep       # giữ tài khoản demo đã có, chỉ chạy lại phần AI
 
 Các bước:
-1. Kiểm tra database, nâng cấp bảng (alembic upgrade head), nạp khóa học (seed, không sinh trùng).
+1. Kiểm tra database, nâng cấp bảng (alembic upgrade head), nạp khóa học (seed, không sinh trùng),
+   dựng kho tri thức cho gia sư AI (chỉ nhúng đoạn mới; thiếu bge-m3 thì tìm theo từ khóa).
 2. Kiểm tra Ollama có model trong AI_MODEL (AI_PROVIDER=ollama), gọi thử để nạp sẵn model.
 3. Tạo lại 5 tài khoản demo với lịch sử học tính tới hôm nay (mật khẩu demo12345):
    demo-moi, demo-httt, demo-backend (Định hướng đa môn) và demo-an, demo-binh (TOEIC).
@@ -37,7 +38,7 @@ from app.models.user import User
 from app.modules.ai.client import options
 from app.modules.ai.queue import requeue_interrupted, worker_lock
 from app.modules.ai.worker import run_one
-from scripts import demo_accounts, demo_tracks
+from scripts import build_knowledge, demo_accounts, demo_tracks
 from scripts.seed import seed
 
 BACKEND = Path(__file__).resolve().parents[1]
@@ -61,6 +62,8 @@ def prepare_db() -> None:
     with SessionLocal() as db:
         seed(db)
         print(f"  {db.scalar(select(func.count(Course.id)))} khóa học", flush=True)
+    step("Kho tri thức cho gia sư AI")
+    build_knowledge.build(strict=False)
 
 
 def check_ollama() -> None:

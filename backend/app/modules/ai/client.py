@@ -5,9 +5,13 @@ Ollama (OLLAMA_URL và AI_HOSTS): mỗi lần gọi chọn máy đầu tiên đa
 thì chuyển sang máy sau. Mọi thông số chạy model lấy từ cấu hình, không dùng Modelfile.
 """
 
+import hashlib
+import json
+import math
+import re
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from typing import Protocol
 
@@ -32,6 +36,21 @@ class ChatClient(Protocol):
     model: str
 
     def chat(self, messages: list[dict], schema: dict) -> Reply: ...
+
+
+class StreamClient(Protocol):
+    """Trò chuyện tự do (không ép JSON), trả từng mẩu chữ ngay khi model viết ra."""
+
+    model: str
+    last: Reply | None  # số token và cờ bị cắt của lần stream vừa xong
+
+    def chat_stream(self, messages: list[dict], **opts) -> Iterator[str]: ...
+
+
+class Embedder(Protocol):
+    model: str
+
+    def embed(self, texts: list[str]) -> list[list[float]]: ...
 
 
 def model_for(task: str) -> str:
@@ -124,6 +143,7 @@ class OllamaClient:
         self.model = model or settings.AI_MODEL
         self.url = url.rstrip("/") if url else None  # chỉ định một máy; None: chọn theo cấu hình
         self.host: str | None = None  # máy đã trả lời lần gọi gần nhất
+        self.last: Reply | None = None
 
     def chat(self, messages: list[dict], schema: dict) -> Reply:
         body = {
@@ -149,6 +169,59 @@ class OllamaClient:
             output_tokens=data.get("eval_count"),
             truncated=data.get("done_reason") == "length",
         )
+
+    def chat_stream(self, messages: list[dict], **opts) -> Iterator[str]:
+        """Gọi /api/chat với stream=true. Chỉ chuyển máy khi chưa nhận được chữ nào."""
+        body = {
+            "model": self.model,
+            "messages": messages,
+            "stream": True,
+            "keep_alive": settings.AI_KEEP_ALIVE,
+            "options": options(**opts),
+        }
+        if settings.AI_THINK is not None:
+            body["think"] = settings.AI_THINK
+        pool = None if self.url else hosts()
+        targets = [(self.url, self.url)] if self.url else pool.pick(self.model)
+        error = AiError("Không có máy Ollama nào để gọi")
+        self.last = None
+        self.host = None
+        for name, url in targets:
+            try:
+                with httpx.stream(
+                    "POST", f"{url}/api/chat", json=body, timeout=settings.AI_TIMEOUT_SEC
+                ) as r:
+                    if r.status_code != 200:
+                        r.read()
+                        raise AiError(f"Ollama ({url}) trả lỗi {r.status_code}: {r.text[:300]}")
+                    self.host = name
+                    for line in r.iter_lines():
+                        if not line.strip():
+                            continue
+                        try:
+                            data = json.loads(line)
+                        except ValueError as e:
+                            raise AiError(f"Ollama trả về dòng không đọc được: {line[:200]}") from e
+                        if data.get("error"):
+                            raise AiError(f"Ollama báo lỗi: {data['error']}")
+                        piece = (data.get("message") or {}).get("content") or ""
+                        if piece:
+                            yield piece
+                        if data.get("done"):
+                            self.last = Reply(
+                                content="",
+                                prompt_tokens=data.get("prompt_eval_count"),
+                                output_tokens=data.get("eval_count"),
+                                truncated=data.get("done_reason") == "length",
+                            )
+                    return
+            except httpx.HTTPError as e:
+                if self.host == name:  # đã nhận chữ từ máy này: không thử máy khác
+                    raise AiError(f"Mất kết nối Ollama ở {url}: {e}") from e
+                error = AiError(f"Không gọi được Ollama ở {url}: {e}")
+                if pool:
+                    pool.mark_down(name)
+        raise error
 
     def embed(self, texts: list[str], model: str | None = None) -> list[list[float]]:
         """Vector cho từng đoạn văn (đã chuẩn hóa độ dài), dùng cho kho tri thức."""
@@ -196,6 +269,8 @@ class FakeClient:
     model: str = "fake"
     calls: list[list[dict]] = field(default_factory=list)
 
+    last: Reply | None = None
+
     def chat(self, messages: list[dict], schema: dict) -> Reply:
         self.calls.append([dict(m) for m in messages])
         if self.replies:
@@ -203,6 +278,64 @@ class FakeClient:
         if self.default is not None:
             return Reply(self.default(messages))
         raise AiError("AI giả hết câu trả lời")
+
+    def chat_stream(self, messages: list[dict], **opts) -> Iterator[str]:
+        """Trả câu trả lời giả theo từng từ, giống model thật đang viết."""
+        text = self.chat(messages, {}).content
+        self.last = None
+        yield from re.findall(r"\S+\s*|\s+", text)
+        self.last = Reply(content="", output_tokens=len(text.split()))
+
+
+class HashEmbedder:
+    """Vector giả theo băm từ và cụm 3 ký tự: không cần Ollama, câu giống chữ thì gần nhau.
+
+    Chỉ dùng cho test và máy không tải được model embedding; không hiểu nghĩa như bge-m3.
+    """
+
+    model = "hash-256"
+    dim = 256
+
+    def embed(self, texts: list[str]) -> list[list[float]]:
+        return [self._one(t) for t in texts]
+
+    def _one(self, text: str) -> list[float]:
+        vec = [0.0] * self.dim
+        words = re.findall(r"\w+", text.lower())
+        feats = words + [w[i : i + 3] for w in words if len(w) > 3 for i in range(len(w) - 2)]
+        for f in feats:
+            h = int.from_bytes(hashlib.blake2b(f.encode(), digest_size=4).digest(), "big")
+            vec[h % self.dim] += 1.0 if (h >> 16) & 1 else -1.0
+        norm = math.sqrt(sum(x * x for x in vec)) or 1.0
+        return [x / norm for x in vec]
+
+
+class OllamaEmbedder:
+    def __init__(self, model: str | None = None):
+        self.model = model or settings.AI_EMBED_MODEL
+        self._client = OllamaClient()
+
+    def embed(self, texts: list[str]) -> list[list[float]]:
+        return self._client.embed(texts, model=self.model)
+
+
+def get_embedder() -> Embedder | None:
+    """Embedding theo AI_EMBED_PROVIDER (tách khỏi AI_PROVIDER: chat giả, vector vẫn thật).
+
+    None (off): kho tri thức chỉ tìm theo từ khóa."""
+    if settings.AI_EMBED_PROVIDER == "off":
+        return None
+    if settings.AI_EMBED_PROVIDER == "fake":
+        return HashEmbedder()
+    return OllamaEmbedder()
+
+
+def get_stream_client(
+    fake_reply: Callable[[list[dict]], str], model: str | None = None
+) -> StreamClient:
+    if settings.AI_PROVIDER == "fake":
+        return FakeClient(default=fake_reply)
+    return OllamaClient(model=model)
 
 
 def get_client(fake_reply: Callable[[list[dict]], str], model: str | None = None) -> ChatClient:
