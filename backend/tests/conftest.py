@@ -13,6 +13,7 @@ assert settings.TEST_DATABASE_URL and settings.TEST_DATABASE_URL != settings.DAT
 settings.AI_WORKER = False
 settings.AI_PROVIDER = "fake"
 settings.AI_EMBED_PROVIDER = "fake"
+settings.TUTOR_AUTO_INDEX = False
 
 engine = create_engine(settings.TEST_DATABASE_URL, connect_args=CONNECT_ARGS)
 TestSession = sessionmaker(bind=engine, autoflush=False)

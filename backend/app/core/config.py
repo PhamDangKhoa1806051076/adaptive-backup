@@ -61,6 +61,8 @@ class Settings(BaseSettings):
     TUTOR_NUM_PREDICT: int = 768  # giới hạn token mỗi câu trả lời (nhỏ hơn AI_NUM_PREDICT)
     TUTOR_TEMPERATURE: float = 0.3  # trò chuyện cần tự nhiên hơn các việc phân tích
     TUTOR_MAX_QUESTION: int = 1000  # số ký tự tối đa của một câu hỏi
+    # Backend khởi động thì tự đồng bộ kho tri thức và nhúng đoạn chưa có vector (chạy nền)
+    TUTOR_AUTO_INDEX: bool = True
 
 
 settings = Settings()

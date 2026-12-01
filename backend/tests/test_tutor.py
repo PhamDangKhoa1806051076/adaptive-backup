@@ -310,3 +310,28 @@ def test_model_failure_sends_error_event_and_logs_failed_run(client, db, indexed
     roles = db.scalars(select(TutorMessage.role).order_by(TutorMessage.id)).all()
     assert roles == ["learner"]  # không lưu câu trả lời rỗng
     assert user.id not in service._busy  # đã nhả khóa: hỏi tiếp được ngay
+
+
+def test_auto_index_on_startup_syncs_and_embeds_every_course(db, courses):
+    from app.modules.tutor import indexer
+    from tests.conftest import engine
+
+    first = indexer.index_all(engine)
+    assert first["added"] > 900 and first["embedded"] == first["added"]
+    assert indexer.index_all(engine) == {"added": 0, "removed": 0, "embedded": 0}
+
+
+def test_auto_index_without_embedding_model_keeps_keyword_search(db, courses, monkeypatch):
+    from app.modules.tutor import indexer
+    from tests.conftest import engine
+
+    class Missing:
+        model = "bge-m3"
+
+        def embed(self, texts):
+            raise AiError("model 'bge-m3' not found")
+
+    monkeypatch.setattr(indexer, "get_embedder", lambda: Missing())
+    stats = indexer.index_all(engine)
+    assert stats["added"] > 900 and stats["embedded"] == 0
+    assert knowledge.search(db, [courses["sql"].id], "HAVING", 2, None)
