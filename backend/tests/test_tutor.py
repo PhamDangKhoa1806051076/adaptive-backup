@@ -312,6 +312,47 @@ def test_model_failure_sends_error_event_and_logs_failed_run(client, db, indexed
     assert user.id not in service._busy  # đã nhả khóa: hỏi tiếp được ngay
 
 
+def test_client_leaving_mid_answer_saves_partial_and_unlocks(client, db, indexed):
+    """Đổi tab / bấm "Cuộc trò chuyện mới" giữa lúc đang trả lời: router phải đóng stream để lưu
+    phần đã có và nhả khóa, không bắt người học chờ tới AI_TIMEOUT_SEC."""
+    import anyio
+
+    from app.modules.tutor.router import _closing
+    from tests.conftest import engine
+
+    h = _register(client)
+    client.get("/tutor/messages?scope=track", headers=h)
+    user = db.scalar(select(service.User).where(service.User.email == U["email"]))
+    scope = service.resolve_scope(db, user, None, None)
+    turn = service.prepare_turn(db, user, scope, "SELECT là gì?")
+    fake = FakeClient(default=lambda _m: "SELECT lấy dữ liệu từ bảng [1] rồi lọc bằng WHERE.")
+
+    async def leave_after_two_deltas():
+        stream = _closing(service.stream_turn(engine, turn, client=fake))
+        seen = []
+        async for chunk in stream:
+            seen.append(chunk)
+            if sum(c.startswith("event: delta") for c in seen) == 2:
+                break
+        await stream.aclose()
+
+    anyio.run(leave_after_two_deltas)
+    assert user.id not in service._busy
+    db.expire_all()
+    run = db.scalar(select(AiRun).where(AiRun.task == "tutor"))
+    assert run.errors == ["client_closed"]
+    answers = db.scalars(select(TutorMessage).where(TutorMessage.role == "assistant")).all()
+    assert [m.content for m in answers] == ["SELECT lấy"]
+
+    # Đóng sau khi đã gửi "done" thì không lưu lần hai
+    turn2 = service.prepare_turn(db, user, scope, "WHERE là gì?")
+    gen = service.stream_turn(engine, turn2, client=fake)
+    assert list(gen)[-1].startswith("event: done")
+    gen.close()
+    db.expire_all()
+    assert len(db.scalars(select(AiRun).where(AiRun.task == "tutor")).all()) == 2
+
+
 def test_auto_index_on_startup_syncs_and_embeds_every_course(db, courses):
     from app.modules.tutor import indexer
     from tests.conftest import engine

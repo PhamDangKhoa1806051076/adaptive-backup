@@ -482,6 +482,7 @@ def stream_turn(bind: Engine, turn: Turn, client=None) -> Iterator[str]:
     t0 = time.monotonic()
     pieces: list[str] = []
     error: str | None = None
+    saved = False
     client = client or get_stream_client(fake_reply, model=model_for(TASK))
     model = getattr(client, "model", None)
     try:
@@ -511,6 +512,7 @@ def stream_turn(bind: Engine, turn: Turn, client=None) -> Iterator[str]:
         if last is not None and last.truncated:
             flags.append("Câu trả lời bị cắt vì quá dài.")
         message_id = _save(bind, turn, answer, citations, flags, error, model, started, t0, last)
+        saved = True
         if error and not answer:
             yield sse("error", {"detail": "Gia sư AI đang bận hoặc chưa bật, bạn thử lại sau nhé."})
         else:
@@ -518,10 +520,11 @@ def stream_turn(bind: Engine, turn: Turn, client=None) -> Iterator[str]:
                 "done",
                 {"message_id": message_id, "citations": citations, "flags": flags},
             )
-    except GeneratorExit:  # trình duyệt đóng kết nối: vẫn lưu phần đã có
-        answer = "".join(pieces).strip()
-        citations, flags = check_answer(answer, turn.hits, turn.scope)
-        _save(bind, turn, answer, citations, flags, "client_closed", model, started, t0, None)
+    except GeneratorExit:  # trình duyệt đóng kết nối: vẫn lưu phần đã có (nếu chưa lưu)
+        if not saved:
+            answer = "".join(pieces).strip()
+            citations, flags = check_answer(answer, turn.hits, turn.scope)
+            _save(bind, turn, answer, citations, flags, "client_closed", model, started, t0, None)
         raise
     finally:
         release(turn.user_id)

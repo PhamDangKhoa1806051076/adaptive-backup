@@ -1,8 +1,11 @@
+from collections.abc import AsyncIterator, Iterator
 from typing import Annotated, Literal
 
+import anyio
 from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
+from starlette.concurrency import iterate_in_threadpool
 
 from app.core.config import settings
 from app.core.db import get_db
@@ -71,7 +74,23 @@ def chat(data: ChatIn, db: DB, me: Me):
     sc = _scope(db, me, data.scope, data.lesson_id, data.track_code)
     turn = service.prepare_turn(db, me, sc, data.message)
     return StreamingResponse(
-        service.stream_turn(db.get_bind(), turn),
+        _closing(service.stream_turn(db.get_bind(), turn)),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+
+async def _closing(gen: Iterator[str]) -> AsyncIterator[str]:
+    """Chạy stream trong threadpool và luôn đóng nó khi kết thúc.
+
+    Trình duyệt ngắt giữa chừng (đổi tab, bấm "Cuộc trò chuyện mới", đóng trang) thì Starlette
+    bỏ dở vòng lặp nhưng không đóng generator đồng bộ: stream_turn treo ở `yield`, không lưu phần
+    đã trả lời, không nhả khóa nên người học bị báo "đang trả lời câu trước" tới AI_TIMEOUT_SEC.
+    Đóng tường minh để stream_turn nhận GeneratorExit: lưu phần đã có, nhả khóa, ngắt Ollama.
+    """
+    try:
+        async for chunk in iterate_in_threadpool(gen):
+            yield chunk
+    finally:
+        with anyio.CancelScope(shield=True):
+            await anyio.to_thread.run_sync(gen.close)
