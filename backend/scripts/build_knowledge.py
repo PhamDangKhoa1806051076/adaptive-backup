@@ -1,4 +1,4 @@
-"""Dựng kho tri thức cho gia sư AI: cắt bài giảng, lời giải, quy chế thành đoạn, nhúng vector.
+"""Dựng kho tri thức cho gia sư AI: bài giảng, lời giải, quy chế, tuyển sinh; nhúng vector.
 
 Chạy từ thư mục backend/ sau khi đã seed khóa học:
 
@@ -39,12 +39,20 @@ def build(course_code: str | None = None, embed: bool = True, strict: bool = Tru
         courses = db.scalars(q).all()
         if not courses:
             raise SystemExit("Không có khóa nào (đã chạy python -m scripts.seed chưa?)")
-        # Kho quy chế học vụ (cố vấn ở trang Tư vấn) đi kèm khi dựng mọi khóa
-        targets = [(c.code, c.id) for c in courses] + ([] if course_code else [("quy-che", None)])
-        for label, course_id in targets:
+        # Kho quy chế học vụ (trang Tư vấn) và kho tuyển sinh (trang /tuyen-sinh) đi kèm khi
+        # dựng mọi khóa
+        targets = [(c.code, c.id, None) for c in courses]
+        if not course_code:
+            targets += [
+                ("quy-che", None, knowledge.REGULATION),
+                ("tuyen-sinh", None, knowledge.ADMISSION),
+            ]
+        for label, course_id, source in targets:
             t0 = time.monotonic()
-            if course_id is None:
+            if source == knowledge.REGULATION:
                 stats = knowledge.sync_regulations(db, None)
+            elif source == knowledge.ADMISSION:
+                stats = knowledge.sync_admissions(db, None)
             else:
                 stats = knowledge.sync_course(db, course_id, None)
             db.commit()
@@ -55,6 +63,7 @@ def build(course_code: str | None = None, embed: bool = True, strict: bool = Tru
                         db,
                         course_id,
                         embedder,
+                        source=source or knowledge.REGULATION,
                         progress=lambda d, t: print(f"\r  nhúng {d}/{t}", end="", flush=True),
                     )
                     print("\r", end="")

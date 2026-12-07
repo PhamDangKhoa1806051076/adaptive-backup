@@ -16,8 +16,9 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.core.db import Base
 from app.models.base import check_in, created_at_column
 
-# regulation: quy chế học vụ (data/advising/docs), không thuộc khóa nào
-CHUNK_SOURCE_TYPES = ("lesson", "explanation", "note", "regulation")
+# regulation: quy chế học vụ (data/advising/docs); admission: tư vấn tuyển sinh
+# (data/admissions/docs). Hai nguồn này không thuộc khóa nào (course_id NULL)
+CHUNK_SOURCE_TYPES = ("lesson", "explanation", "note", "regulation", "admission")
 CHUNK_STATUSES = ("active", "hidden")
 
 
@@ -27,7 +28,8 @@ class KnowledgeChunk(Base):
         check_in("source_type", CHUNK_SOURCE_TYPES, "ck_knowledge_chunks_source_type"),
         check_in("status", CHUNK_STATUSES, "ck_knowledge_chunks_status"),
         CheckConstraint(
-            "(source_type = 'regulation') = (course_id IS NULL)", name="ck_knowledge_chunks_course"
+            "(source_type IN ('regulation', 'admission')) = (course_id IS NULL)",
+            name="ck_knowledge_chunks_course",
         ),
         Index("ix_knowledge_chunks_course_id_skill_id", "course_id", "skill_id"),
         Index("ix_knowledge_chunks_search_text", "search_text", postgresql_using="gin"),

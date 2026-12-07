@@ -45,6 +45,11 @@ def index_all(bind: Engine = engine) -> dict[str, int]:
             db.commit()
             total["added"] += stats["added"]
             total["removed"] += stats["removed"]
+            # Kho tư vấn tuyển sinh cho trang công khai /tuyen-sinh
+            stats = knowledge.sync_admissions(db, None)
+            db.commit()
+            total["added"] += stats["added"]
+            total["removed"] += stats["removed"]
             embedder = get_embedder()
             if embedder is None:
                 return total
@@ -63,8 +68,10 @@ def index_all(bind: Engine = engine) -> dict[str, int]:
                 embedder.model,
             )
             try:
-                for cid in [*ids, None]:
+                for cid in ids:
                     total["embedded"] += knowledge.embed_missing(db, cid, embedder)
+                for source in (knowledge.REGULATION, knowledge.ADMISSION):
+                    total["embedded"] += knowledge.embed_missing(db, None, embedder, source=source)
             except AiError as e:
                 db.rollback()
                 log.warning(
