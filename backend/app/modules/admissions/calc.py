@@ -70,11 +70,27 @@ def check_scores(
     raw = r2(sum(scores))
     prio = priority_points(raw, area, group, cat)
     total = r2(min(cat.max_total, raw + prio))
+    return {
+        **compare_total(cat, combo, total),
+        "scores": [r2(s) for s in scores],
+        "raw_total": raw,
+        "priority": prio,
+    }
+
+
+def compare_total(cat: Catalog, combo: str | None, total: float) -> dict:
+    """So một điểm xét tuyển (đã gồm ưu tiên nếu có) với điểm chuẩn mẫu năm gần nhất.
+    combo=None (câu hỏi chỉ nêu tổng điểm): so với mọi ngành."""
+    if combo is not None and combo not in cat.combos:
+        raise ValueError(f"Tổ hợp {combo} không có trong danh sách")
+    if not 0 <= total <= cat.max_total:
+        raise ValueError(f"Điểm xét tuyển phải từ 0 đến {cat.max_total:g}")
+    total = r2(total)
     year = cat.years[-1]
     rows, other = [], []
     for p in cat.programs:
         by_year = p.cutoffs[METHOD_THPT]
-        if combo not in p.combos:
+        if combo is not None and combo not in p.combos:
             other.append({"code": p.code, "title": p.title, "combos": list(p.combos)})
             continue
         cutoff = by_year[year]
@@ -94,10 +110,10 @@ def check_scores(
     rows.sort(key=lambda r: (-r["diff"], r["code"]))
     return {
         "combo": combo,
-        "subjects": list(cat.combos[combo]),
-        "scores": [r2(s) for s in scores],
-        "raw_total": raw,
-        "priority": prio,
+        "subjects": list(cat.combos[combo]) if combo else [],
+        "scores": None,
+        "raw_total": total,
+        "priority": 0.0,
         "total": total,
         "year": year,
         "method": cat.methods[METHOD_THPT]["label"],

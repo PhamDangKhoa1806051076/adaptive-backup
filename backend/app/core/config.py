@@ -63,6 +63,8 @@ class Settings(BaseSettings):
     TUTOR_MAX_QUESTION: int = 1000  # số ký tự tối đa của một câu hỏi
     # Backend khởi động thì tự đồng bộ kho tri thức và nhúng đoạn chưa có vector (chạy nền)
     TUTOR_AUTO_INDEX: bool = True
+    # Tư vấn tuyển sinh công khai (không đăng nhập): câu hỏi ngắn hơn để chống spam
+    ADMISSION_MAX_QUESTION: int = 500
 
 
 settings = Settings()
