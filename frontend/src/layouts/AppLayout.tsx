@@ -13,6 +13,7 @@ import {
   IconGrid,
   IconLogout,
   IconMail,
+  IconMessage,
   IconMenu,
   IconPanelToggle,
   IconPractice,
@@ -33,6 +34,7 @@ const NAV = [
   { to: "/hanh-vi", label: "Hành vi học tập", icon: IconClock },
   { to: "/luyen-tap", label: "Luyện tập", icon: IconPractice },
   { to: "/thu-vien", label: "Thư viện học liệu", icon: IconBook },
+  { to: "/tu-van", label: "Tư vấn học vụ", icon: IconMessage },
   { to: "/nhom", label: "Nhóm học tập", icon: IconUsers },
 ];
 

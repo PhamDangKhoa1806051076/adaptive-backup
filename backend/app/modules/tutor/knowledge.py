@@ -2,6 +2,8 @@
 
 Tìm kiếm lai: từ khóa (tsvector 'simple', giữ đúng thuật ngữ như LEFT JOIN, NULL) và vector
 (cosine), gộp hai bảng xếp hạng bằng Reciprocal Rank Fusion. Luôn lọc theo khóa trước khi tìm.
+Quy chế học vụ (data/advising/docs) là một kho riêng không thuộc khóa nào (source_type
+'regulation', course_id NULL), cố vấn học vụ chỉ tìm trong kho này.
 Không có embedding (tắt hoặc Ollama lỗi) thì chỉ tìm theo từ khóa.
 """
 
@@ -9,12 +11,14 @@ import logging
 import math
 import re
 from dataclasses import dataclass
+from pathlib import Path
 
 from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.orm import Session, selectinload
 
 from app.models.content import Lesson, Question, Unit
 from app.models.knowledge import KnowledgeChunk
+from app.modules.advising.rules import ADVISING_DIR
 from app.modules.ai.client import AiError, Embedder
 from app.modules.tutor.chunking import content_hash, question_text, split_markdown
 
@@ -26,12 +30,27 @@ CANDIDATES = 20  # số ứng viên mỗi phía trước khi gộp
 RRF_K = 60
 LESSON_BOOST = 0.5  # đoạn thuộc đúng bài đang mở được cộng thêm nửa điểm hạng nhất
 LOCATOR_MAX = 200
+REGULATION = "regulation"
+REGULATION_DIR = ADVISING_DIR / "docs"
+
+
+def owner(course_id: int | None):
+    """Điều kiện lọc kho: một khóa, hoặc kho quy chế khi course_id là None."""
+    if course_id is None:
+        return KnowledgeChunk.source_type == REGULATION
+    return KnowledgeChunk.course_id == course_id
+
+
+def scope_filter(course_ids: list[int], regulation: bool = False):
+    if regulation:
+        return KnowledgeChunk.source_type == REGULATION
+    return KnowledgeChunk.course_id.in_(course_ids)
 
 
 @dataclass
 class Hit:
     id: int
-    course_id: int
+    course_id: int | None
     lesson_id: int | None
     source_type: str
     locator: str
@@ -94,6 +113,31 @@ def desired_chunks(db: Session, course_id: int) -> list[dict]:
                 "content": body,
             }
         )
+    return _hashed(rows)
+
+
+def desired_regulation_chunks(doc_dir: Path = REGULATION_DIR) -> list[dict]:
+    """Các đoạn quy chế: mỗi file markdown một tài liệu (dòng '# ' đầu là tên), mỗi mục một đoạn."""
+    rows: list[dict] = []
+    for path in sorted(doc_dir.glob("*.md")) if doc_dir.is_dir() else []:
+        body = path.read_text(encoding="utf-8")
+        title = next((ln[2:].strip() for ln in body.splitlines() if ln.startswith("# ")), path.stem)
+        for piece in split_markdown(body):
+            rows.append(
+                {
+                    "course_id": None,
+                    "lesson_id": None,
+                    "question_id": None,
+                    "skill_id": None,
+                    "source_type": REGULATION,
+                    "locator": _locator(title, piece.heading),
+                    "content": piece.text,
+                }
+            )
+    return _hashed(rows)
+
+
+def _hashed(rows: list[dict]) -> list[dict]:
     for r in rows:
         r["content_hash"] = content_hash(
             r["source_type"],
@@ -111,13 +155,21 @@ def sync_course(db: Session, course_id: int, embedder: Embedder | None) -> dict:
 
     Đoạn không đổi giữ nguyên vector. Trả số đoạn thêm / xóa / nhúng. Người gọi commit.
     """
-    want = desired_chunks(db, course_id)
+    return _sync(db, course_id, desired_chunks(db, course_id), embedder)
+
+
+def sync_regulations(
+    db: Session, embedder: Embedder | None, doc_dir: Path = REGULATION_DIR
+) -> dict:
+    """Đồng bộ kho quy chế học vụ với các file trong data/advising/docs. Người gọi commit."""
+    return _sync(db, None, desired_regulation_chunks(doc_dir), embedder)
+
+
+def _sync(db: Session, course_id: int | None, want: list[dict], embedder: Embedder | None) -> dict:
     have = {
         h: cid
         for cid, h in db.execute(
-            select(KnowledgeChunk.id, KnowledgeChunk.content_hash).where(
-                KnowledgeChunk.course_id == course_id
-            )
+            select(KnowledgeChunk.id, KnowledgeChunk.content_hash).where(owner(course_id))
         ).all()
     }
     want_hashes = {r["content_hash"] for r in want}
@@ -152,13 +204,13 @@ def embed_input(locator: str, content: str) -> str:
     return f"{locator}\n{content}"
 
 
-def embed_missing(db: Session, course_id: int, embedder: Embedder, progress=None) -> int:
-    """Nhúng các đoạn chưa có vector hoặc nhúng bằng model khác. Commit sau mỗi lô để chạy lại
-    được giữa chừng (máy chỉ CPU nhúng vài phút)."""
+def embed_missing(db: Session, course_id: int | None, embedder: Embedder, progress=None) -> int:
+    """Nhúng các đoạn chưa có vector hoặc nhúng bằng model khác (course_id None: kho quy chế).
+    Commit sau mỗi lô để chạy lại được giữa chừng (máy chỉ CPU nhúng vài phút)."""
     todo = db.execute(
         select(KnowledgeChunk.id, KnowledgeChunk.locator, KnowledgeChunk.content)
         .where(
-            KnowledgeChunk.course_id == course_id,
+            owner(course_id),
             (KnowledgeChunk.embed_model.is_(None)) | (KnowledgeChunk.embed_model != embedder.model),
         )
         .order_by(KnowledgeChunk.id)
@@ -194,7 +246,9 @@ STOPWORDS = frozenset(
 )
 
 
-def keyword_ranking(db: Session, course_ids: list[int], query: str, limit: int) -> list[int]:
+def keyword_ranking(
+    db: Session, course_ids: list[int], query: str, limit: int, regulation: bool = False
+) -> list[int]:
     """Xếp hạng theo từ khóa: khớp BẤT KỲ từ nào (OR), đoạn khớp nhiều từ hơn đứng trước."""
     words = sorted(
         {w for w in (x.lower() for x in WORD_RE.findall(query)) if len(w) > 1} - STOPWORDS
@@ -207,7 +261,7 @@ def keyword_ranking(db: Session, course_ids: list[int], query: str, limit: int) 
         db.scalars(
             select(KnowledgeChunk.id)
             .where(
-                KnowledgeChunk.course_id.in_(course_ids),
+                scope_filter(course_ids, regulation),
                 KnowledgeChunk.status == "active",
                 KnowledgeChunk.search_text.op("@@")(tsq),
             )
@@ -218,13 +272,18 @@ def keyword_ranking(db: Session, course_ids: list[int], query: str, limit: int) 
 
 
 def vector_ranking(
-    db: Session, course_ids: list[int], query_vec: list[float], model: str, limit: int
+    db: Session,
+    course_ids: list[int],
+    query_vec: list[float],
+    model: str,
+    limit: int,
+    regulation: bool = False,
 ) -> list[tuple[int, float]]:
     """Cosine giữa câu hỏi và mọi đoạn của các khóa (đã lọc), trả (id, điểm) cao nhất."""
     q = _normalize(query_vec)
     rows = db.execute(
         select(KnowledgeChunk.id, KnowledgeChunk.embedding).where(
-            KnowledgeChunk.course_id.in_(course_ids),
+            scope_filter(course_ids, regulation),
             KnowledgeChunk.status == "active",
             KnowledgeChunk.embed_model == model,
         )
@@ -258,15 +317,17 @@ def search(
     embedder: Embedder | None,
     lesson_id: int | None = None,
     min_similarity: float = 0.0,
+    regulation: bool = False,
 ) -> list[Hit]:
-    """Top-k đoạn liên quan nhất. Vector lỗi thì vẫn trả kết quả theo từ khóa."""
-    if not course_ids or not query.strip():
+    """Top-k đoạn liên quan nhất (regulation=True: tìm trong kho quy chế). Vector lỗi thì vẫn
+    trả kết quả theo từ khóa."""
+    if (not course_ids and not regulation) or not query.strip():
         return []
-    rankings = [keyword_ranking(db, course_ids, query, CANDIDATES)]
+    rankings = [keyword_ranking(db, course_ids, query, CANDIDATES, regulation)]
     if embedder is not None:
         try:
             qvec = embedder.embed([query])[0]
-            vec = vector_ranking(db, course_ids, qvec, embedder.model, CANDIDATES)
+            vec = vector_ranking(db, course_ids, qvec, embedder.model, CANDIDATES, regulation)
             rankings.append([cid for cid, sim in vec if sim >= min_similarity])
         except AiError as e:
             log.warning("Không nhúng được câu hỏi, chỉ tìm theo từ khóa: %s", e)

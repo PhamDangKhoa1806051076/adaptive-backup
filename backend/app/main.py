@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.db import get_db
+from app.modules.advising.router import router as advising_router
 from app.modules.ai.router import router as ai_router
 from app.modules.ai.worker import worker
 from app.modules.auth.router import router as auth_router
@@ -52,6 +53,7 @@ app.include_router(ai_router)
 app.include_router(plan_router)
 app.include_router(track_router)
 app.include_router(tutor_router)
+app.include_router(advising_router)
 
 
 @app.get("/health")

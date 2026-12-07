@@ -1,6 +1,7 @@
 import { createBrowserRouter } from "react-router-dom";
 import { ProtectedRoute } from "./auth/ProtectedRoute";
 import { AppLayout } from "./layouts/AppLayout";
+import { AdvisingPage } from "./pages/AdvisingPage";
 import { BehaviorPage } from "./pages/BehaviorPage";
 import { ComingSoonPage } from "./pages/ComingSoonPage";
 import { DashboardPage } from "./pages/DashboardPage";
@@ -46,6 +47,7 @@ export const router = createBrowserRouter([
           { path: "/hanh-vi", element: <BehaviorPage /> },
           { path: "/nang-luc", element: <MasteryPage /> },
           { path: "/lo-trinh", element: <LearningPathPage /> },
+          { path: "/tu-van", element: <AdvisingPage /> },
           ...SOON.map(({ path, title, description }) => ({
             path,
             element: <ComingSoonPage title={title} description={description} />,

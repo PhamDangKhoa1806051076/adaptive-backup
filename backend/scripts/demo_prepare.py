@@ -1,4 +1,4 @@
-"""Chuẩn bị máy demo bằng một lệnh: database, dữ liệu, 5 tài khoản demo và toàn bộ kết quả AI.
+"""Chuẩn bị máy demo bằng một lệnh: database, dữ liệu, 7 tài khoản demo và toàn bộ kết quả AI.
 
 Chạy từ thư mục backend/ (Postgres đang chạy, đã có backend/.env; nên TẮT backend trong lúc chạy):
 
@@ -10,8 +10,9 @@ Các bước:
 1. Kiểm tra database, nâng cấp bảng (alembic upgrade head), nạp khóa học (seed, không sinh trùng),
    dựng kho tri thức cho gia sư AI (chỉ nhúng đoạn mới; thiếu bge-m3 thì tìm theo từ khóa).
 2. Kiểm tra Ollama có model trong AI_MODEL (AI_PROVIDER=ollama), gọi thử để nạp sẵn model.
-3. Tạo lại 5 tài khoản demo với lịch sử học tính tới hôm nay (mật khẩu demo12345):
-   demo-moi, demo-httt, demo-backend (Định hướng đa môn) và demo-an, demo-binh (TOEIC).
+3. Tạo lại 7 tài khoản demo với lịch sử học tính tới hôm nay (mật khẩu demo12345):
+   demo-moi, demo-httt, demo-backend (Định hướng đa môn), demo-an, demo-binh (TOEIC) và
+   demo-nomon, demo-caithien (Tư vấn học vụ, có bảng điểm).
 4. Chạy ngay mọi việc AI (hành vi → năng lực → lộ trình) của 3 tài khoản Định hướng, làm nóng lời
    khuyên cố vấn cấp ngành, rồi tới 2 tài khoản TOEIC. In thời gian từng việc.
 
@@ -38,7 +39,7 @@ from app.models.user import User
 from app.modules.ai.client import options
 from app.modules.ai.queue import requeue_interrupted, worker_lock
 from app.modules.ai.worker import run_one
-from scripts import build_knowledge, demo_accounts, demo_tracks
+from scripts import build_knowledge, demo_accounts, demo_advising, demo_tracks
 from scripts.seed import seed
 
 BACKEND = Path(__file__).resolve().parents[1]
@@ -90,7 +91,7 @@ def check_ollama() -> None:
 
 
 def create_accounts() -> None:
-    step("Tạo lại 5 tài khoản demo (lịch sử học tính tới hôm nay)")
+    step("Tạo lại 7 tài khoản demo (lịch sử học tính tới hôm nay)")
     today = datetime.now(ZoneInfo(settings.APP_TIMEZONE)).date()
     with SessionLocal() as db:
         users = demo_tracks.create(db, today, 7)
@@ -98,6 +99,9 @@ def create_accounts() -> None:
         course = db.scalar(select(Course).where(Course.code == demo_accounts.COURSE))
         created = demo_accounts.create(db, today, 11)
         demo_accounts.report(db, [u for _, u in created], course)
+        # 2 tài khoản có bảng điểm cho trang Tư vấn học vụ (không cần AI chạy trước)
+        demo_advising.create(db)
+        demo_advising.report(db)
 
 
 def _label(db, run: AiRun) -> str:

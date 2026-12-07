@@ -38,7 +38,15 @@ function Citations({ citations, currentLessonId }: { citations: TutorCitation[];
   );
 }
 
-function Bubble({ item, currentLessonId }: { item: ChatItem; currentLessonId?: number }) {
+function Bubble({
+  item,
+  currentLessonId,
+  sourceLabel = "nội dung khóa học",
+}: {
+  item: ChatItem;
+  currentLessonId?: number;
+  sourceLabel?: string;
+}) {
   const mine = item.role === "learner";
   return (
     <div className={`flex flex-col ${mine ? "items-end" : "items-start"}`}>
@@ -66,7 +74,7 @@ function Bubble({ item, currentLessonId }: { item: ChatItem; currentLessonId?: n
             <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-brand [animation-delay:-0.2s]" />
             <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-brand [animation-delay:-0.1s]" />
             <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-brand" />
-            <span className="ml-1">Đang tìm trong nội dung khóa học…</span>
+            <span className="ml-1">Đang tìm trong {sourceLabel}…</span>
           </span>
         ) : null}
         {item.streaming && item.content && (
@@ -98,6 +106,7 @@ export function TutorChatPanel({
   onSend,
   onReset,
   currentLessonId,
+  sourceLabel = "nội dung khóa học",
   maxHeight = 390,
   className = "",
 }: {
@@ -113,6 +122,8 @@ export function TutorChatPanel({
   onSend: (text: string) => void;
   onReset: () => void;
   currentLessonId?: number;
+  /** Nguồn câu trả lời, vd "quy chế học vụ" (mặc định nội dung khóa học) */
+  sourceLabel?: string;
   maxHeight?: number;
   className?: string;
 }) {
@@ -146,11 +157,11 @@ export function TutorChatPanel({
                   title={
                     aiMode === "fake"
                       ? "Máy chủ đang dùng AI giả (AI_PROVIDER=fake): câu trả lời ghép từ đoạn trích tìm được"
-                      : "Trả lời bằng model ngôn ngữ chạy trên máy chủ, dựa trên nội dung khóa học"
+                      : `Trả lời bằng model ngôn ngữ chạy trên máy chủ, dựa trên ${sourceLabel}`
                   }
                   className="rounded-full border border-brand/20 bg-brand-soft/80 px-2.5 py-0.5 text-[11px] font-medium text-brand-ink"
                 >
-                  {aiMode === "fake" ? "AI · Thử nghiệm" : "AI · Theo nội dung khóa học"}
+                  {aiMode === "fake" ? "AI · Thử nghiệm" : `AI · Theo ${sourceLabel}`}
                 </span>
               )}
             </div>
@@ -180,7 +191,14 @@ export function TutorChatPanel({
         {loading ? (
           <p className="text-center text-[12px] text-faint">Đang tải lịch sử trò chuyện…</p>
         ) : (
-          items.map((m) => <Bubble key={m.key} item={m} currentLessonId={currentLessonId} />)
+          items.map((m) => (
+            <Bubble
+              key={m.key}
+              item={m}
+              currentLessonId={currentLessonId}
+              sourceLabel={sourceLabel}
+            />
+          ))
         )}
       </div>
 

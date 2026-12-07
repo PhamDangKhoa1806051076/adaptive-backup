@@ -1,1 +1,1 @@
-from app.models import activity, ai, content, knowledge, track, user  # noqa: F401
+from app.models import activity, advising, ai, content, knowledge, track, user  # noqa: F401

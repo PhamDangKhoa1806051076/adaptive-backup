@@ -30,6 +30,8 @@ from app.models.activity import Attempt, LessonProgress
 from app.models.ai import AiRun, SkillAssessment, TutorMessage
 from app.models.content import Course, Lesson, LessonSkill, Question, QuestionOption, Skill, Unit
 from app.models.user import User
+from app.modules.advising.profile import advising_profile
+from app.modules.advising.rules import load_curriculum
 from app.modules.ai.client import AiError, get_embedder, get_stream_client, model_for
 from app.modules.ai.mastery import ERROR_LABEL, LEVEL_LABEL
 from app.modules.enrollment import published_course
@@ -50,7 +52,7 @@ CITE_RE = re.compile(r"\[(\d{1,2})\]")
 
 @dataclass
 class Scope:
-    kind: str  # "lesson" | "track"
+    kind: str  # "lesson" | "track" | "advising"
     title: str
     course_ids: list[int]
     lesson_id: int | None = None  # chỉ lưu id: session của request đóng trước khi stream xong
@@ -63,10 +65,23 @@ class Scope:
         cond = TutorMessage.user_id == user_id
         if self.kind == "lesson":
             return cond & (TutorMessage.lesson_id == self.lesson_id)
+        if self.kind == "advising":
+            return cond & TutorMessage.lesson_id.is_(None) & TutorMessage.track_id.is_(None)
         return cond & (TutorMessage.track_id == self.track_id)
 
 
-def resolve_scope(db: Session, user: User, lesson_id: int | None, track_code: str | None) -> Scope:
+ADVISING_TITLE = "Cố vấn học vụ"
+
+
+def resolve_scope(
+    db: Session,
+    user: User,
+    lesson_id: int | None,
+    track_code: str | None,
+    advising: bool = False,
+) -> Scope:
+    if advising:
+        return Scope(kind="advising", title=ADVISING_TITLE, course_ids=[])
     if lesson_id is not None:
         lesson = db.get(Lesson, lesson_id)
         if lesson is None or lesson.status != "active":
@@ -231,6 +246,8 @@ def track_profile(db: Session, user: User, scope: Scope) -> dict:
 def build_profile(db: Session, user: User, scope: Scope) -> dict:
     if scope.kind == "lesson":
         return lesson_profile(db, user, scope)
+    if scope.kind == "advising":
+        return advising_profile(db, user)
     return track_profile(db, user, scope)
 
 
@@ -258,13 +275,31 @@ tiếp, far: bổ trợ, completed: đã vững), mức quan trọng, tiên quy�
 Bạn trả lời câu hỏi về nên học gì, vì sao, theo thứ tự nào, và giải thích kiến thức trong các môn. \
 Chỉ nhắc mã môn có trong hồ sơ (ví dụ CMP1074)."""
 
+ADVISING_INTRO = """Bạn là cố vấn học vụ AI của khoa Công nghệ thông tin. Sinh viên hỏi về \
+tình huống học tập thực tế của họ: nợ môn, học lại, cải thiện điểm, GPA, cảnh báo học tập, \
+nên đăng ký môn nào kỳ tới.
+- Mọi con số (GPA, tín chỉ, ngưỡng, GPA sau khi học lại, trung bình cần đạt) đã được hệ thống tính \
+sẵn trong hồ sơ: chỉ dùng đúng các số đó, không tự tính ra số mới. Câu hỏi cần con số hồ sơ không \
+có thì hướng dẫn sinh viên dùng mục "Thử tính" trên trang.
+- Quy định thì dựa vào tài liệu tham khảo (quy chế mẫu) và nhắc sinh viên xác nhận lại với cố vấn \
+học tập hoặc phòng Đào tạo của trường.
+- Lời khuyên phải cụ thể: môn nào học lại trước và vì sao (đang chặn môn nào), kỳ tới đăng ký gì, \
+môn nào đáng cải thiện. Môn có khóa ôn trong hệ thống thì gợi ý ôn trước khi học lại.
+- Chủ đề học phí, học bổng, vay vốn hiện chưa có dữ liệu: khuyên liên hệ phòng Công tác sinh viên.
+- Sinh viên căng thẳng, chán nản thì động viên ngắn gọn trước khi tư vấn; nếu có dấu hiệu muốn tự \
+làm hại bản thân thì khuyên họ nói ngay với người thân, cố vấn học tập hoặc gọi đường dây hỗ trợ, \
+không tư vấn học vụ lúc đó."""
+
 PROFILE_MARK = "Hồ sơ người học (JSON):\n"
 DOCS_MARK = "Tài liệu tham khảo:\n"
 QUESTION_MARK = "\n\nCâu hỏi của người học: "
 
 
+INTROS = {"lesson": LESSON_INTRO, "track": TRACK_INTRO, "advising": ADVISING_INTRO}
+
+
 def system_prompt(scope: Scope, profile: dict) -> str:
-    intro = (LESSON_INTRO if scope.kind == "lesson" else TRACK_INTRO).format(title=scope.title)
+    intro = INTROS[scope.kind].format(title=scope.title)
     return f"{intro}\n\n{BASE_RULES}\n\n{PROFILE_MARK}{json.dumps(profile, ensure_ascii=False)}"
 
 
@@ -278,6 +313,8 @@ def user_turn(question: str, hits: list[Hit], scope: Scope) -> str:
         docs = "\n\n".join(
             f"[{i}] {doc_label(h, scope)}\n{h.content}" for i, h in enumerate(hits, start=1)
         )
+    elif scope.kind == "advising":
+        docs = "(không tìm thấy đoạn nào liên quan trong quy chế)"
     else:
         docs = "(không tìm thấy đoạn nào liên quan trong nội dung khóa học)"
     return f"{DOCS_MARK}{docs}{QUESTION_MARK}{question}"
@@ -327,6 +364,8 @@ def fake_reply(messages: list[dict]) -> str:
         except ValueError:
             profile = {}
 
+    if "GPA tích lũy (thang 4)" in profile or "bảng điểm" in profile:
+        return fake_advising_reply(question, blocks, profile)
     parts = [f'*(Chế độ AI thử nghiệm)* Về câu hỏi "{_clip(question.strip(), 80)}":']
     if blocks:
         n, label, body = blocks[0]
@@ -349,6 +388,39 @@ def fake_reply(messages: list[dict]) -> str:
     return "".join(parts)
 
 
+def fake_advising_reply(question: str, blocks: list, profile: dict) -> str:
+    """AI giả cho cố vấn học vụ: ghép số liệu hồ sơ (nợ môn, cải thiện, cảnh báo) và quy chế."""
+    parts = [f'*(Chế độ AI thử nghiệm)* Về câu hỏi "{_clip(question.strip(), 80)}":']
+    if profile.get("bảng điểm") == "chưa nhập":
+        parts.append("\n\nBạn chưa nhập bảng điểm nên mình chưa tư vấn theo số liệu riêng được.")
+    else:
+        parts.append(
+            f"\n\nGPA tích lũy của bạn là **{profile.get('GPA tích lũy (thang 4)')}** "
+            f"({profile.get('xếp loại hiện tại')}), đã tích lũy "
+            f"{profile.get('tín chỉ đã tích lũy')} tín chỉ."
+        )
+        debts = [d for d in profile.get("môn đang nợ", []) if isinstance(d, dict)]
+        if debts:
+            d = debts[0]
+            blocks_txt = ", ".join(d["đang chặn các môn"][:3]) or "không môn nào"
+            retake = next(iter(d["nếu học lại"].items()), None)
+            parts.append(
+                f"\n\n- Nên học lại **{d['môn']}** trước vì đang chặn: {blocks_txt}."
+                + (f" Nếu {retake[0]} thì {retake[1]}." if retake else "")
+            )
+        imp = [i for i in profile.get("gợi ý cải thiện điểm", []) if isinstance(i, dict)]
+        if imp:
+            parts.append(f"\n- Môn đáng cải thiện nhất: **{imp[0]['môn']}**.")
+        warns = [w for w in profile.get("cảnh báo học tập", []) if w != "không có"]
+        if warns:
+            parts.append(f"\n- Lưu ý: {warns[0]}.")
+    if blocks:
+        n, label, body = blocks[0]
+        parts.append(f"\n\nTheo **{label}**, {_first_sentences(body, 200)} [{n}]")
+    parts.append("\n\nBạn nên xác nhận lại với cố vấn học tập hoặc phòng Đào tạo nhé.")
+    return "".join(parts)
+
+
 def _first_sentences(text: str, limit: int = 260) -> str:
     flat = " ".join(line.strip() for line in text.splitlines() if line.strip())
     flat = re.sub(r"[*`#|]", "", flat)
@@ -363,7 +435,25 @@ def _clip(text: str, limit: int) -> str:
 # --- Hậu kiểm --------------------------------------------------------------------------------
 
 
-def check_answer(answer: str, hits: list[Hit], scope: Scope) -> tuple[list[dict], list[str]]:
+GPA_RE = re.compile(r"(?<![\d.,])([0-4][.,]\d{1,2})(?![\d.,]*\d)")
+
+
+def unknown_numbers(answer: str, profile: dict, hits: list[Hit]) -> list[str]:
+    """Số dạng GPA (vd 2.35, 3,2) trong câu trả lời mà hồ sơ và quy chế trích dẫn không có:
+    dấu hiệu AI tự tính hoặc bịa số."""
+    pool = json.dumps(profile, ensure_ascii=False) + " " + " ".join(h.content for h in hits)
+    have = {float(x.replace(",", ".")) for x in GPA_RE.findall(pool)}
+    have |= {float(x) for x in re.findall(r"(?<![\d.])([0-4])(?![\d.,])", pool)}
+    flags = []
+    for raw in GPA_RE.findall(answer):
+        if float(raw.replace(",", ".")) not in have:
+            flags.append(f"Số {raw} không có trong số liệu hệ thống tính.")
+    return sorted(set(flags))
+
+
+def check_answer(
+    answer: str, hits: list[Hit], scope: Scope, profile: dict | None = None
+) -> tuple[list[dict], list[str]]:
     """Nguồn đã trích (đúng số đoạn được đưa) và các điểm đáng ngờ để giao diện cảnh báo."""
     flags: list[str] = []
     cited: list[int] = []
@@ -378,6 +468,12 @@ def check_answer(answer: str, hits: list[Hit], scope: Scope) -> tuple[list[dict]
         for code in sorted(set(CODE_RE.findall(answer))):
             if code not in known:
                 flags.append(f"Nhắc mã môn {code} không có trong mục tiêu này.")
+    if scope.kind == "advising":
+        known = set(load_curriculum().subjects) | set(CODE_RE.findall(json.dumps(profile or {})))
+        for code in sorted(set(CODE_RE.findall(answer))):
+            if code not in known:
+                flags.append(f"Nhắc mã môn {code} không có trong chương trình.")
+        flags.extend(unknown_numbers(answer, profile or {}, hits))
     citations = [citation(i, hits[i - 1], scope, i in cited) for i in range(1, len(hits) + 1)]
     return citations, sorted(set(flags))
 
@@ -438,6 +534,7 @@ def prepare_turn(db: Session, user: User, scope: Scope, question: str) -> Turn:
             settings.TUTOR_TOP_K,
             get_embedder(),
             lesson_id=scope.lesson_id,
+            regulation=scope.kind == "advising",
         )
         retrieval_ms = round((time.monotonic() - t0) * 1000)
         msg = TutorMessage(
@@ -507,7 +604,7 @@ def stream_turn(bind: Engine, turn: Turn, client=None) -> Iterator[str]:
             error = str(e)
             log.warning("Gia sư AI lỗi (user %s): %s", turn.user_id, e)
         answer = "".join(pieces).strip()
-        citations, flags = check_answer(answer, turn.hits, turn.scope)
+        citations, flags = check_answer(answer, turn.hits, turn.scope, turn.profile)
         last = getattr(client, "last", None)
         if last is not None and last.truncated:
             flags.append("Câu trả lời bị cắt vì quá dài.")
@@ -523,7 +620,7 @@ def stream_turn(bind: Engine, turn: Turn, client=None) -> Iterator[str]:
     except GeneratorExit:  # trình duyệt đóng kết nối: vẫn lưu phần đã có (nếu chưa lưu)
         if not saved:
             answer = "".join(pieces).strip()
-            citations, flags = check_answer(answer, turn.hits, turn.scope)
+            citations, flags = check_answer(answer, turn.hits, turn.scope, turn.profile)
             _save(bind, turn, answer, citations, flags, "client_closed", model, started, t0, None)
         raise
     finally:

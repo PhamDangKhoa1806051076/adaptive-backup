@@ -1,17 +1,19 @@
 import { apiClient, getAccessToken } from "./client";
 
-/** Phạm vi hội thoại: theo bài (trang bài học) hoặc theo mục tiêu (trang Định hướng). */
+/** Phạm vi hội thoại: theo bài (trang bài học), theo mục tiêu (trang Định hướng) hoặc cố vấn
+ * học vụ (trang Tư vấn). */
 export type TutorScope =
   | { scope: "lesson"; lesson_id: number }
-  | { scope: "track"; track_code?: string | null };
+  | { scope: "track"; track_code?: string | null }
+  | { scope: "advising" };
 
 export interface TutorCitation {
   n: number;
   chunk_id: number;
   label: string;
-  source_type: "lesson" | "explanation" | "note";
+  source_type: "lesson" | "explanation" | "note" | "regulation";
   lesson_id: number | null;
-  course_id: number;
+  course_id: number | null;
   cited: boolean;
 }
 
@@ -24,7 +26,7 @@ export interface TutorMessageOut {
 }
 
 export interface TutorHistoryOut {
-  scope: "lesson" | "track";
+  scope: "lesson" | "track" | "advising";
   title: string;
   track_code: string | null;
   ai_mode: "fake" | "ollama";
@@ -32,9 +34,9 @@ export interface TutorHistoryOut {
 }
 
 function scopeParams(s: TutorScope) {
-  return s.scope === "lesson"
-    ? { scope: "lesson", lesson_id: s.lesson_id }
-    : { scope: "track", ...(s.track_code ? { track_code: s.track_code } : {}) };
+  if (s.scope === "lesson") return { scope: "lesson", lesson_id: s.lesson_id };
+  if (s.scope === "advising") return { scope: "advising" };
+  return { scope: "track", ...(s.track_code ? { track_code: s.track_code } : {}) };
 }
 
 export async function getTutorHistory(s: TutorScope): Promise<TutorHistoryOut> {

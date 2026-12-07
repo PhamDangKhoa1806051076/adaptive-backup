@@ -20,14 +20,16 @@ Me = Annotated[User, Depends(get_current_user)]
 
 
 def _scope(db: Session, me: User, scope: str, lesson_id: int | None, track_code: str | None):
-    return service.resolve_scope(db, me, lesson_id if scope == "lesson" else None, track_code)
+    return service.resolve_scope(
+        db, me, lesson_id if scope == "lesson" else None, track_code, advising=scope == "advising"
+    )
 
 
 @router.get("/messages", response_model=TutorHistoryOut)
 def history(
     db: DB,
     me: Me,
-    scope: Literal["lesson", "track"],
+    scope: Literal["lesson", "track", "advising"],
     lesson_id: int | None = None,
     track_code: str | None = None,
 ):
@@ -55,7 +57,7 @@ def history(
 def clear(
     db: DB,
     me: Me,
-    scope: Literal["lesson", "track"],
+    scope: Literal["lesson", "track", "advising"],
     lesson_id: int | None = None,
     track_code: str | None = None,
 ):

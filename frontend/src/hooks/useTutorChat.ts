@@ -19,7 +19,9 @@ export interface ChatItem {
 }
 
 function scopeKey(s: TutorScope): string {
-  return s.scope === "lesson" ? `lesson:${s.lesson_id}` : `track:${s.track_code ?? ""}`;
+  if (s.scope === "lesson") return `lesson:${s.lesson_id}`;
+  if (s.scope === "advising") return "advising";
+  return `track:${s.track_code ?? ""}`;
 }
 
 /** Hội thoại với gia sư AI: nạp lịch sử từ server, gửi câu hỏi và hiện câu trả lời từng chữ. */
