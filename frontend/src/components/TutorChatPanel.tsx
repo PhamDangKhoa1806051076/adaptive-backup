@@ -113,6 +113,7 @@ export function TutorChatPanel({
   maxHeight = 390,
   fill = false,
   headerActions,
+  maxLength = 1000,
   className = "",
 }: {
   title: string;
@@ -135,6 +136,8 @@ export function TutorChatPanel({
   fill?: boolean;
   /** Nút thêm ở đầu khung, cạnh nút "Cuộc trò chuyện mới" (vd nút Phóng to) */
   headerActions?: ReactNode;
+  /** Số ký tự tối đa của một câu hỏi */
+  maxLength?: number;
   className?: string;
 }) {
   const [input, setInput] = useState("");
@@ -249,7 +252,7 @@ export function TutorChatPanel({
         <input
           type="text"
           value={input}
-          maxLength={1000}
+          maxLength={maxLength}
           onChange={(e) => setInput(e.target.value)}
           placeholder={placeholder}
           aria-label="Nhập câu hỏi cho gia sư AI"

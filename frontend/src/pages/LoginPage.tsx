@@ -106,6 +106,19 @@ export function LoginPage() {
         </div>
       </form>
 
+      <Link
+        to="/tuyen-sinh"
+        className="mt-8 flex items-center justify-between gap-3 rounded-[18px] border border-brand/20 bg-brand-soft/70 px-4 py-3 text-[13px] text-brand-ink transition hover:border-brand/40 hover:bg-brand-soft"
+      >
+        <span>
+          <span className="font-semibold">Tư vấn tuyển sinh</span>
+          <span className="block text-[12px] text-muted">
+            Chưa là sinh viên? Xem ngành, đối chiếu điểm, hỏi AI, không cần đăng nhập.
+          </span>
+        </span>
+        <IconArrowRight size={16} />
+      </Link>
+
       <div className="mt-10 text-center text-[13px] text-muted">
         <p>Học qua tổ chức của bạn?</p>
         <p title="Chưa hỗ trợ" className="mt-3 cursor-not-allowed text-brand-ink/70">

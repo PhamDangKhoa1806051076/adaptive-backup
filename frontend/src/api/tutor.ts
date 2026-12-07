@@ -11,7 +11,7 @@ export interface TutorCitation {
   n: number;
   chunk_id: number;
   label: string;
-  source_type: "lesson" | "explanation" | "note" | "regulation";
+  source_type: "lesson" | "explanation" | "note" | "regulation" | "admission";
   lesson_id: number | null;
   course_id: number | null;
   cited: boolean;
@@ -49,7 +49,7 @@ export async function clearTutorHistory(s: TutorScope): Promise<void> {
 }
 
 export interface StreamHandlers {
-  onMeta?: (data: { question_id: number; sources: TutorCitation[] }) => void;
+  onMeta?: (data: { question_id: number | null; sources: TutorCitation[] }) => void;
   onDelta: (text: string) => void;
   onDone: (data: { message_id: number | null; citations: TutorCitation[]; flags: string[] }) => void;
 }
@@ -64,15 +64,25 @@ export async function streamTutorChat(
   handlers: StreamHandlers,
   signal?: AbortSignal
 ): Promise<void> {
+  await streamSse("/tutor/chat", { ...scopeParams(s), message }, handlers, signal);
+}
+
+/** POST rồi đọc câu trả lời dạng Server-Sent Events (meta, delta, done | error). */
+export async function streamSse(
+  path: string,
+  body: unknown,
+  handlers: StreamHandlers,
+  signal?: AbortSignal
+): Promise<void> {
   const token = getAccessToken();
-  const res = await fetch(`${apiClient.defaults.baseURL}/tutor/chat`, {
+  const res = await fetch(`${apiClient.defaults.baseURL}${path}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       Accept: "text/event-stream",
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
-    body: JSON.stringify({ ...scopeParams(s), message }),
+    body: JSON.stringify(body),
     signal,
   });
   if (!res.ok || !res.body) {

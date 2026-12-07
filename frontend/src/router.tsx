@@ -1,6 +1,7 @@
 import { createBrowserRouter } from "react-router-dom";
 import { ProtectedRoute } from "./auth/ProtectedRoute";
 import { AppLayout } from "./layouts/AppLayout";
+import { AdmissionsPage } from "./pages/AdmissionsPage";
 import { AdvisingPage } from "./pages/AdvisingPage";
 import { BehaviorPage } from "./pages/BehaviorPage";
 import { ComingSoonPage } from "./pages/ComingSoonPage";
@@ -32,6 +33,8 @@ const SOON = [
 export const router = createBrowserRouter([
   { path: "/login", element: <LoginPage /> },
   { path: "/register", element: <RegisterPage /> },
+  // Tư vấn tuyển sinh công khai: không cần đăng nhập
+  { path: "/tuyen-sinh", element: <AdmissionsPage /> },
   {
     element: <ProtectedRoute />,
     children: [
