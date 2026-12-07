@@ -600,7 +600,7 @@ function AdvisingChat({ summary, prompt }: { summary: SummaryOut | undefined; pr
       quickPrompts={quick}
       placeholder="Ví dụ: mình nợ 2 môn, kỳ tới nên đăng ký thế nào?"
       sourceLabel="quy chế học vụ"
-      maxHeight={520}
+      fill
       onSend={(text) => void send(text)}
       onReset={() => void chat.reset()}
     />
@@ -616,58 +616,55 @@ export function AdvisingPage() {
   const s = summary.data;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-[24px] font-semibold tracking-[-0.01em] text-ink">Tư vấn học vụ</h1>
-        <p className="mt-1 text-[13px] text-muted">
-          Nhập bảng điểm để hệ thống tính GPA, nợ môn, môn bị chặn, gợi ý cải thiện và cảnh báo học tập; cố vấn AI
-          giải thích và trả lời theo đúng số liệu đó.
-        </p>
-        {s && (
-          <p className="mt-2 text-[11.5px] text-faint">
-            Chương trình: {s.program} · Quy chế: {s.rules_source}. Kết quả chỉ để tham khảo, hãy xác nhận với cố vấn
-            học tập hoặc phòng Đào tạo.
+    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_440px] 2xl:grid-cols-[minmax(0,1fr)_520px]">
+      <div className="min-w-0 space-y-5">
+        <div>
+          <h1 className="text-[24px] font-semibold tracking-[-0.01em] text-ink">Tư vấn học vụ</h1>
+          <p className="mt-1 text-[13px] text-muted">
+            Nhập bảng điểm để hệ thống tính GPA, nợ môn, môn bị chặn, gợi ý cải thiện và cảnh báo học tập; cố vấn AI
+            giải thích và trả lời theo đúng số liệu đó.
           </p>
+          {s && (
+            <p className="mt-2 text-[11.5px] text-faint">
+              Chương trình: {s.program} · Quy chế: {s.rules_source}. Kết quả chỉ để tham khảo, hãy xác nhận với cố vấn
+              học tập hoặc phòng Đào tạo.
+            </p>
+          )}
+        </div>
+        {summary.isPending && <div className="h-28 animate-pulse rounded-[24px] bg-white/80" />}
+        {summary.error && (
+          <Panel className="flex items-center justify-between px-5 py-4 text-[13px] text-warn">
+            {extractApiErrorMessage(summary.error, "Không tải được số liệu học vụ.")}
+            <button type="button" onClick={() => void summary.refetch()} className="text-muted hover:text-ink">
+              <IconRefresh size={14} />
+            </button>
+          </Panel>
         )}
+        {s && s.gpa !== null && (
+          <>
+            <Overview s={s} />
+            <Warnings s={s} />
+            <Debts s={s} ask={ask} />
+            <Improvements s={s} ask={ask} />
+            {s.next_subjects.length > 0 && (
+              <Panel className="px-5 py-4">
+                <SectionTitle title="Môn đăng ký được ngay" hint="Chưa học và đã đạt đủ môn tiên quyết." />
+                <div className="flex flex-wrap gap-1.5">
+                  {s.next_subjects.map((n) => (
+                    <Chip key={n.code} tone="ok">
+                      {n.code} · {n.title} ({n.credits} tc)
+                    </Chip>
+                  ))}
+                </div>
+              </Panel>
+            )}
+            <Simulator grades={grades.data ?? []} />
+          </>
+        )}
+        <Transcript grades={grades.data ?? []} />
       </div>
-
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
-        <div className="min-w-0 space-y-5">
-          {summary.isPending && <div className="h-28 animate-pulse rounded-[24px] bg-white/80" />}
-          {summary.error && (
-            <Panel className="flex items-center justify-between px-5 py-4 text-[13px] text-warn">
-              {extractApiErrorMessage(summary.error, "Không tải được số liệu học vụ.")}
-              <button type="button" onClick={() => void summary.refetch()} className="text-muted hover:text-ink">
-                <IconRefresh size={14} />
-              </button>
-            </Panel>
-          )}
-          {s && s.gpa !== null && (
-            <>
-              <Overview s={s} />
-              <Warnings s={s} />
-              <Debts s={s} ask={ask} />
-              <Improvements s={s} ask={ask} />
-              {s.next_subjects.length > 0 && (
-                <Panel className="px-5 py-4">
-                  <SectionTitle title="Môn đăng ký được ngay" hint="Chưa học và đã đạt đủ môn tiên quyết." />
-                  <div className="flex flex-wrap gap-1.5">
-                    {s.next_subjects.map((n) => (
-                      <Chip key={n.code} tone="ok">
-                        {n.code} · {n.title} ({n.credits} tc)
-                      </Chip>
-                    ))}
-                  </div>
-                </Panel>
-              )}
-              <Simulator grades={grades.data ?? []} />
-            </>
-          )}
-          <Transcript grades={grades.data ?? []} />
-        </div>
-        <div className="min-w-0 xl:sticky xl:top-6 xl:self-start">
-          <AdvisingChat summary={s} prompt={prompt} />
-        </div>
+      <div className="h-[640px] min-w-0 xl:sticky xl:top-6 xl:h-[calc(100vh-7rem)] xl:self-start">
+        <AdvisingChat summary={s} prompt={prompt} />
       </div>
     </div>
   );

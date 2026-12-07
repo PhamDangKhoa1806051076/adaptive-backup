@@ -42,10 +42,13 @@ function Bubble({
   item,
   currentLessonId,
   sourceLabel = "nội dung khóa học",
+  wide = false,
 }: {
   item: ChatItem;
   currentLessonId?: number;
   sourceLabel?: string;
+  /** Câu trả lời của AI chiếm hết bề ngang khung (khung hẹp, câu trả lời dài) */
+  wide?: boolean;
 }) {
   const mine = item.role === "learner";
   return (
@@ -57,7 +60,7 @@ function Bubble({
         </span>
       )}
       <div
-        className={`min-w-0 max-w-[88%] break-words rounded-[18px] px-4 py-3 text-[13px] leading-relaxed ${
+        className={`min-w-0 ${wide && !mine ? "max-w-full" : "max-w-[88%]"} break-words rounded-[18px] px-4 py-3 text-[13px] leading-relaxed ${
           mine
             ? "liquid-glass-thumb whitespace-pre-line rounded-br-[6px] text-white"
             : "liquid-glass-surface rounded-bl-[6px] text-ink-2"
@@ -108,6 +111,7 @@ export function TutorChatPanel({
   currentLessonId,
   sourceLabel = "nội dung khóa học",
   maxHeight = 390,
+  fill = false,
   className = "",
 }: {
   title: string;
@@ -125,6 +129,9 @@ export function TutorChatPanel({
   /** Nguồn câu trả lời, vd "quy chế học vụ" (mặc định nội dung khóa học) */
   sourceLabel?: string;
   maxHeight?: number;
+  /** Khung lấp đầy chiều cao của phần tử cha (cha phải có chiều cao cố định): danh sách tin nhắn
+   * co giãn theo đó, ô nhập luôn nằm trong tầm nhìn, tiêu đề và gợi ý gọn lại. */
+  fill?: boolean;
   className?: string;
 }) {
   const [input, setInput] = useState("");
@@ -144,7 +151,7 @@ export function TutorChatPanel({
 
   return (
     <section className={`liquid-glass-card flex h-full min-w-0 flex-col rounded-[24px] px-5 py-5 sm:px-6 ${className}`}>
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-4">
+      <div className={`flex items-start justify-between gap-3 border-b border-line ${fill ? "pb-3" : "flex-wrap pb-4"}`}>
         <div className="flex min-w-0 items-center gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-brand-soft text-brand">
             <Sparkle size={18} />
@@ -173,20 +180,24 @@ export function TutorChatPanel({
           onClick={onReset}
           disabled={items.length === 0}
           title="Xóa lịch sử và bắt đầu cuộc trò chuyện mới"
-          className="inline-flex h-[32px] items-center gap-1.5 rounded-full border border-line bg-white px-3 text-[12px] text-muted transition hover:bg-page hover:text-ink disabled:opacity-50"
+          aria-label="Cuộc trò chuyện mới"
+          className={`inline-flex h-[32px] shrink-0 items-center justify-center gap-1.5 rounded-full border border-line bg-white text-[12px] text-muted transition hover:bg-page hover:text-ink disabled:opacity-50 ${
+            fill ? "w-[32px]" : "px-3"
+          }`}
         >
           <IconRefresh size={13} />
-          Cuộc trò chuyện mới
+          {!fill && "Cuộc trò chuyện mới"}
         </button>
       </div>
 
       <div
         ref={listRef}
-        className="mt-4 flex-1 space-y-3 overflow-y-auto pr-1"
-        style={{ minHeight: "260px", maxHeight: `${maxHeight}px` }}
+        className={`mt-4 flex-1 overflow-y-auto pr-1 ${fill ? "min-h-0 space-y-4 [scrollbar-width:thin]" : "space-y-3"}`}
+        style={fill ? undefined : { minHeight: "260px", maxHeight: `${maxHeight}px` }}
       >
         <Bubble
           item={{ key: "welcome", role: "assistant", content: welcome, citations: [] }}
+          wide={fill}
         />
         {loading ? (
           <p className="text-center text-[12px] text-faint">Đang tải lịch sử trò chuyện…</p>
@@ -197,20 +208,30 @@ export function TutorChatPanel({
               item={m}
               currentLessonId={currentLessonId}
               sourceLabel={sourceLabel}
+              wide={fill}
             />
           ))
         )}
       </div>
 
       {quickPrompts.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-1.5 border-t border-line pt-3">
+        <div
+          className={`mt-3 flex gap-1.5 border-t border-line pt-3 ${
+            fill
+              ? "overflow-x-auto pr-6 [mask-image:linear-gradient(to_right,black_85%,transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              : "flex-wrap"
+          }`}
+        >
           {quickPrompts.map((prompt) => (
             <button
               key={prompt}
               type="button"
               disabled={busy}
               onClick={() => onSend(prompt)}
-              className="rounded-full border border-line bg-white px-3 py-1.5 text-[12px] text-ink-2 transition hover:border-brand/40 hover:bg-brand-soft hover:text-brand-ink disabled:opacity-50"
+              title={prompt}
+              className={`rounded-full border border-line bg-white px-3 py-1.5 text-[12px] text-ink-2 transition hover:border-brand/40 hover:bg-brand-soft hover:text-brand-ink disabled:opacity-50 ${
+                fill ? "shrink-0 whitespace-nowrap" : ""
+              }`}
             >
               {prompt}
             </button>
