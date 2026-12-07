@@ -10,7 +10,8 @@ giữa các máy chỉ là vài dòng trong backend/.env (không đẩy lên Git
 
 Script liệt kê các máy Ollama đã cấu hình (OLLAMA_URL, AI_HOSTS) đang bật hay tắt, gọi thử
 model một lần với đúng thông số backend dùng, đo tốc độ, xem model nằm trên card hay CPU, rồi ước
-thời gian một lần phân tích hành vi và in các dòng nên ghi vào .env.
+thời gian một lần phân tích hành vi và in các dòng nên ghi vào .env. Sau đó kiểm tra model embedding
+của gia sư AI (AI_EMBED_MODEL, mặc định bge-m3), thiếu thì tải, đo thời gian dựng kho tri thức.
 """
 
 import argparse
@@ -159,6 +160,38 @@ def measure(client: httpx.Client, model: str, timeout_sec: int) -> Measure:
     )
 
 
+KNOWLEDGE_CHUNKS_EST = 1000  # số đoạn của 8 khóa hiện có
+
+
+def check_embed(client: httpx.Client, pull: bool) -> None:
+    """Model embedding cho gia sư AI: có chưa, nhúng nhanh cỡ nào."""
+    model = settings.AI_EMBED_MODEL
+    print(f"\nModel embedding cho gia sư AI: {model}")
+    if settings.AI_EMBED_PROVIDER != "ollama":
+        print(f"  Bỏ qua vì AI_EMBED_PROVIDER={settings.AI_EMBED_PROVIDER}.")
+        return
+    if not ensure_model(client, model, pull=pull):
+        print("  Chưa có thì gia sư vẫn chạy nhưng chỉ tìm đoạn trích theo từ khóa.")
+        return
+    texts = [FILLER * 3] * 8
+    try:
+        r = client.post(
+            "/api/embed",
+            json={"model": model, "input": texts, "keep_alive": settings.AI_KEEP_ALIVE},
+            timeout=max(settings.AI_TIMEOUT_SEC, 600),
+        ).raise_for_status()
+        data = r.json()
+        sec = (data.get("total_duration", 0) - data.get("load_duration", 0)) / 1e9 / len(texts)
+    except (httpx.HTTPError, ValueError, ZeroDivisionError) as e:
+        print(f"  Nhúng thử lỗi: {e}")
+        return
+    print(
+        f"  {sec:.2f} giây mỗi đoạn: dựng kho lần đầu (~{KNOWLEDGE_CHUNKS_EST} đoạn) mất khoảng "
+        f"{max(1, round(sec * KNOWLEDGE_CHUNKS_EST / 60))} phút. Backend tự dựng khi khởi động, "
+        "hoặc chạy: python -m scripts.build_knowledge"
+    )
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--model", default=settings.AI_MODEL)
@@ -197,6 +230,7 @@ def main() -> int:
         except (httpx.HTTPError, KeyError, ZeroDivisionError) as e:
             print(f"Gọi thử lỗi: {e}")
             return 1
+        check_embed(client, pull=not args.no_pull)
 
     print(f"  Nạp model: {m.load_sec:.0f} giây")
     print(f"  Đọc prompt: {m.prompt_tps:.0f} token/giây, viết trả lời: {m.gen_tps:.1f} token/giây")

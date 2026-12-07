@@ -9,6 +9,7 @@ Máy đã cài sẵn Postgres (có user `edu_app`, database `edu_dev`), Python, 
 ```bash
 git pull
 ollama pull qwen3:4b-instruct                 # nếu máy chưa có model
+ollama pull bge-m3                            # vector cho gia sư AI (~1,2 GB)
 
 cd backend
 # Windows: .venv\Scripts\activate   ·   Linux/macOS: source .venv/bin/activate
@@ -40,13 +41,15 @@ AI_KEEP_ALIVE=2h
   (Windows: `setx` rồi thoát hẳn Ollama ở khay hệ thống và mở lại) để bộ nhớ ngữ cảnh nhỏ đi một nửa;
   chạy lại `ollama ps`, tỉ lệ GPU tăng là nhanh hơn. Không giảm `AI_NUM_CTX` dưới 8192: lượt sửa của
   đánh giá năng lực khóa SQL cần gần 8000 token.
-- Khung chat "Hỏi đáp tiếp với Trợ lý AI" ở /dinh-huong là câu trả lời mẫu theo từ khóa (nhãn "AI · Mô
-  phỏng"), chưa gọi model.
+- Khung chat "Hỏi đáp tiếp với Trợ lý AI" ở /dinh-huong và tab "Hỏi gia sư AI" ở trang bài học gọi
+  gia sư thật (`/tutor/chat`): trả lời từng chữ, dựa trên đoạn trích bài giảng (bge-m3) và kết quả học
+  của tài khoản. `demo_prepare` dựng sẵn kho tri thức; thiếu bge-m3 thì gia sư chỉ tìm theo từ khóa.
+  Nhãn "AI · Thử nghiệm" nghĩa là backend đang đặt `AI_PROVIDER=fake`.
 
 ## Dựng dữ liệu từng bước (chạy trong `backend/`)
 
 ```bash
-.venv/bin/alembic upgrade head              # tới 0005_tracks
+.venv/bin/alembic upgrade head              # tới 0006_tutor_chat
 .venv/bin/python -m scripts.seed            # 8 khóa + 6 mục tiêu + tiên quyết liên môn
 .venv/bin/python -m scripts.demo_tracks     # 3 tài khoản demo (mật khẩu demo12345), ~15 giây
 .venv/bin/python -m scripts.demo_tracks --ai      # xếp việc AI từng khóa; backend (AI_WORKER bật) xử lý

@@ -1,0 +1,224 @@
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import ReactMarkdown from "react-markdown";
+import { Link } from "react-router-dom";
+import remarkGfm from "remark-gfm";
+import type { TutorCitation } from "../api/tutor";
+import type { ChatItem } from "../hooks/useTutorChat";
+import { IconMessage, IconRefresh, IconSend, Sparkle } from "./Icons";
+
+function Citations({ citations, currentLessonId }: { citations: TutorCitation[]; currentLessonId?: number }) {
+  const shown = citations.filter((c) => c.cited);
+  if (shown.length === 0) return null;
+  return (
+    <div className="mt-2 flex min-w-0 flex-wrap gap-1.5">
+      {shown.map((c) => {
+        const label = (
+          <>
+            <span className="font-semibold">[{c.n}]</span> {c.label}
+          </>
+        );
+        const cls =
+          "inline-block max-w-full truncate rounded-full border border-line bg-white/80 px-2.5 py-1 text-[11px] text-muted";
+        return c.lesson_id && c.lesson_id !== currentLessonId ? (
+          <Link
+            key={c.n}
+            to={`/bai-hoc/${c.lesson_id}`}
+            title={c.label}
+            className={`${cls} transition hover:border-brand/40 hover:text-brand-ink`}
+          >
+            {label}
+          </Link>
+        ) : (
+          <span key={c.n} title={c.label} className={cls}>
+            {label}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+function Bubble({ item, currentLessonId }: { item: ChatItem; currentLessonId?: number }) {
+  const mine = item.role === "learner";
+  return (
+    <div className={`flex flex-col ${mine ? "items-end" : "items-start"}`}>
+      {item.contextTag && (
+        <span className="mb-1 inline-flex items-center gap-1 text-[11px] text-brand-ink">
+          <IconMessage size={11} />
+          {item.contextTag}
+        </span>
+      )}
+      <div
+        className={`min-w-0 max-w-[88%] break-words rounded-[18px] px-4 py-3 text-[13px] leading-relaxed ${
+          mine
+            ? "liquid-glass-thumb whitespace-pre-line rounded-br-[6px] text-white"
+            : "liquid-glass-surface rounded-bl-[6px] text-ink-2"
+        }`}
+      >
+        {mine ? (
+          item.content
+        ) : item.content ? (
+          <div className="prose prose-sm max-w-none text-[13px] text-ink-2 prose-p:my-1.5 prose-ul:my-1.5 prose-ol:my-1.5 prose-li:my-0.5 prose-pre:my-2 prose-pre:text-[12px] prose-code:before:content-none prose-code:after:content-none">
+            <ReactMarkdown remarkPlugins={[remarkGfm]}>{item.content}</ReactMarkdown>
+          </div>
+        ) : item.streaming ? (
+          <span className="inline-flex items-center gap-1.5 text-[12px] text-muted">
+            <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-brand [animation-delay:-0.2s]" />
+            <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-brand [animation-delay:-0.1s]" />
+            <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-brand" />
+            <span className="ml-1">Đang tìm trong nội dung khóa học…</span>
+          </span>
+        ) : null}
+        {item.streaming && item.content && (
+          <span className="ml-0.5 inline-block h-3.5 w-1.5 animate-pulse rounded-sm bg-brand/60 align-middle" />
+        )}
+        {item.error && <p className="mt-1 text-[12px] text-warn">{item.error}</p>}
+        {!mine && <Citations citations={item.citations} currentLessonId={currentLessonId} />}
+        {item.flags && item.flags.length > 0 && (
+          <p className="mt-2 rounded-[10px] bg-[#FBF0E9] px-2.5 py-1.5 text-[11px] text-warn">
+            Lưu ý khi đọc câu trả lời này: {item.flags.join(" ")}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Khung trò chuyện với gia sư AI dùng chung cho trang bài học và trang Định hướng. */
+export function TutorChatPanel({
+  title,
+  subtitle,
+  aiMode,
+  items,
+  loading,
+  busy,
+  welcome,
+  quickPrompts,
+  placeholder,
+  onSend,
+  onReset,
+  currentLessonId,
+  maxHeight = 390,
+  className = "",
+}: {
+  title: string;
+  subtitle: ReactNode;
+  aiMode: "fake" | "ollama" | null;
+  items: ChatItem[];
+  loading: boolean;
+  busy: boolean;
+  welcome: string;
+  quickPrompts: string[];
+  placeholder: string;
+  onSend: (text: string) => void;
+  onReset: () => void;
+  currentLessonId?: number;
+  maxHeight?: number;
+  className?: string;
+}) {
+  const [input, setInput] = useState("");
+  const listRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = listRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [items]);
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!input.trim() || busy) return;
+    onSend(input);
+    setInput("");
+  };
+
+  return (
+    <section className={`liquid-glass-card flex h-full min-w-0 flex-col rounded-[24px] px-5 py-5 sm:px-6 ${className}`}>
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-brand-soft text-brand">
+            <Sparkle size={18} />
+          </span>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-[16px] font-semibold text-ink">{title}</h2>
+              {aiMode && (
+                <span
+                  title={
+                    aiMode === "fake"
+                      ? "Máy chủ đang dùng AI giả (AI_PROVIDER=fake): câu trả lời ghép từ đoạn trích tìm được"
+                      : "Trả lời bằng model ngôn ngữ chạy trên máy chủ, dựa trên nội dung khóa học"
+                  }
+                  className="rounded-full border border-brand/20 bg-brand-soft/80 px-2.5 py-0.5 text-[11px] font-medium text-brand-ink"
+                >
+                  {aiMode === "fake" ? "AI · Thử nghiệm" : "AI · Theo nội dung khóa học"}
+                </span>
+              )}
+            </div>
+            <p className="mt-0.5 truncate text-[12px] text-muted">{subtitle}</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onReset}
+          disabled={items.length === 0}
+          title="Xóa lịch sử và bắt đầu cuộc trò chuyện mới"
+          className="inline-flex h-[32px] items-center gap-1.5 rounded-full border border-line bg-white px-3 text-[12px] text-muted transition hover:bg-page hover:text-ink disabled:opacity-50"
+        >
+          <IconRefresh size={13} />
+          Cuộc trò chuyện mới
+        </button>
+      </div>
+
+      <div
+        ref={listRef}
+        className="mt-4 flex-1 space-y-3 overflow-y-auto pr-1"
+        style={{ minHeight: "260px", maxHeight: `${maxHeight}px` }}
+      >
+        <Bubble
+          item={{ key: "welcome", role: "assistant", content: welcome, citations: [] }}
+        />
+        {loading ? (
+          <p className="text-center text-[12px] text-faint">Đang tải lịch sử trò chuyện…</p>
+        ) : (
+          items.map((m) => <Bubble key={m.key} item={m} currentLessonId={currentLessonId} />)
+        )}
+      </div>
+
+      {quickPrompts.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-1.5 border-t border-line pt-3">
+          {quickPrompts.map((prompt) => (
+            <button
+              key={prompt}
+              type="button"
+              disabled={busy}
+              onClick={() => onSend(prompt)}
+              className="rounded-full border border-line bg-white px-3 py-1.5 text-[12px] text-ink-2 transition hover:border-brand/40 hover:bg-brand-soft hover:text-brand-ink disabled:opacity-50"
+            >
+              {prompt}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <form onSubmit={submit} className="mt-3 flex items-center gap-2">
+        <input
+          type="text"
+          value={input}
+          maxLength={1000}
+          onChange={(e) => setInput(e.target.value)}
+          placeholder={placeholder}
+          aria-label="Nhập câu hỏi cho gia sư AI"
+          className="liquid-glass-input h-[44px] min-w-0 flex-1 rounded-full px-4 text-[13px] text-ink placeholder:text-faint"
+        />
+        <button
+          type="submit"
+          disabled={!input.trim() || busy}
+          aria-label="Gửi câu hỏi"
+          className="inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full bg-ink text-white transition hover:bg-black disabled:cursor-not-allowed disabled:bg-ink/40"
+        >
+          <IconSend size={16} />
+        </button>
+      </form>
+    </section>
+  );
+}

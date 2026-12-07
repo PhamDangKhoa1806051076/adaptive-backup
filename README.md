@@ -19,12 +19,12 @@ Hiện có hai khóa mô phỏng: TOEIC (ngữ pháp Part 5) và SQL cơ bản. 
 
 ## Trạng thái
 
-- **Backend**: `/health`, xác thực JWT (`/auth`), đọc nội dung khóa học (`/courses`, `/courses/{id}`, `/lessons/{id}`). Database bản v2: 26 bảng trong 5 nhóm (người dùng, nội dung, kho tri thức, hoạt động, kết quả AI), migration nền `0001_v2_base` và các migration nhỏ tới `0004_behavior_feedback`. Script `scripts/seed.py` nạp các khóa trong `data/courses/` và tài khoản mẫu; `scripts/reset_db.py` xoá sạch database rồi tạo lại và nạp.
+- **Backend**: `/health`, xác thực JWT (`/auth`), đọc nội dung khóa học (`/courses`, `/courses/{id}`, `/lessons/{id}`). Database bản v2: 26 bảng trong 5 nhóm (người dùng, nội dung, kho tri thức, hoạt động, kết quả AI), migration nền `0001_v2_base` và các migration nhỏ tới `0006_tutor_chat`. Script `scripts/seed.py` nạp các khóa trong `data/courses/` và tài khoản mẫu; `scripts/reset_db.py` xoá sạch database rồi tạo lại và nạp.
   - Thu thập hành vi: mục tiêu (`/courses/{id}/goal`), sự kiện và tiến độ bài học (`/lessons/{id}/events`, `/lessons/{id}/progress`), phiên làm bài (`/practice/sessions`: mở phiên, trả lời, ghi thao tác, nộp/bỏ dở; trả lời dưới 3 giây bị đánh dấu đoán mò). Học viên tự được ghi danh khi bắt đầu học một khóa.
   - Hồ sơ người học (`/profile?course_id=`, giảng viên xem qua `/courses/{id}/learners/{user_id}/profile`): số liệu đã tính sẵn để AI đọc ở bước sau. Script `scripts/simulate_learners.py` tạo 11 học viên mẫu với các kiểu học khác nhau.
   - Khung gọi AI (LLM chạy local qua Ollama, mặc định `qwen3:4b-instruct`, gọi được Ollama ở nhiều máy, model riêng theo việc): mỗi lần gọi ghi một dòng `ai_runs`, chạy nền trong backend, kết quả được code kiểm lại (đúng mẫu JSON, bằng chứng là chỉ số có thật, không bịa số), sai thì cho AI sửa tối đa 2 lần, vẫn sai thì giữ kết quả cũ. Việc đầu tiên: phân tích hành vi sau mỗi phiên (code so chỉ số với mức tham khảo thành các tín hiệu kèm ngữ cảnh; AI giữ hoặc bác từng tín hiệu, nêu nguyên nhân có thể, ảnh hưởng và gợi ý; nghỉ học lâu do code tính lúc mở trang). API: `GET /insights/behavior?course_id=`, `POST /insights/behavior/refresh`, `PATCH /insights/behavior/{id}/feedback`, giảng viên: `GET /courses/{id}/insights/behavior/attention`. Quy ước nghiệp vụ ở `docs/behavior_spec.md`. `AI_PROVIDER=fake` chạy với AI giả khi không có Ollama.
   - Đánh giá năng lực sau mỗi phiên nộp bài: code tính mức tham khảo của từng kỹ năng theo tỉ lệ đúng và một khoảng dự đoán % câu đúng cho phiên tới theo thống kê; AI chọn mức (lệch tối đa một bậc khi có xu hướng), kiểu lỗi chính, khoảng dự đoán nằm trong khoảng của code và giải thích. Khi nộp phiên kế tiếp, kết quả thật được ghi lại để so với dự đoán (`/insights/mastery?course_id=`, `POST /insights/mastery/refresh`, giảng viên: `GET /courses/{id}/learners/{user_id}/insights/mastery`).
-  - Lộ trình, gia sư sẽ xây ở bước sau.
+  - Gia sư trò chuyện (`/tutor`): hỏi đáp nhiều lượt, trả lời stream từng chữ (Server-Sent Events) và lưu lịch sử, theo bài (tab "Hỏi gia sư AI" ở trang bài học) hoặc theo mục tiêu (khung chat ở `/dinh-huong`). Mỗi câu hỏi tìm đoạn liên quan trong kho tri thức (bài giảng cắt theo mục và lời giải bài tập; tìm lai từ khóa + vector bge-m3, gộp bằng RRF, luôn lọc theo khóa), ghép với hồ sơ người học (mức nắm vững AI đánh giá, câu sai gần đây, hoặc dữ kiện vòng Gần – Xa) và 6 tin gần nhất. Câu trả lời ghi số nguồn [n]; code hậu kiểm số nguồn và mã môn có thật, mỗi lượt ghi một dòng `ai_runs` (task `tutor`). API: `POST /tutor/chat`, `GET`/`DELETE /tutor/messages`. Dựng kho tri thức: `python -m scripts.build_knowledge`.
 - **Frontend**: giao diện luma (thanh chức năng bên trái thu gọn/mở rộng được): đăng nhập, tạo tài khoản, dashboard; trang Thư viện học liệu (`/thu-vien`) dạng sơ đồ cây khóa → chương → bài học & bài tập; trang Bài học (`/bai-hoc/:id`) ghi hành vi xem video, rời tab, treo màn hình, hoàn thành bài và mở bài tập theo bài; trang Luyện tập (`/luyen-tap`, `/luyen-tap/:sessionId`) hỗ trợ luyện theo kỹ năng và bài tập trong bài, thu gọn cả hai thanh bên, đồng hồ chủ động từng câu, đếm đổi đáp án, nhắc đoán mò, gợi ý theo kỹ năng, lời giải chi tiết từng phương án, bảo vệ phiên đang dở và màn hình tổng kết/xem lại. Trang Hành vi học tập (`/hanh-vi`): nhận xét của AI kèm nguyên nhân có thể, ảnh hưởng, gợi ý và số liệu dẫn chứng; nút "Đúng với mình" / "Chưa đúng" (kèm lý do, AI đọc ở lần phân tích sau); cảnh báo nghỉ học lâu, thay đổi so với tuần trước, tín hiệu AI đã xem nhưng bác; nút phân tích lại, số liệu hệ thống ghi nhận và các phiên làm bài gần đây. Trang Năng lực (`/nang-luc`): mức từng kỹ năng kèm lý do, dự đoán phiên tới và lịch sử dự đoán so với kết quả thật.
 - **CI**: chưa bật.
 
@@ -39,6 +39,19 @@ Hiện có hai khóa mô phỏng: TOEIC (ngữ pháp Part 5) và SQL cơ bản. 
 
 > Chuẩn bị máy demo nhanh (dữ liệu, 5 tài khoản demo, chạy sẵn mọi kết quả AI bằng một lệnh
 > `python -m scripts.demo_prepare`): xem [docs/tracks_demo.md](docs/tracks_demo.md).
+
+**Đã cài từ trước, vừa pull code mới** (vd bản có gia sư AI): trong `backend/` (đã kích hoạt `.venv`)
+
+```bash
+alembic upgrade head            # thêm bảng / cột mới (migration 0006 cho gia sư)
+python -m scripts.setup_ai      # kiểm tra Ollama, tự tải model chat và bge-m3 nếu thiếu
+uvicorn app.main:app --reload   # backend tự dựng kho tri thức cho gia sư khi khởi động
+```
+
+Máy chưa chạy được model chat thì đặt `AI_PROVIDER=fake` trong `backend/.env`: gia sư trả lời
+giả nhưng vẫn tìm đoạn trích thật bằng bge-m3. Lần đầu backend nhúng khoảng 1000 đoạn (máy chỉ có
+CPU khoảng 10 phút, máy có card khoảng một phút), trong lúc đó gia sư vẫn trả lời được; log backend
+in "Gia sư AI: kho tri thức xong" khi hoàn tất. Frontend không có thư viện mới, chỉ cần `npm run dev`.
 
 ### 1. Tạo database PostgreSQL
 
@@ -133,7 +146,8 @@ Modelfile); phần khác nhau giữa các máy chỉ là vài dòng trong `.env`
 
    Script liệt kê các máy Ollama đang bật, tự tải model nếu thiếu, gọi thử với đúng thông số backend
    dùng, báo model chạy trên card hay CPU, ước thời gian một lần phân tích hành vi, rồi in các dòng
-   nên ghi vào `backend/.env` (vd `AI_TIMEOUT_SEC`, `AI_NUM_THREAD` cho máy chỉ có CPU).
+   nên ghi vào `backend/.env` (vd `AI_TIMEOUT_SEC`, `AI_NUM_THREAD` cho máy chỉ có CPU). Cuối cùng
+   kiểm tra model embedding của gia sư (`bge-m3`, ~1,2 GB), thiếu thì tải và ước thời gian dựng kho.
 
 Các biến thường chỉnh (đầy đủ trong `backend/.env.example`, mặc định ở `app/core/config.py`):
 
@@ -145,7 +159,17 @@ Các biến thường chỉnh (đầy đủ trong `backend/.env.example`, mặc 
 | `AI_NUM_THREAD` | Ollama tự chọn | Máy chỉ CPU: số nhân thật (vd 4) |
 | `AI_TIMEOUT_SEC` | `300` | Máy chỉ CPU thường cần lâu hơn, theo gợi ý của `setup_ai` |
 | `AI_THINK` | không gửi | Model có chế độ suy nghĩ (vd `qwen3.5`): đặt `false` để tắt |
-| `AI_EMBED_MODEL` | `bge-m3` | Model tạo vector cho kho tri thức (RAG) |
+| `AI_EMBED_MODEL` | `bge-m3` | Model tạo vector cho kho tri thức (RAG), tải bằng `ollama pull bge-m3` |
+| `AI_EMBED_PROVIDER` | `ollama` | Tách khỏi `AI_PROVIDER`: máy yếu để `AI_PROVIDER=fake` mà vẫn tìm bằng vector thật. `off`: chỉ tìm theo từ khóa |
+| `TUTOR_TOP_K`, `TUTOR_HISTORY_TURNS` | `4`, `6` | Số đoạn trích và số tin cũ đưa vào mỗi câu hỏi của gia sư |
+| `TUTOR_NUM_PREDICT` | `768` | Giới hạn token mỗi câu trả lời của gia sư |
+
+**Kho tri thức cho gia sư**: backend tự đồng bộ với bài giảng và nhúng đoạn mới mỗi lần khởi động
+(`TUTOR_AUTO_INDEX=false` để tắt), chỉ nhúng đoạn mới hoặc đã đổi. Chạy tay khi cần xem tiến độ:
+`python -m scripts.build_knowledge` (`--course sql` cho một khóa, `--no-embed` để chỉ tìm theo từ
+khóa). Thiếu bge-m3 hoặc Ollama tắt thì gia sư vẫn trả lời nhưng chỉ tìm đoạn trích theo từ khóa.
+Đo chất lượng tìm kiếm: `python -m scripts.eval_retrieval` (18 câu hỏi SQL, trúng top-4: từ khóa
+72%, vector 83%, lai 89%).
 
 **Dùng Ollama ở máy khác** (máy bạn có card, khi máy mình yếu):
 

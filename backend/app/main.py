@@ -18,6 +18,8 @@ from app.modules.plan.router import router as plan_router
 from app.modules.practice.router import router as practice_router
 from app.modules.profile.router import router as profile_router
 from app.modules.track.router import router as track_router
+from app.modules.tutor import indexer as tutor_indexer
+from app.modules.tutor.router import router as tutor_router
 
 
 @asynccontextmanager
@@ -25,6 +27,9 @@ async def lifespan(_app: FastAPI):
     # Luồng nền chạy các lần gọi AI đang chờ (tắt bằng AI_WORKER=false)
     if settings.AI_WORKER:
         worker.start()
+    # Kho tri thức cho gia sư: đồng bộ với bài giảng hiện có, nhúng đoạn mới (tắt: TUTOR_AUTO_INDEX)
+    if settings.TUTOR_AUTO_INDEX:
+        tutor_indexer.start()
     yield
     if settings.AI_WORKER:
         worker.stop()
@@ -46,6 +51,7 @@ app.include_router(profile_router)
 app.include_router(ai_router)
 app.include_router(plan_router)
 app.include_router(track_router)
+app.include_router(tutor_router)
 
 
 @app.get("/health")
