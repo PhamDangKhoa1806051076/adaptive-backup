@@ -409,6 +409,28 @@ def test_profile_has_precomputed_gpa_for_improvements(client, db):
     }
 
 
+def test_profile_has_finance_section(client, db):
+    from app.models.user import User
+    from app.modules.advising.profile import advising_profile
+
+    h = _register(client)
+    for r in THIEUTIEN:
+        client.post(
+            "/advising/grades",
+            json={"subject_code": r.subject_code, "term": r.term, "score10": r.score10},
+            headers=h,
+        )
+    user = db.scalar(select(User).where(User.email == U["email"]))
+    fin = advising_profile(db, user)["tài chính"]
+    saving, full = fin["phương án Tiết kiệm"], fin["phương án Đủ tải"]
+    assert saving["học phí ước tính kỳ tới"] == "14.000.000 đ"
+    assert full["học phí ước tính kỳ tới"] == "25.000.000 đ"
+    assert saving["các môn"][0].startswith("COS120") and "học lại" in saving["các môn"][0]
+    assert fin["chênh lệch học phí kỳ tới giữa 2 phương án"] == "11.000.000 đ"
+    sch = fin["xét Học bổng khuyến khích học tập (mẫu) theo học kỳ 2"]
+    assert sch["kết quả"] == "chưa đạt"
+
+
 def test_advising_chat_without_transcript_asks_to_enter_grades(client):
     h = _register(client)
     r = client.post(

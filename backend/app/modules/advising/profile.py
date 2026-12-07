@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.models.user import User
 from app.modules.advising import calc, service
+from app.modules.advising import finance as finance_mod
 from app.modules.advising.rules import load_curriculum, load_rules
 
 MAX_DEBTS = 5
@@ -19,6 +20,55 @@ IMPROVE_SCORES = (7.0, 8.0, 8.5)  # điểm B, B+, A khi học cải thiện
 
 def _fmt(x: float | None) -> str | None:
     return None if x is None else f"{x:.2f}"
+
+
+def _money(x: int, currency: str) -> str:
+    return f"{x:,}".replace(",", ".") + f" {currency}"
+
+
+def finance_section(s: dict, cur) -> dict:
+    """Mục "tài chính" của hồ sơ: số liệu học phí, 2 phương án kỳ tới, xét học bổng (đều MẪU)."""
+    fin = finance_mod.load_finance()
+    f = finance_mod.finance_summary(s, fin, cur)
+    cy = f["currency"]
+    plans = {}
+    for p in f["plans"]:
+        items = [
+            f"{x['code']} {x['title']} ({x['credits']} tc, {x['kind'].lower()}, "
+            f"{_money(x['fee'], cy)})"
+            for x in p["subjects"]
+        ]
+        if p["other_credits"]:
+            items.append(
+                f"{p['other_label']} ({p['other_credits']} tc, "
+                f"{_money(p['other_credits'] * fin.price_per_credit, cy)})"
+            )
+        plans[f"phương án {p['label']}"] = {
+            "các môn": items,
+            "tổng tín chỉ kỳ tới": p["credits"],
+            "học phí ước tính kỳ tới": _money(p["fee"], cy),
+            "tín chỉ còn lại sau kỳ tới": p["remaining_after"],
+            "số học kỳ tới tốt nghiệp (tính cả kỳ tới, giữ mức tải này)": p["terms_to_graduate"],
+        }
+    out = {
+        "nguồn số liệu": f["source"],
+        "đơn giá một tín chỉ": _money(f["price_per_credit"], cy),
+        "hệ số học phí học lại": f"{f['retake_factor']:g}",
+        "số tín chỉ mỗi học kỳ chính": f"tối thiểu {f['min_credits']}, tối đa {f['max_credits']}",
+        **plans,
+        "chênh lệch học phí kỳ tới giữa 2 phương án": _money(f["fee_difference"], cy),
+        "hạn đóng học phí": f["payment_deadline"],
+    }
+    sch = f["scholarship"]
+    if sch:
+        out[f"xét {sch['name']} theo học kỳ {sch['term']}"] = {
+            "kết quả": "đạt" if sch["eligible"] else "chưa đạt",
+            **{
+                c["label"]: f"{'đạt' if c['ok'] else 'chưa đạt'} ({c['value']})"
+                for c in sch["conditions"]
+            },
+        }
+    return out
 
 
 def advising_profile(db: Session, user: User) -> dict:
@@ -123,4 +173,5 @@ def advising_profile(db: Session, user: User) -> dict:
             + (" (đã vượt)" if s["honors"]["over"] else "")
         ),
         "môn đăng ký được ngay": [name(n["code"]) for n in s["next_subjects"][:MAX_NEXT]],
+        "tài chính": finance_section(s, cur),
     }

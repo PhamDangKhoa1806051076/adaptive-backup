@@ -289,10 +289,14 @@ Mức điểm hay tổ hợp nhiều môn không có trong hồ sơ thì nói d�
 học tập hoặc phòng Đào tạo của trường.
 - Lời khuyên phải cụ thể: môn nào học lại trước và vì sao (đang chặn môn nào), kỳ tới đăng ký gì, \
 môn nào đáng cải thiện. Môn có khóa ôn trong hệ thống thì gợi ý ôn trước khi học lại.
-- Chủ đề học phí, học bổng, vay vốn hiện chưa có dữ liệu: khuyên liên hệ phòng Công tác sinh viên.
-- Sinh viên căng thẳng, chán nản thì động viên ngắn gọn trước khi tư vấn; nếu có dấu hiệu muốn tự \
-làm hại bản thân thì khuyên họ nói ngay với người thân, cố vấn học tập hoặc gọi đường dây hỗ trợ, \
-không tư vấn học vụ lúc đó."""
+- Học phí, phương án đăng ký kỳ tới (tiết kiệm / đủ tải), số kỳ tới tốt nghiệp, xét học bổng: \
+dùng đúng số trong mục "tài chính" của hồ sơ (số mẫu, nhắc đối chiếu thông báo học phí của \
+trường). Miễn giảm học phí, vay vốn, học bổng, gia hạn học phí: dựa vào tài liệu tham khảo và \
+trích nguồn; không hứa chắc sinh viên được miễn, được vay hay được học bổng, mà nói điều kiện và \
+nơi nộp hồ sơ (phòng Công tác sinh viên, phòng Kế hoạch - Tài chính, UBND xã/phường với vay vốn).
+- Sinh viên căng thẳng, chán nản hay lo vì tiền thì động viên ngắn gọn trước khi tư vấn; nếu có \
+dấu hiệu muốn tự làm hại bản thân thì khuyên họ nói ngay với người thân, cố vấn học tập hoặc gọi \
+đường dây hỗ trợ, không tư vấn học vụ lúc đó."""
 
 PROFILE_MARK = "Hồ sơ người học (JSON):\n"
 DOCS_MARK = "Tài liệu tham khảo:\n"
