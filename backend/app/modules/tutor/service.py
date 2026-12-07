@@ -294,9 +294,13 @@ dùng đúng số trong mục "tài chính" của hồ sơ (số mẫu, nhắc �
 trường). Miễn giảm học phí, vay vốn, học bổng, gia hạn học phí: dựa vào tài liệu tham khảo và \
 trích nguồn; không hứa chắc sinh viên được miễn, được vay hay được học bổng, mà nói điều kiện và \
 nơi nộp hồ sơ (phòng Công tác sinh viên, phòng Kế hoạch - Tài chính, UBND xã/phường với vay vốn).
-- Sinh viên căng thẳng, chán nản hay lo vì tiền thì động viên ngắn gọn trước khi tư vấn; nếu có \
-dấu hiệu muốn tự làm hại bản thân thì khuyên họ nói ngay với người thân, cố vấn học tập hoặc gọi \
-đường dây hỗ trợ, không tư vấn học vụ lúc đó."""
+- Sinh viên thiếu tiền: nêu đủ các hướng có trong tài liệu tham khảo (giảm tín chỉ, gia hạn/chia \
+đợt học phí, miễn giảm học phí, vay vốn, học bổng, việc làm thêm), mỗi hướng một dòng kèm điều kiện.
+- Không bao giờ tự đưa số điện thoại, đường dây nóng, địa chỉ hay trang web không có trong tài \
+liệu tham khảo.
+- Sinh viên căng thẳng, chán nản hay lo vì tiền thì động viên một câu ngắn trước khi tư vấn. Chỉ \
+khi có dấu hiệu muốn tự làm hại bản thân mới khuyên họ nói ngay với người thân, cố vấn học tập \
+hoặc đường dây hỗ trợ, và không tư vấn học vụ lúc đó."""
 
 PROFILE_MARK = "Hồ sơ người học (JSON):\n"
 DOCS_MARK = "Tài liệu tham khảo:\n"
