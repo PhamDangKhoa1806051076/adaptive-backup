@@ -112,6 +112,7 @@ export function TutorChatPanel({
   sourceLabel = "nội dung khóa học",
   maxHeight = 390,
   fill = false,
+  headerActions,
   className = "",
 }: {
   title: string;
@@ -132,6 +133,8 @@ export function TutorChatPanel({
   /** Khung lấp đầy chiều cao của phần tử cha (cha phải có chiều cao cố định): danh sách tin nhắn
    * co giãn theo đó, ô nhập luôn nằm trong tầm nhìn, tiêu đề và gợi ý gọn lại. */
   fill?: boolean;
+  /** Nút thêm ở đầu khung, cạnh nút "Cuộc trò chuyện mới" (vd nút Phóng to) */
+  headerActions?: ReactNode;
   className?: string;
 }) {
   const [input, setInput] = useState("");
@@ -175,24 +178,27 @@ export function TutorChatPanel({
             <p className="mt-0.5 truncate text-[12px] text-muted">{subtitle}</p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={onReset}
-          disabled={items.length === 0}
-          title="Xóa lịch sử và bắt đầu cuộc trò chuyện mới"
-          aria-label="Cuộc trò chuyện mới"
-          className={`inline-flex h-[32px] shrink-0 items-center justify-center gap-1.5 rounded-full border border-line bg-white text-[12px] text-muted transition hover:bg-page hover:text-ink disabled:opacity-50 ${
-            fill ? "w-[32px]" : "px-3"
-          }`}
-        >
-          <IconRefresh size={13} />
-          {!fill && "Cuộc trò chuyện mới"}
-        </button>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {headerActions}
+          <button
+            type="button"
+            onClick={onReset}
+            disabled={items.length === 0}
+            title="Xóa lịch sử và bắt đầu cuộc trò chuyện mới"
+            aria-label="Cuộc trò chuyện mới"
+            className={`inline-flex h-[32px] shrink-0 items-center justify-center gap-1.5 rounded-full border border-line bg-white text-[12px] text-muted transition hover:bg-page hover:text-ink disabled:opacity-50 ${
+              fill ? "w-[32px]" : "px-3"
+            }`}
+          >
+            <IconRefresh size={13} />
+            {!fill && "Cuộc trò chuyện mới"}
+          </button>
+        </div>
       </div>
 
       <div
         ref={listRef}
-        className={`mt-4 flex-1 overflow-y-auto pr-1 ${fill ? "min-h-0 space-y-4 [scrollbar-width:thin]" : "space-y-3"}`}
+        className={`mt-4 flex-1 overflow-y-auto overscroll-contain pr-1 ${fill ? "min-h-0 space-y-4 [scrollbar-width:thin]" : "space-y-3"}`}
         style={fill ? undefined : { minHeight: "260px", maxHeight: `${maxHeight}px` }}
       >
         <Bubble

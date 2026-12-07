@@ -12,7 +12,7 @@ import {
   type SummaryOut,
 } from "../api/advising";
 import { extractApiErrorMessage } from "../api/errors";
-import { IconClose, IconMessage, IconRefresh } from "../components/Icons";
+import { IconClose, IconMaximize, IconMessage, IconMinimize, IconRefresh } from "../components/Icons";
 import { TutorChatPanel } from "../components/TutorChatPanel";
 import { useTutorChat } from "../hooks/useTutorChat";
 
@@ -569,7 +569,17 @@ function welcomeText(s: SummaryOut | undefined): string {
   return parts.join(" ");
 }
 
-function AdvisingChat({ summary, prompt }: { summary: SummaryOut | undefined; prompt: { id: number; text: string; tag: string } | null }) {
+function AdvisingChat({
+  summary,
+  prompt,
+  expanded,
+  onToggleExpand,
+}: {
+  summary: SummaryOut | undefined;
+  prompt: { id: number; text: string; tag: string } | null;
+  expanded: boolean;
+  onToggleExpand: () => void;
+}) {
   const chat = useTutorChat({ scope: "advising" });
   const { send } = chat;
   const last = useRef(0);
@@ -601,6 +611,18 @@ function AdvisingChat({ summary, prompt }: { summary: SummaryOut | undefined; pr
       placeholder="Ví dụ: mình nợ 2 môn, kỳ tới nên đăng ký thế nào?"
       sourceLabel="quy chế học vụ"
       fill
+      headerActions={
+        <button
+          type="button"
+          onClick={onToggleExpand}
+          title={expanded ? "Thu nhỏ khung chat (Esc)" : "Phóng to khung chat"}
+          aria-label={expanded ? "Thu nhỏ" : "Phóng to"}
+          className="inline-flex h-[32px] shrink-0 items-center justify-center gap-1.5 rounded-full border border-line bg-white px-3 text-[12px] text-muted transition hover:bg-page hover:text-ink"
+        >
+          {expanded ? <IconMinimize size={13} /> : <IconMaximize size={13} />}
+          {expanded ? "Thu nhỏ" : "Phóng to"}
+        </button>
+      }
       onSend={(text) => void send(text)}
       onReset={() => void chat.reset()}
     />
@@ -614,6 +636,22 @@ export function AdvisingPage() {
   const [prompt, setPrompt] = useState<{ id: number; text: string; tag: string } | null>(null);
   const ask = (text: string, tag: string) => setPrompt({ id: ++seq.current, text, tag });
   const s = summary.data;
+  const [chatExpanded, setChatExpanded] = useState(false);
+
+  // Khung chat phóng to: khóa cuộn trang phía sau, Esc để thu nhỏ
+  useEffect(() => {
+    if (!chatExpanded) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setChatExpanded(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [chatExpanded]);
 
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_440px] 2xl:grid-cols-[minmax(0,1fr)_520px]">
@@ -663,8 +701,36 @@ export function AdvisingPage() {
         )}
         <Transcript grades={grades.data ?? []} />
       </div>
-      <div className="h-[640px] min-w-0 xl:sticky xl:top-6 xl:h-[calc(100vh-7rem)] xl:self-start">
-        <AdvisingChat summary={s} prompt={prompt} />
+      <div
+        className={`relative h-[640px] min-w-0 xl:sticky xl:top-6 xl:h-[calc(100vh-7rem)] xl:self-start ${
+          chatExpanded ? "z-50" : ""
+        }`}
+      >
+        {chatExpanded && (
+          <div
+            aria-hidden="true"
+            onClick={() => setChatExpanded(false)}
+            className="fixed inset-0 bg-ink/40 backdrop-blur-[2px]"
+          />
+        )}
+        {/* Cùng một phần tử khi phóng to/thu nhỏ để khung chat không bị unmount, giữ nguyên lịch sử */}
+        <div
+          role={chatExpanded ? "dialog" : undefined}
+          aria-modal={chatExpanded || undefined}
+          aria-label={chatExpanded ? "Cố vấn học vụ AI (phóng to)" : undefined}
+          className={
+            chatExpanded
+              ? "fixed inset-x-0 top-[3vh] mx-auto h-[94vh] w-[calc(100%-2rem)] max-w-[900px]"
+              : "h-full"
+          }
+        >
+          <AdvisingChat
+            summary={s}
+            prompt={prompt}
+            expanded={chatExpanded}
+            onToggleExpand={() => setChatExpanded((v) => !v)}
+          />
+        </div>
       </div>
     </div>
   );
