@@ -146,6 +146,11 @@ def test_question_check_prefers_question_then_page_check():
     assert chat.question_check(CAT, "Học phí bao nhiêu?", None) is None
     data = chat.admission_data(CAT, r)
     assert data["kết quả đối chiếu điểm"]["điểm xét tuyển"] == 24.6
+    assert data["kết quả đối chiếu điểm"]["tóm tắt"] == {
+        "Khả năng cao": "Mạng máy tính, Hệ thống thông tin, Công nghệ phần mềm",
+        "Cân nhắc": "An ninh mạng",
+        "Khả năng thấp": "không có",
+    }
     assert len(data["ngành"]) == 4
 
 
@@ -233,3 +238,11 @@ def test_admission_chat_limits_length_history_and_one_answer_per_ip(client, admi
         chat.release("testclient")
     ok = client.post("/admissions/chat", json={"message": "Học phí bao nhiêu?"})
     assert ok.status_code == 200
+
+
+def test_search_query_expands_program_abbreviation_and_skips_history():
+    hist = [{"role": "user", "content": "Em được 24 điểm A01 có đỗ không?"}]
+    assert chat.search_query(CAT, "Ngành CNPM học gì?", hist) == (
+        "Ngành CNPM học gì? Công nghệ phần mềm"
+    )
+    assert chat.search_query(CAT, "Còn học phí?", hist).startswith("Em được 24 điểm")

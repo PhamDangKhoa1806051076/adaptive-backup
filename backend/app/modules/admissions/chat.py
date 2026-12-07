@@ -35,7 +35,7 @@ log = logging.getLogger(__name__)
 
 TASK = service.TASK  # dùng chung model với gia sư (AI_TASK_MODELS["tutor"])
 TRIGGER = "chat_admission"
-PROMPT_VERSION = "admission-v1"
+PROMPT_VERSION = "admission-v3"
 SCOPE = service.Scope(kind="admission", title="Tư vấn tuyển sinh", course_ids=[])
 DATA_MARK = "Dữ liệu tuyển sinh mẫu (JSON):\n"
 SHORT_FOLLOWUP = 40
@@ -104,6 +104,11 @@ def describe_check(cat: Catalog, check: dict) -> dict:
         }
         for p in check["programs"]
     ]
+    # Gom sẵn theo nhãn để model nhỏ không xếp nhầm ngành "cân nhắc" vào nhóm "khả năng cao"
+    out["tóm tắt"] = {
+        label: ", ".join(p["title"] for p in check["programs"] if p["chance"] == key) or "không có"
+        for key, label in calc.CHANCE_LABELS.items()
+    }
     if check["not_accepting"]:
         out["ngành không xét tổ hợp này"] = [
             f"{p['title']} (xét {', '.join(p['combos'])})" for p in check["not_accepting"]
@@ -155,10 +160,14 @@ chưa có và mời hỏi phòng Tuyển sinh của trường, không đoán.
 đó là số liệu mẫu, cần đối chiếu đề án tuyển sinh chính thức.
 - Hỏi "có đỗ không": chỉ đọc lại đúng mục "kết quả đối chiếu điểm" (điểm xét tuyển, điểm chuẩn \
 mẫu, chênh lệch, đánh giá từng ngành); không tự cộng điểm, không tự tính điểm ưu tiên, không \
-nêu điểm nào không có trong dữ liệu. Không có mục đó thì mời nhập điểm 3 môn ở mục "Đối chiếu \
-điểm" trên trang.
+nêu điểm nào không có trong dữ liệu. Viết mỗi ngành một dòng: "Tên ngành: điểm chuẩn mẫu X, \
+chênh lệch Y → nhãn đánh giá", rồi đọc lại đúng mục "tóm tắt"; không gộp ngành khác nhãn vào \
+một nhóm. Không có mục đó thì mời nhập điểm 3 môn ở mục "Đối chiếu điểm" trên trang.
 - Không bao giờ hứa chắc đỗ hay chắc trượt: điểm chuẩn thay đổi mỗi năm theo số thí sinh và \
-chỉ tiêu. Ngành "khả năng thấp" thì gợi ý thêm ngành có điểm chuẩn mẫu thấp hơn.
+chỉ tiêu. Chỉ dùng đúng nhãn "khả năng cao", "cân nhắc", "khả năng thấp" của từng ngành; không \
+viết "sẽ đỗ", "có thể đỗ", "khả năng cao đỗ", "đáp ứng điều kiện trúng tuyển" hay "chắc \
+chắn". Ngành "cân nhắc" hoặc "khả năng thấp" thì gợi ý đặt thêm nguyện vọng ngành có điểm \
+chuẩn mẫu thấp hơn.
 - Hỏi nên chọn ngành nào: dựa vào giới thiệu và nghề nghiệp của từng ngành, mời làm mục \
 "Trắc nghiệm sở thích" trên trang.
 - Không tự đưa số điện thoại, email, địa chỉ hay trang web không có trong tài liệu.
@@ -187,9 +196,19 @@ def build_messages(data: dict, history: list[dict], hits: list[Hit], question: s
     return msgs
 
 
-def search_query(question: str, history: list[dict]) -> str:
-    if len(question) >= SHORT_FOLLOWUP:
-        return question
+def search_query(cat: Catalog, question: str, history: list[dict]) -> str:
+    """Viết tắt tên ngành (CNPM, HTTT…) được thêm tên đầy đủ để khớp tài liệu. Câu hỏi nối tiếp
+    ngắn không nêu ngành nào ("còn học phí?") thì tìm kèm câu hỏi trước."""
+    query, named = question, False
+    low = question.lower()
+    for p in cat.programs:
+        abbr = p.code.rsplit("-", 1)[-1]
+        if re.search(rf"(?<!\w){abbr}(?!\w)", question, re.I):
+            query, named = f"{query} {p.title}", True
+        elif p.title.lower() in low:
+            named = True
+    if named or len(question) >= SHORT_FOLLOWUP:
+        return query
     prev = next((m["content"] for m in reversed(history) if m["role"] == "user"), None)
     return f"{prev} {question}" if prev else question
 
@@ -298,7 +317,7 @@ def prepare_turn(db: Session, ip: str, body: AdmissionChatIn) -> Turn:
         hits = knowledge.search(
             db,
             [],
-            search_query(question, history),
+            search_query(cat, question, history),
             settings.TUTOR_TOP_K,
             get_embedder(),
             source=knowledge.ADMISSION,
