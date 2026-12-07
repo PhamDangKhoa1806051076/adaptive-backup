@@ -1,9 +1,9 @@
-"""Tạo 2 tài khoản demo có bảng điểm để thử trang Tư vấn học vụ (/tu-van).
+"""Tạo 3 tài khoản demo có bảng điểm để thử trang Tư vấn học vụ (/tu-van).
 
 Chạy từ thư mục backend/ (sau khi đã chạy migration):
 
-    python -m scripts.demo_advising            # tạo (hoặc tạo lại) 2 tài khoản
-    python -m scripts.demo_advising --report   # in GPA, nợ môn, cảnh báo của 2 tài khoản
+    python -m scripts.demo_advising            # tạo (hoặc tạo lại) 3 tài khoản
+    python -m scripts.demo_advising --report   # in GPA, nợ môn, cảnh báo của 3 tài khoản
 
 Mật khẩu demo12345. Bảng điểm theo chương trình mẫu data/advising/curriculum.json:
 
@@ -11,8 +11,10 @@ Mật khẩu demo12345. Bảng điểm theo chương trình mẫu data/advising/
   Công nghệ phần mềm, Đồ án) và CMP172, MAT101 học lại mới qua; GPA thấp, sát/chạm ngưỡng cảnh báo.
 - demo-caithien@example.com  Phạm Thu Hà, học kỳ 4: không nợ, GPA 2.81 (Khá), muốn ra trường loại
   Giỏi; 5 môn điểm C/D+ đáng cải thiện: CMP172, MAT101, MAT102, POL101 (D+) và CMP174 (C).
+- demo-thieutien@example.com Võ Thanh Tâm, học kỳ 2: nợ COS120, GPA 2.29 (Trung bình), học kỳ 2
+  chưa đạt học bổng khuyến khích; để thử mục "Học phí & hỗ trợ tài chính" (thiếu tiền kỳ tới).
 
-Chỉ đụng tới 2 tài khoản này: chạy lại thì xoá đúng 2 tài khoản đó (kèm dữ liệu) rồi tạo lại.
+Chỉ đụng tới 3 tài khoản này: chạy lại thì xoá đúng 3 tài khoản đó (kèm dữ liệu) rồi tạo lại.
 """
 
 import argparse
@@ -72,6 +74,19 @@ ACCOUNTS = (
             (4, "COS136", 8.2),
             (4, "CMP174", 5.9),
             (4, "SWE301", 7.6),
+        ),
+    ),
+    Account(
+        "demo-thieutien@example.com",
+        "Võ Thanh Tâm",
+        (
+            (1, "MAT101", 7.0),
+            (1, "POL101", 6.5),
+            (1, "CMP1074", 7.2),
+            (2, "ENC", 6.8),
+            (2, "MAT102", 6.0),
+            (2, "COS120", 3.8),
+            (2, "OOP201", 7.5),
         ),
     ),
 )
