@@ -13,7 +13,7 @@ Một môn cải thiện giúp tăng điểm trung bình tích lũy bao nhiêu p
 - Số tín chỉ của môn: môn càng nhiều tín chỉ thì cải thiện càng có tác dụng.
 - Khoảng cách điểm: từ D (1,0) lên B+ (3,5) tăng nhiều hơn từ C+ (2,5) lên B+.
 
-Mức tăng GPA tích lũy ≈ số tín chỉ × (điểm mới − điểm cũ) / tổng tín chỉ đã tính điểm.
+Mức tăng GPA tích lũy ≈ số tín chỉ × (điểm chữ mới − điểm chữ cũ, quy về thang 4) / tổng tín chỉ đã tính điểm. Không dùng điểm thang 10 trong công thức này. Hệ thống đã tính sẵn GPA sau khi cải thiện cho từng môn ở trang Tư vấn học vụ (bảng "Gợi ý cải thiện điểm" và mục "Thử tính").
 
 Ví dụ: đã tích lũy 60 tín chỉ, cải thiện một môn 3 tín chỉ từ D (1,0) lên B (3,0) thì GPA tăng khoảng 3 × 2 / 60 = 0,1.
 

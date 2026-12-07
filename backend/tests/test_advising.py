@@ -294,6 +294,34 @@ def test_advising_chat_uses_transcript_and_regulations(client, db):
     }
 
 
+def test_profile_has_precomputed_gpa_for_improvements(client, db):
+    """AI không tự quy đổi thang 10 sang GPA: hồ sơ có sẵn GPA sau khi cải thiện, khớp bộ tính."""
+    from app.models.user import User
+    from app.modules.advising.profile import advising_profile
+
+    h = _register(client)
+    grades = [(1, "MAT101", 5.2), (1, "CMP1074", 8.6), (2, "COS120", 7.8), (2, "OOP201", 8.4)]
+    for term, code, score in grades:
+        client.post(
+            "/advising/grades",
+            json={"subject_code": code, "term": term, "score10": score},
+            headers=h,
+        )
+    user = db.scalar(select(User).where(User.email == U["email"]))
+    improve = advising_profile(db, user)["gợi ý cải thiện điểm"]
+    mat = next(i for i in improve if i["môn"].startswith("MAT101"))
+    sim = calc.simulate([row(t, c, x) for t, c, x in grades], R, C, retakes=[("MAT101", 8.0)])
+    gain = sim["gpa_after"] - sim["gpa_before"]
+    assert mat["nếu chỉ cải thiện riêng môn này"]["cải thiện đạt 8 (B+)"] == (
+        f"GPA tích lũy từ {sim['gpa_before']:.2f} thành {sim['gpa_after']:.2f} (tăng {gain:.2f})"
+    )
+    assert set(mat["nếu chỉ cải thiện riêng môn này"]) == {
+        "cải thiện đạt 7 (B)",
+        "cải thiện đạt 8 (B+)",
+        "cải thiện đạt 8.5 (A)",
+    }
+
+
 def test_advising_chat_without_transcript_asks_to_enter_grades(client):
     h = _register(client)
     r = client.post(

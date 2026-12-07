@@ -11,9 +11,10 @@ from app.modules.advising import calc, service
 from app.modules.advising.rules import load_curriculum, load_rules
 
 MAX_DEBTS = 5
-MAX_IMPROVE = 3
+MAX_IMPROVE = 5
 MAX_NEXT = 6
 RETAKE_SCORES = (5.5, 7.0, 8.5)  # điểm C, B, A khi học lại
+IMPROVE_SCORES = (7.0, 8.0, 8.5)  # điểm B, B+, A khi học cải thiện
 
 
 def _fmt(x: float | None) -> str | None:
@@ -58,15 +59,28 @@ def advising_profile(db: Session, user: User) -> dict:
                 "nếu học lại": retake,
             }
         )
-    improve = [
-        {
-            "môn": name(i["code"]),
-            "tín chỉ": i["credits"],
-            "điểm hiện tại": f"{i['score10']:g} ({i['letter']}, {i['point4']:g})",
-            f"cải thiện lên {i['target_min10']:g} trở lên thì GPA tăng khoảng": _fmt(i["gpa_gain"]),
-        }
-        for i in s["improvements"][:MAX_IMPROVE]
-    ]
+    improve = []
+    for i in s["improvements"][:MAX_IMPROVE]:
+        options = {}
+        for score in IMPROVE_SCORES:
+            if score <= i["score10"]:
+                continue
+            sim = calc.simulate(rows, rules, cur, retakes=[(i["code"], score)])
+            letter = rules.grade(score).letter
+            gain = sim["gpa_after"] - sim["gpa_before"]
+            options[f"cải thiện đạt {score:g} ({letter})"] = (
+                f"GPA tích lũy từ {_fmt(sim['gpa_before'])} thành {_fmt(sim['gpa_after'])} "
+                f"(tăng {_fmt(gain)})"
+            )
+        improve.append(
+            {
+                "môn": name(i["code"]),
+                "tín chỉ": i["credits"],
+                "điểm hiện tại": f"{i['score10']:g} ({i['letter']}, {i['point4']:g})",
+                "nên đạt từ": f"{i['target_min10']:g} trở lên",
+                "nếu chỉ cải thiện riêng môn này": options,
+            }
+        )
     targets = {}
     for label, low in reversed(rules.classification):
         if low < 2.0:
@@ -81,7 +95,8 @@ def advising_profile(db: Session, user: User) -> dict:
                 f"cần trung bình {_fmt(t['needed_avg4'])} (thang 4) trên {t['remaining_credits']} "
                 "tín chỉ còn lại"
             )
-        targets[f"ra trường loại {label} (GPA ≥ {low:g})"] = msg
+        # Nhắc lại tên loại trong câu để model nhỏ không đọc nhầm sang dòng kế bên
+        targets[f"ra trường loại {label} (GPA ≥ {low:g})"] = f"loại {label}: {msg}"
     warn_label = {"warning": "ĐÃ CHẠM NGƯỠNG CẢNH BÁO", "near": "sát ngưỡng"}
     warnings = [
         f"{w['label']}: {w['value']:g} (ngưỡng {w['limit']:g}) – {warn_label[w['level']]}"
