@@ -9,8 +9,8 @@ Mật khẩu demo12345. Bảng điểm theo chương trình mẫu data/advising/
 
 - demo-nomon@example.com     Lê Hoàng Nam, học kỳ 3: nợ COS120 (đang chặn chuỗi Cơ sở dữ liệu,
   Công nghệ phần mềm, Đồ án) và CMP172, MAT101 học lại mới qua; GPA thấp, sát/chạm ngưỡng cảnh báo.
-- demo-caithien@example.com  Phạm Thu Hà, học kỳ 4: không nợ, GPA Khá, muốn ra trường loại Giỏi;
-  vài môn điểm C/D+ đáng cải thiện.
+- demo-caithien@example.com  Phạm Thu Hà, học kỳ 4: không nợ, GPA 2.81 (Khá), muốn ra trường loại
+  Giỏi; 5 môn điểm C/D+ đáng cải thiện: CMP172, MAT101, MAT102, POL101 (D+) và CMP174 (C).
 
 Chỉ đụng tới 2 tài khoản này: chạy lại thì xoá đúng 2 tài khoản đó (kèm dữ liệu) rồi tạo lại.
 """
@@ -60,13 +60,13 @@ ACCOUNTS = (
         "Phạm Thu Hà",
         (
             (1, "MAT101", 5.2),
-            (1, "POL101", 7.4),
+            (1, "POL101", 5.0),
             (1, "CMP1074", 8.6),
             (2, "ENC", 8.1),
-            (2, "MAT102", 6.0),
+            (2, "MAT102", 5.2),
             (2, "COS120", 7.8),
             (2, "OOP201", 8.4),
-            (3, "CMP172", 6.6),
+            (3, "CMP172", 5.4),
             (3, "COS135", 8.8),
             (3, "CMP175", 9.0),
             (4, "COS136", 8.2),
