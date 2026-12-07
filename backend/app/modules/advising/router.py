@@ -9,6 +9,7 @@ from app.models.user import User
 from app.modules.advising import service
 from app.modules.advising.schemas import (
     CurriculumOut,
+    FinanceOut,
     GradeIn,
     GradeOut,
     GradePatch,
@@ -59,3 +60,9 @@ def summary(db: DB, me: Me):
 def simulate(data: SimulateIn, db: DB, me: Me):
     """Thử học lại / cải thiện với điểm dự kiến và xem GPA mục tiêu lúc ra trường cần gì."""
     return service.simulate(db, me, data.target_gpa, data.retakes)
+
+
+@router.get("/finance", response_model=FinanceOut)
+def finance(db: DB, me: Me):
+    """Học phí ước tính 2 phương án kỳ tới (tiết kiệm / đủ tải) và xét học bổng (số liệu mẫu)."""
+    return service.finance(db, me)

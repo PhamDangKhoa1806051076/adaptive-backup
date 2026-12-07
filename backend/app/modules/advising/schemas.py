@@ -157,3 +157,50 @@ class SimulateOut(BaseModel):
     classification_after: str | None
     earned_after: int
     target: TargetOut | None
+
+
+class PlanSubjectOut(BaseModel):
+    code: str
+    title: str
+    credits: int
+    kind: str  # Học lại | Môn mới
+    fee: int
+
+
+class PlanOut(BaseModel):
+    key: str  # saving | full
+    label: str
+    subjects: list[PlanSubjectOut]
+    other_credits: int
+    other_label: str
+    credits: int
+    fee: int
+    load_per_term: int
+    remaining_after: int
+    terms_to_graduate: int
+
+
+class ScholarshipConditionOut(BaseModel):
+    label: str
+    ok: bool
+    value: str
+
+
+class ScholarshipOut(BaseModel):
+    name: str
+    term: int
+    eligible: bool
+    conditions: list[ScholarshipConditionOut]
+
+
+class FinanceOut(BaseModel):
+    source: str
+    currency: str
+    price_per_credit: int
+    retake_factor: float
+    min_credits: int
+    max_credits: int
+    plans: list[PlanOut]
+    fee_difference: int
+    scholarship: ScholarshipOut | None
+    payment_deadline: str

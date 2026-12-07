@@ -7,7 +7,7 @@ from sqlalchemy import select
 
 from app.models.ai import TutorMessage
 from app.models.knowledge import KnowledgeChunk
-from app.modules.advising import calc
+from app.modules.advising import calc, finance
 from app.modules.advising.rules import load_curriculum, load_rules, parse_curriculum
 from app.modules.ai.client import HashEmbedder
 from app.modules.tutor import knowledge, service
@@ -144,6 +144,79 @@ def test_unknown_gpa_numbers_are_flagged():
     assert flags == ["Số 2.95 không có trong số liệu hệ thống tính."]
 
 
+# --- Tài chính (không cần database) ------------------------------------------------------------
+
+F = finance.load_finance()
+THIEUTIEN = [
+    row(1, "MAT101", 7.0),
+    row(1, "POL101", 6.5),
+    row(1, "CMP1074", 7.2),
+    row(2, "ENC", 6.8),
+    row(2, "MAT102", 6.0),
+    row(2, "COS120", 3.8),
+    row(2, "OOP201", 7.5),
+]
+
+
+def test_finance_plans_put_debt_first_and_price_by_credit():
+    s = calc.summarize(THIEUTIEN, R, C)
+    saving, full = finance.plan_next_term(s, F, C)
+    assert saving["subjects"][0]["code"] == "COS120"
+    assert saving["subjects"][0]["kind"] == "Học lại"
+    assert saving["credits"] == F.min_credits and full["credits"] == F.max_credits
+    assert saving["fee"] == F.min_credits * F.price_per_credit
+    assert full["fee"] == F.max_credits * F.price_per_credit
+    # còn 102 tín chỉ: 14 tín chỉ/kỳ là 8 kỳ, 25 tín chỉ/kỳ là 5 kỳ
+    assert s["remaining_credits"] == 102
+    assert (saving["terms_to_graduate"], full["terms_to_graduate"]) == (8, 5)
+    assert saving["remaining_after"] == 88
+
+
+def test_finance_plan_never_exceeds_remaining_credits():
+    s = {**calc.summarize(THIEUTIEN, R, C), "remaining_credits": 6}
+    saving, full = finance.plan_next_term(s, F, C)
+    assert saving["credits"] == 9 and saving["other_credits"] == 0  # 3 môn có sẵn, không bù thêm
+    assert full["terms_to_graduate"] == 1 and full["remaining_after"] == 0
+
+
+def test_retake_factor_raises_fee_of_debt_only():
+    fin = finance.parse_finance(
+        {
+            "price_per_credit": 1000,
+            "retake_factor": 1.5,
+            "min_credits_per_term": 3,
+            "max_credits_per_term": 6,
+            "scholarship": {"name": "x", "min_term_gpa": 2.5, "min_term_credits": 14},
+        }
+    )
+    saving, full = finance.plan_next_term(calc.summarize(THIEUTIEN, R, C), fin, C)
+    assert [(p["code"], p["fee"]) for p in saving["subjects"]] == [("COS120", 4500)]
+    assert [(p["code"], p["fee"]) for p in full["subjects"]] == [("COS120", 4500), ("CMP172", 3000)]
+
+
+def test_scholarship_check_lists_each_failed_condition():
+    sch = finance.scholarship_check(calc.summarize(THIEUTIEN, R, C), F)
+    assert sch["term"] == 2 and not sch["eligible"]
+    assert [c["ok"] for c in sch["conditions"]] == [False, False, False]
+    assert sch["conditions"][0]["value"] == "1.88"
+    good = [row(1, "MAT101", 8.0), row(1, "POL101", 8.0)]
+    sch = finance.scholarship_check(calc.summarize(good, R, C), F)
+    assert [c["ok"] for c in sch["conditions"]] == [True, True, False]  # mới 6 tín chỉ
+    assert finance.scholarship_check(calc.summarize([], R, C), F) is None
+
+
+def test_finance_rejects_min_above_max():
+    with pytest.raises(ValueError):
+        finance.parse_finance(
+            {
+                "price_per_credit": 1,
+                "min_credits_per_term": 20,
+                "max_credits_per_term": 14,
+                "scholarship": {"name": "x", "min_term_gpa": 2.5, "min_term_credits": 14},
+            }
+        )
+
+
 # --- Database, API, kho quy chế, chat ------------------------------------------------------------
 
 
@@ -213,6 +286,20 @@ def test_grades_crud_and_summary_api(client):
 
     cur = client.get("/advising/curriculum", headers=h).json()
     assert cur["total_credits"] == 120 and any(s["code"] == "PRJ401" for s in cur["subjects"])
+
+
+def test_finance_api(client):
+    h = _register(client)
+    for r in THIEUTIEN:
+        client.post(
+            "/advising/grades",
+            json={"subject_code": r.subject_code, "term": r.term, "score10": r.score10},
+            headers=h,
+        )
+    f = client.get("/advising/finance", headers=h).json()
+    assert [p["key"] for p in f["plans"]] == ["saving", "full"]
+    assert f["fee_difference"] == f["plans"][1]["fee"] - f["plans"][0]["fee"] > 0
+    assert f["scholarship"]["eligible"] is False and f["price_per_credit"] == F.price_per_credit
 
 
 def test_cannot_touch_other_users_grades(client):

@@ -9,6 +9,7 @@ from app.models.advising import StudentGrade
 from app.models.content import Course
 from app.models.user import User
 from app.modules.advising import calc
+from app.modules.advising import finance as finance_mod
 from app.modules.advising.rules import load_curriculum, load_rules
 from app.modules.advising.schemas import GradeIn, GradePatch
 
@@ -162,3 +163,9 @@ def simulate(db: Session, user: User, target_gpa: float | None, retakes) -> dict
         target_gpa=target_gpa,
         retakes=[(r.code, r.score10) for r in retakes],
     )
+
+
+def finance(db: Session, user: User) -> dict:
+    cur = load_curriculum()
+    s = calc.summarize(rows_of(list_grades(db, user)), load_rules(), cur)
+    return finance_mod.finance_summary(s, finance_mod.load_finance(), cur)
