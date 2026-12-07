@@ -2,13 +2,16 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } 
 import { Link } from "react-router-dom";
 import {
   useAddGrade,
+  useAdvisingFinance,
   useAdvisingSummary,
   useCurriculum,
   useDeleteGrade,
   useGrades,
   useSimulate,
   useUpdateGrade,
+  type FinanceOut,
   type GradeOut,
+  type PlanOut,
   type SummaryOut,
 } from "../api/advising";
 import { extractApiErrorMessage } from "../api/errors";
@@ -216,6 +219,109 @@ function Improvements({ s, ask }: { s: SummaryOut; ask: (text: string, tag: stri
           tốt nghiệp Giỏi/Xuất sắc bị giảm một mức.
         </p>
       )}
+    </Panel>
+  );
+}
+
+const FINANCE_PROMPT = "Kỳ tới mình đang thiếu tiền, nên đăng ký thế nào và có hỗ trợ gì?";
+
+const money = (x: number, currency: string) => `${x.toLocaleString("vi-VN")} ${currency}`;
+
+function PlanCard({ p, currency }: { p: PlanOut; currency: string }) {
+  return (
+    <div className="liquid-glass-surface flex min-w-0 flex-col rounded-[18px] px-4 py-3">
+      <div className="flex items-baseline justify-between gap-2">
+        <p className="text-[13px] font-semibold text-ink">{p.label}</p>
+        <p className="text-[12px] text-muted">{p.credits} tín chỉ</p>
+      </div>
+      <p className="mt-1 text-[22px] font-semibold tracking-[-0.015em] text-ink">{money(p.fee, currency)}</p>
+      <p className="text-[12px] text-muted">học phí ước tính kỳ tới</p>
+      <ul className="mt-3 space-y-1.5 text-[12.5px]">
+        {p.subjects.map((x) => (
+          <li key={x.code} className="flex items-start justify-between gap-2">
+            <span className="min-w-0 text-ink-2">
+              <b>{x.code}</b> · {x.title}{" "}
+              {x.kind === "Học lại" ? <Chip tone="warn">Học lại</Chip> : <span className="text-muted">({x.credits} tc)</span>}
+            </span>
+            <span className="shrink-0 text-muted">{money(x.fee, currency)}</span>
+          </li>
+        ))}
+        {p.other_credits > 0 && (
+          <li className="flex items-start justify-between gap-2 text-muted">
+            <span className="min-w-0">
+              {p.other_label} ({p.other_credits} tc)
+            </span>
+            <span className="shrink-0">{money(p.fee - p.subjects.reduce((t, x) => t + x.fee, 0), currency)}</span>
+          </li>
+        )}
+      </ul>
+      <p className="mt-auto border-t border-line pt-2 text-[12px] text-muted">
+        Còn {p.remaining_after} tín chỉ sau kỳ tới · khoảng <b className="text-ink">{p.terms_to_graduate} học kỳ</b> tới
+        tốt nghiệp nếu giữ {p.load_per_term} tín chỉ/kỳ
+      </p>
+    </div>
+  );
+}
+
+function Finance({ f, ask }: { f: FinanceOut; ask: (text: string, tag: string) => void }) {
+  const saving = f.plans.find((p) => p.key === "saving");
+  const full = f.plans.find((p) => p.key === "full");
+  const sch = f.scholarship;
+  return (
+    <Panel className="px-5 py-4">
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 className="text-[16px] font-semibold text-ink">Học phí &amp; hỗ trợ tài chính</h2>
+          <p className="mt-0.5 text-[12px] text-muted">
+            Đơn giá {money(f.price_per_credit, f.currency)}/tín chỉ, học lại tính hệ số {f.retake_factor}; mỗi học kỳ
+            chính đăng ký {f.min_credits}–{f.max_credits} tín chỉ.
+          </p>
+        </div>
+        <Chip>Số liệu mẫu</Chip>
+      </div>
+      <div className="grid gap-3 md:grid-cols-2">
+        {f.plans.map((p) => (
+          <PlanCard key={p.key} p={p} currency={f.currency} />
+        ))}
+      </div>
+      {saving && full && f.fee_difference > 0 && (
+        <p className="mt-3 text-[12.5px] text-ink-2">
+          Phương án tiết kiệm đóng ít hơn <b>{money(f.fee_difference, f.currency)}</b> ở kỳ tới, nhưng cần khoảng{" "}
+          {saving.terms_to_graduate} học kỳ thay vì {full.terms_to_graduate} để tốt nghiệp; tổng học phí cả khóa gần
+          như không đổi.
+        </p>
+      )}
+      {sch && (
+        <div className="mt-4 rounded-[16px] border border-line bg-white/60 px-4 py-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-[13px] font-semibold text-ink">
+              {sch.name} · học kỳ {sch.term}
+            </p>
+            <Chip tone={sch.eligible ? "ok" : "warn"}>{sch.eligible ? "Đủ điều kiện" : "Chưa đủ điều kiện"}</Chip>
+          </div>
+          <ul className="mt-2 grid gap-1 text-[12.5px] sm:grid-cols-3">
+            {sch.conditions.map((c) => (
+              <li key={c.label} className={c.ok ? "text-ink-2" : "text-warn"}>
+                {c.ok ? "✓" : "✗"} {c.label} <span className="text-muted">({c.value})</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+        <p className="min-w-0 flex-1 text-[11.5px] text-faint">
+          {f.payment_deadline} Miễn giảm học phí, vay vốn ngân hàng chính sách, học bổng: hỏi cố vấn để xem điều kiện và
+          nơi nộp hồ sơ. Nguồn số liệu: {f.source}.
+        </p>
+        <button
+          type="button"
+          onClick={() => ask(FINANCE_PROMPT, "Thiếu tiền kỳ tới")}
+          className="inline-flex h-[32px] shrink-0 items-center gap-1.5 rounded-full bg-ink px-3.5 text-[12px] font-medium text-white transition hover:bg-black"
+        >
+          <IconMessage size={13} />
+          Hỏi cố vấn
+        </button>
+      </div>
     </Panel>
   );
 }
@@ -594,8 +700,9 @@ function AdvisingChat({
     if (summary?.debts.length) list.push(`Kỳ tới mình nên đăng ký học lại ${summary.debts[0].code} và môn gì?`);
     if (summary?.warnings.length) list.push("Làm sao để thoát cảnh báo học tập?");
     if (summary?.improvements.length) list.push("Muốn ra trường loại Giỏi thì mình cần làm gì?");
+    list.push(FINANCE_PROMPT);
     list.push("Học cải thiện điểm thì tính điểm thế nào?");
-    return list.slice(0, 3);
+    return list.slice(0, 4);
   }, [summary]);
 
   return (
@@ -632,6 +739,7 @@ function AdvisingChat({
 export function AdvisingPage() {
   const summary = useAdvisingSummary();
   const grades = useGrades();
+  const finance = useAdvisingFinance();
   const seq = useRef(0);
   const [prompt, setPrompt] = useState<{ id: number; text: string; tag: string } | null>(null);
   const ask = (text: string, tag: string) => setPrompt({ id: ++seq.current, text, tag });
@@ -696,6 +804,7 @@ export function AdvisingPage() {
                 </div>
               </Panel>
             )}
+            {finance.data && <Finance f={finance.data} ask={ask} />}
             <Simulator grades={grades.data ?? []} />
           </>
         )}

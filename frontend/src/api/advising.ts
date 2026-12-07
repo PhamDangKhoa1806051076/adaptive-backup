@@ -116,6 +116,47 @@ export interface SimulateOut {
   } | null;
 }
 
+export interface PlanSubjectOut {
+  code: string;
+  title: string;
+  credits: number;
+  kind: string;
+  fee: number;
+}
+
+export interface PlanOut {
+  key: "saving" | "full";
+  label: string;
+  subjects: PlanSubjectOut[];
+  other_credits: number;
+  other_label: string;
+  credits: number;
+  fee: number;
+  load_per_term: number;
+  remaining_after: number;
+  terms_to_graduate: number;
+}
+
+export interface ScholarshipOut {
+  name: string;
+  term: number;
+  eligible: boolean;
+  conditions: { label: string; ok: boolean; value: string }[];
+}
+
+export interface FinanceOut {
+  source: string;
+  currency: string;
+  price_per_credit: number;
+  retake_factor: number;
+  min_credits: number;
+  max_credits: number;
+  plans: PlanOut[];
+  fee_difference: number;
+  scholarship: ScholarshipOut | null;
+  payment_deadline: string;
+}
+
 const KEY = ["advising"] as const;
 
 export function useCurriculum() {
@@ -140,11 +181,19 @@ export function useAdvisingSummary() {
   });
 }
 
+export function useAdvisingFinance() {
+  return useQuery({
+    queryKey: [...KEY, "finance"],
+    queryFn: async () => (await apiClient.get<FinanceOut>("/advising/finance")).data,
+  });
+}
+
 function useInvalidate() {
   const qc = useQueryClient();
   return () => {
     void qc.invalidateQueries({ queryKey: [...KEY, "grades"] });
     void qc.invalidateQueries({ queryKey: [...KEY, "summary"] });
+    void qc.invalidateQueries({ queryKey: [...KEY, "finance"] });
   };
 }
 
