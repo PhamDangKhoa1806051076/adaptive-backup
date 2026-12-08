@@ -1,0 +1,24 @@
+{
+  "checked": "2026-12-08",
+  "note": "Số điện thoại kiểm tra ngày 08/12/2026 từ các nguồn bên dưới. Kiểm tra lại định kỳ; thêm số phòng tư vấn tâm lý của trường khi có.",
+  "emergency": {
+    "name": "Cấp cứu",
+    "phone": "115",
+    "hours": "24/7",
+    "source": "https://findahelpline.com/countries/vn"
+  },
+  "lines": [
+    {
+      "name": "Đường dây sức khỏe tâm thần, Bệnh viện Tâm thần TP.HCM",
+      "phone": "1900 1267",
+      "hours": "24/7",
+      "source": "https://www.rmit.edu.vn/vi/tin-tuc/tat-ca-tin-tuc/2025/sep/con-tre-dang-can-giup-do-chung-tay-phong-ngua-tu-tu-o-tre-vi-thanh-nien"
+    },
+    {
+      "name": "Đường dây Ngày Mai (hỗ trợ người trầm cảm, miễn phí)",
+      "phone": "096 306 1414",
+      "hours": "13:00–20:30, thứ Tư đến Chủ nhật",
+      "source": "https://findahelpline.com/countries/vn/topics/suicidal-thoughts"
+    }
+  ]
+}

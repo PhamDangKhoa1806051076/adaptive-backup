@@ -1,4 +1,4 @@
-"""Database bản v2: đủ 33 bảng, migration khớp models, ràng buộc chính hoạt động."""
+"""Database bản v2: đủ 34 bảng, migration khớp models, ràng buộc chính hoạt động."""
 
 import pytest
 from sqlalchemy import select, text
@@ -52,10 +52,11 @@ EXPECTED_TABLES = {
     "track_advices",
     # 7. tư vấn học vụ
     "student_grades",
+    "support_requests",
 }
 
 
-def test_all_33_tables():
+def test_all_34_tables():
     assert set(Base.metadata.tables) == EXPECTED_TABLES
 
 

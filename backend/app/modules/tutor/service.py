@@ -32,9 +32,10 @@ from app.models.content import Course, Lesson, LessonSkill, Question, QuestionOp
 from app.models.user import User
 from app.modules.advising.profile import advising_profile
 from app.modules.advising.rules import load_curriculum
-from app.modules.ai.client import AiError, get_embedder, get_stream_client, model_for
+from app.modules.ai.client import AiError, FakeClient, get_embedder, get_stream_client, model_for
 from app.modules.ai.mastery import ERROR_LABEL, LEVEL_LABEL
 from app.modules.enrollment import published_course
+from app.modules.support.triage import Triage, classify, crisis_reply
 from app.modules.track.advisor import CODE_RE, advice_input, gather_signals
 from app.modules.track.service import build_matrix
 from app.modules.tutor import knowledge
@@ -300,7 +301,9 @@ nơi nộp hồ sơ (phòng Công tác sinh viên, phòng Kế hoạch - Tài ch
 liệu tham khảo.
 - Sinh viên căng thẳng, chán nản hay lo vì tiền thì động viên một câu ngắn trước khi tư vấn. Chỉ \
 khi có dấu hiệu muốn tự làm hại bản thân mới khuyên họ nói ngay với người thân, cố vấn học tập \
-hoặc đường dây hỗ trợ, và không tư vấn học vụ lúc đó."""
+hoặc đường dây hỗ trợ, và không tư vấn học vụ lúc đó.
+- Việc cần người thật quyết (xin ngoại lệ, phúc khảo, hoàn cảnh đặc biệt, áp lực kéo dài) thì \
+gợi ý bấm nút "Nhờ cán bộ hỗ trợ" trong khung chat để cán bộ của khoa liên hệ."""
 
 PROFILE_MARK = "Hồ sơ người học (JSON):\n"
 DOCS_MARK = "Tài liệu tham khảo:\n"
@@ -520,6 +523,15 @@ class Turn:
     hits: list[Hit]
     retrieval_ms: int
     profile: dict
+    triage: Triage = field(default_factory=lambda: Triage("khac", False))
+
+
+DEFAULT_TOPIC = {"advising": "hoc_vu"}
+
+
+def crisis_client() -> FakeClient:
+    """Có dấu hiệu khủng hoảng: không hỏi model, trả câu cố định kèm đường dây hỗ trợ."""
+    return FakeClient(replies=[crisis_reply()], model="safety-reply")
 
 
 def prepare_turn(db: Session, user: User, scope: Scope, question: str) -> Turn:
@@ -567,6 +579,7 @@ def prepare_turn(db: Session, user: User, scope: Scope, question: str) -> Turn:
             hits=hits,
             retrieval_ms=retrieval_ms,
             profile=profile,
+            triage=classify(question, DEFAULT_TOPIC.get(scope.kind, "khac")),
         )
     except BaseException:
         release(user.id)
@@ -592,6 +605,8 @@ def stream_turn(bind: Engine, turn: Turn, client=None) -> Iterator[str]:
     pieces: list[str] = []
     error: str | None = None
     saved = False
+    if turn.triage.crisis:
+        client = crisis_client()
     client = client or get_stream_client(fake_reply, model=model_for(TASK))
     model = getattr(client, "model", None)
     try:
@@ -599,6 +614,7 @@ def stream_turn(bind: Engine, turn: Turn, client=None) -> Iterator[str]:
             "meta",
             {
                 "question_id": turn.question_id,
+                "triage": turn.triage.as_dict(),
                 "sources": [
                     citation(i, h, turn.scope, False) for i, h in enumerate(turn.hits, start=1)
                 ],
@@ -617,6 +633,8 @@ def stream_turn(bind: Engine, turn: Turn, client=None) -> Iterator[str]:
             log.warning("Gia sư AI lỗi (user %s): %s", turn.user_id, e)
         answer = "".join(pieces).strip()
         citations, flags = check_answer(answer, turn.hits, turn.scope, turn.profile)
+        if turn.triage.crisis:
+            flags = []
         last = getattr(client, "last", None)
         if last is not None and last.truncated:
             flags.append("Câu trả lời bị cắt vì quá dài.")
@@ -627,7 +645,12 @@ def stream_turn(bind: Engine, turn: Turn, client=None) -> Iterator[str]:
         else:
             yield sse(
                 "done",
-                {"message_id": message_id, "citations": citations, "flags": flags},
+                {
+                    "message_id": message_id,
+                    "citations": citations,
+                    "flags": flags,
+                    "triage": turn.triage.as_dict(),
+                },
             )
     except GeneratorExit:  # trình duyệt đóng kết nối: vẫn lưu phần đã có (nếu chưa lưu)
         if not saved:
@@ -668,6 +691,7 @@ def _save(
                     "track_code": turn.scope.track_code,
                     "question": turn.question,
                     "retrieval_ms": turn.retrieval_ms,
+                    "triage": turn.triage.as_dict(),
                     "profile": turn.profile,
                     "prompt_tokens": getattr(last, "prompt_tokens", None),
                     "output_tokens": getattr(last, "output_tokens", None),

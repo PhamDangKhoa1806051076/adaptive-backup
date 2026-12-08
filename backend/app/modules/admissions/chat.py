@@ -28,6 +28,7 @@ from app.modules.admissions import calc
 from app.modules.admissions.data import Catalog, load_catalog
 from app.modules.admissions.schemas import AdmissionChatIn, CheckIn
 from app.modules.ai.client import AiError, get_embedder, get_stream_client, model_for
+from app.modules.support.triage import Triage, classify
 from app.modules.tutor import knowledge, service
 from app.modules.tutor.knowledge import Hit
 
@@ -284,6 +285,7 @@ class Turn:
     retrieval_ms: int
     data: dict
     pool: str  # văn bản chứa mọi con số hợp lệ cho hậu kiểm
+    triage: Triage = Triage("tuyen_sinh", False)
 
 
 def acquire(ip: str) -> None:
@@ -336,6 +338,7 @@ def prepare_turn(db: Session, ip: str, body: AdmissionChatIn) -> Turn:
             retrieval_ms=retrieval_ms,
             data=data,
             pool=pool,
+            triage=classify(question, "tuyen_sinh"),
         )
     except BaseException:
         release(ip)
@@ -354,6 +357,8 @@ def stream_turn(bind: Engine, turn: Turn, client=None) -> Iterator[str]:
     pieces: list[str] = []
     error: str | None = None
     saved = False
+    if turn.triage.crisis:
+        client = service.crisis_client()
     client = client or get_stream_client(fake_reply, model=model_for(TASK))
     model = getattr(client, "model", None)
     try:
@@ -361,6 +366,7 @@ def stream_turn(bind: Engine, turn: Turn, client=None) -> Iterator[str]:
             "meta",
             {
                 "question_id": None,
+                "triage": turn.triage.as_dict(),
                 "sources": [
                     service.citation(i, h, SCOPE, False) for i, h in enumerate(turn.hits, start=1)
                 ],
@@ -379,6 +385,8 @@ def stream_turn(bind: Engine, turn: Turn, client=None) -> Iterator[str]:
             log.warning("Tư vấn tuyển sinh AI lỗi: %s", e)
         answer = "".join(pieces).strip()
         citations, flags = check_answer(answer, turn)
+        if turn.triage.crisis:
+            flags = []
         last = getattr(client, "last", None)
         if last is not None and last.truncated:
             flags.append("Câu trả lời bị cắt vì quá dài.")
@@ -389,7 +397,15 @@ def stream_turn(bind: Engine, turn: Turn, client=None) -> Iterator[str]:
                 "error", {"detail": "Tư vấn viên AI đang bận hoặc chưa bật, bạn thử lại sau nhé."}
             )
         else:
-            yield service.sse("done", {"message_id": None, "citations": citations, "flags": flags})
+            yield service.sse(
+                "done",
+                {
+                    "message_id": None,
+                    "citations": citations,
+                    "flags": flags,
+                    "triage": turn.triage.as_dict(),
+                },
+            )
     except GeneratorExit:
         if not saved:
             answer = "".join(pieces).strip()
@@ -416,6 +432,7 @@ def _save(bind, turn: Turn, answer, flags, error, model, started, t0, last) -> N
                         "question": turn.question,
                         "history_len": turn.history_len,
                         "retrieval_ms": turn.retrieval_ms,
+                        "triage": turn.triage.as_dict(),
                         "check": turn.data.get("kết quả đối chiếu điểm"),
                         "prompt_tokens": getattr(last, "prompt_tokens", None),
                         "output_tokens": getattr(last, "output_tokens", None),
