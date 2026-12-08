@@ -246,3 +246,12 @@ def test_search_query_expands_program_abbreviation_and_skips_history():
         "Ngành CNPM học gì? Công nghệ phần mềm"
     )
     assert chat.search_query(CAT, "Còn học phí?", hist).startswith("Em được 24 điểm")
+
+
+def test_label_wording_is_tidied_and_promises_flagged():
+    raw = "Bạn **khả năng cao đỗ** ngành MMT, khả năng thấp trúng tuyển ngành ANM."
+    assert chat.tidy_answer(raw) == "Bạn **khả năng cao** ngành MMT, khả năng thấp ngành ANM."
+    turn = chat.Turn("ip", "q", 0, [], [], 0, {}, "")
+    _, flags = chat.check_answer("Với 24 điểm bạn chắc chắn đỗ CNPM.", turn)
+    assert flags and "chắc chắn trúng tuyển" in flags[0]
+    assert chat.check_answer("Ngành CNPM: cân nhắc.", turn)[1] == []

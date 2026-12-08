@@ -342,9 +342,29 @@ def prepare_turn(db: Session, ip: str, body: AdmissionChatIn) -> Turn:
         raise
 
 
+# Model nhỏ hay ghép nhãn với chữ "đỗ" ("khả năng cao đỗ"): sửa lại thành đúng nhãn. Câu hứa chắc
+# thật sự ("chắc chắn đỗ", "sẽ trúng tuyển") thì giữ nguyên và cảnh báo người đọc.
+LABEL_PASS_RE = re.compile(r"(khả năng (?:cao|thấp))\s+(?:sẽ\s+)?(?:đỗ|trúng tuyển)", re.I)
+PROMISE_RE = re.compile(
+    r"chắc chắn\s+(?:sẽ\s+)?(?:đỗ|trúng tuyển)|chắc đỗ|sẽ đỗ|sẽ trúng tuyển|đảm bảo\s+(?:đỗ|trúng)"
+    r"|đáp ứng điều kiện trúng tuyển",
+    re.I,
+)
+
+
+def tidy_answer(answer: str) -> str:
+    return LABEL_PASS_RE.sub(lambda m: m.group(1), answer)
+
+
 def check_answer(answer: str, turn: Turn) -> tuple[list[dict], list[str]]:
     citations, flags = service.check_answer(answer, turn.hits, SCOPE)
-    return citations, sorted(set(flags + unknown_scores(answer, turn.pool)))
+    flags = flags + unknown_scores(answer, turn.pool)
+    if PROMISE_RE.search(answer):
+        flags.append(
+            "Câu trả lời nói như chắc chắn trúng tuyển: điểm chuẩn mỗi năm một khác, hãy xem "
+            "đây chỉ là khả năng."
+        )
+    return citations, sorted(set(flags))
 
 
 def stream_turn(bind: Engine, turn: Turn, client=None) -> Iterator[str]:
@@ -377,7 +397,8 @@ def stream_turn(bind: Engine, turn: Turn, client=None) -> Iterator[str]:
         except AiError as e:
             error = str(e)
             log.warning("Tư vấn tuyển sinh AI lỗi: %s", e)
-        answer = "".join(pieces).strip()
+        raw = "".join(pieces).strip()
+        answer = tidy_answer(raw)
         citations, flags = check_answer(answer, turn)
         last = getattr(client, "last", None)
         if last is not None and last.truncated:
@@ -389,10 +410,13 @@ def stream_turn(bind: Engine, turn: Turn, client=None) -> Iterator[str]:
                 "error", {"detail": "Tư vấn viên AI đang bận hoặc chưa bật, bạn thử lại sau nhé."}
             )
         else:
-            yield service.sse("done", {"message_id": None, "citations": citations, "flags": flags})
+            done = {"message_id": None, "citations": citations, "flags": flags}
+            if answer != raw:  # trình duyệt thay phần chữ đã hiện bằng bản đã sửa nhãn
+                done["text"] = answer
+            yield service.sse("done", done)
     except GeneratorExit:
         if not saved:
-            answer = "".join(pieces).strip()
+            answer = tidy_answer("".join(pieces).strip())
             _, flags = check_answer(answer, turn)
             _save(bind, turn, answer, flags, "client_closed", model, started, t0, None)
         raise
