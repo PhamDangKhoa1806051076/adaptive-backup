@@ -50,7 +50,7 @@ export function useAdmissionChat(check: CheckIn | null) {
             onDone: (d) =>
               patch((it) => ({
                 ...it,
-                content: it.content.trim(),
+                content: (d.text ?? it.content).trim(),
                 citations: d.citations,
                 flags: d.flags,
                 streaming: false,

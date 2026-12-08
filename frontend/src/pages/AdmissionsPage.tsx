@@ -13,7 +13,7 @@ import {
 } from "../api/admissions";
 import { extractApiErrorMessage } from "../api/errors";
 import { useAuth } from "../auth/useAuth";
-import { IconArrowRight, IconMessage, IconRefresh } from "../components/Icons";
+import { IconArrowRight, IconMaximize, IconMessage, IconMinimize, IconRefresh } from "../components/Icons";
 import { Logo } from "../components/Logo";
 import { TutorChatPanel } from "../components/TutorChatPanel";
 import { useAdmissionChat } from "../hooks/useAdmissionChat";
@@ -418,10 +418,14 @@ function AdmissionChat({
   aiMode,
   check,
   prompt,
+  expanded,
+  onToggleExpand,
 }: {
   aiMode: "fake" | "ollama" | null;
   check: { input: CheckIn; out: CheckOut } | null;
   prompt: { id: number; text: string; tag: string } | null;
+  expanded: boolean;
+  onToggleExpand: () => void;
 }) {
   const chat = useAdmissionChat(check?.input ?? null);
   const { send } = chat;
@@ -452,6 +456,18 @@ function AdmissionChat({
       sourceLabel="tài liệu tuyển sinh"
       maxLength={500}
       fill
+      headerActions={
+        <button
+          type="button"
+          onClick={onToggleExpand}
+          title={expanded ? "Thu nhỏ khung chat (Esc)" : "Phóng to khung chat"}
+          aria-label={expanded ? "Thu nhỏ" : "Phóng to"}
+          className="inline-flex h-[32px] shrink-0 items-center justify-center gap-1.5 rounded-full border border-line bg-white px-3 text-[12px] text-muted transition hover:bg-page hover:text-ink"
+        >
+          {expanded ? <IconMinimize size={13} /> : <IconMaximize size={13} />}
+          {expanded ? "Thu nhỏ" : "Phóng to"}
+        </button>
+      }
       onSend={(text) => void send(text)}
       onReset={chat.reset}
     />
@@ -472,6 +488,22 @@ export function AdmissionsPage() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, []);
+  const [chatExpanded, setChatExpanded] = useState(false);
+
+  // Khung chat phóng to: khóa cuộn trang phía sau, Esc để thu nhỏ
+  useEffect(() => {
+    if (!chatExpanded) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setChatExpanded(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [chatExpanded]);
 
   return (
     <div className="liquid-glass-canvas min-h-screen px-3 py-4 sm:px-6 sm:py-6">
@@ -549,8 +581,37 @@ export function AdmissionsPage() {
             </>
           )}
         </div>
-        <div className="h-[640px] min-w-0 xl:sticky xl:top-6 xl:h-[calc(100vh-7rem)] xl:self-start">
-          <AdmissionChat aiMode={data?.ai_mode ?? null} check={check} prompt={prompt} />
+        <div
+          className={`relative h-[640px] min-w-0 xl:sticky xl:top-6 xl:h-[calc(100vh-7rem)] xl:self-start ${
+            chatExpanded ? "z-50" : ""
+          }`}
+        >
+          {chatExpanded && (
+            <div
+              aria-hidden="true"
+              onClick={() => setChatExpanded(false)}
+              className="fixed inset-0 bg-ink/40 backdrop-blur-[2px]"
+            />
+          )}
+          {/* Cùng một phần tử khi phóng to/thu nhỏ để khung chat không bị unmount, giữ nguyên lịch sử */}
+          <div
+            role={chatExpanded ? "dialog" : undefined}
+            aria-modal={chatExpanded || undefined}
+            aria-label={chatExpanded ? "Tư vấn tuyển sinh AI (phóng to)" : undefined}
+            className={
+              chatExpanded
+                ? "fixed inset-x-0 top-[3vh] mx-auto h-[94vh] w-[calc(100%-2rem)] max-w-[900px]"
+                : "h-full"
+            }
+          >
+            <AdmissionChat
+              aiMode={data?.ai_mode ?? null}
+              check={check}
+              prompt={prompt}
+              expanded={chatExpanded}
+              onToggleExpand={() => setChatExpanded((v) => !v)}
+            />
+          </div>
         </div>
       </main>
     </div>

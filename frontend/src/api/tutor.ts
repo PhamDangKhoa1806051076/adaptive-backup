@@ -51,7 +51,13 @@ export async function clearTutorHistory(s: TutorScope): Promise<void> {
 export interface StreamHandlers {
   onMeta?: (data: { question_id: number | null; sources: TutorCitation[] }) => void;
   onDelta: (text: string) => void;
-  onDone: (data: { message_id: number | null; citations: TutorCitation[]; flags: string[] }) => void;
+  /** text: bản câu trả lời đã được máy chủ sửa (nếu có), thay cho phần chữ đã stream */
+  onDone: (data: {
+    message_id: number | null;
+    citations: TutorCitation[];
+    flags: string[];
+    text?: string;
+  }) => void;
 }
 
 /**
