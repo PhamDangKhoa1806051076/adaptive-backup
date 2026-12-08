@@ -17,6 +17,13 @@ export interface TutorCitation {
   cited: boolean;
 }
 
+/** Bộ phân loại của máy chủ: chủ đề câu hỏi và cờ dấu hiệu khủng hoảng */
+export interface Triage {
+  topic: "hoc_vu" | "tai_chinh" | "tuyen_sinh" | "tam_ly" | "khac";
+  label: string;
+  crisis: boolean;
+}
+
 export interface TutorMessageOut {
   id: number;
   role: "learner" | "assistant";
@@ -49,7 +56,7 @@ export async function clearTutorHistory(s: TutorScope): Promise<void> {
 }
 
 export interface StreamHandlers {
-  onMeta?: (data: { question_id: number | null; sources: TutorCitation[] }) => void;
+  onMeta?: (data: { question_id: number | null; sources: TutorCitation[]; triage?: Triage }) => void;
   onDelta: (text: string) => void;
   /** text: bản câu trả lời đã được máy chủ sửa (nếu có), thay cho phần chữ đã stream */
   onDone: (data: {
@@ -57,6 +64,7 @@ export interface StreamHandlers {
     citations: TutorCitation[];
     flags: string[];
     text?: string;
+    triage?: Triage;
   }) => void;
 }
 

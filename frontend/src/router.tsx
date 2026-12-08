@@ -16,6 +16,7 @@ import { OrientationPage } from "./pages/OrientationPage";
 import { PracticePage } from "./pages/PracticePage";
 import { PracticeSessionPage } from "./pages/PracticeSessionPage";
 import { RegisterPage } from "./pages/RegisterPage";
+import { SupportStaffPage } from "./pages/SupportStaffPage";
 
 const SOON = [
   {
@@ -51,6 +52,7 @@ export const router = createBrowserRouter([
           { path: "/nang-luc", element: <MasteryPage /> },
           { path: "/lo-trinh", element: <LearningPathPage /> },
           { path: "/tu-van", element: <AdvisingPage /> },
+          { path: "/ho-tro", element: <SupportStaffPage /> },
           ...SOON.map(({ path, title, description }) => ({
             path,
             element: <ComingSoonPage title={title} description={description} />,

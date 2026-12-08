@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import {
   useAdmissionCheck,
@@ -12,9 +12,11 @@ import {
   type ProgramsOut,
 } from "../api/admissions";
 import { extractApiErrorMessage } from "../api/errors";
+import { recentTranscript } from "../api/support";
 import { useAuth } from "../auth/useAuth";
 import { IconArrowRight, IconMaximize, IconMessage, IconMinimize, IconRefresh } from "../components/Icons";
 import { Logo } from "../components/Logo";
+import { SupportDialog } from "../components/SupportDialog";
 import { TutorChatPanel } from "../components/TutorChatPanel";
 import { useAdmissionChat } from "../hooks/useAdmissionChat";
 
@@ -429,6 +431,9 @@ function AdmissionChat({
 }) {
   const chat = useAdmissionChat(check?.input ?? null);
   const { send } = chat;
+  const [helpOpen, setHelpOpen] = useState(false);
+  const closeHelp = useCallback(() => setHelpOpen(false), []);
+  const lastQuestion = [...chat.items].reverse().find((it) => it.role === "learner")?.content ?? "";
   const last = useRef(0);
   useEffect(() => {
     if (!prompt || prompt.id === last.current) return;
@@ -443,34 +448,46 @@ function AdmissionChat({
     [check]
   );
   return (
-    <TutorChatPanel
-      title="Tư vấn tuyển sinh AI"
-      subtitle={<>Dựa trên tài liệu tuyển sinh mẫu, không lưu lịch sử</>}
-      aiMode={aiMode}
-      items={chat.items}
-      loading={false}
-      busy={chat.busy}
-      welcome={WELCOME}
-      quickPrompts={quick}
-      placeholder="Ví dụ: em được 22 điểm D01 thì chọn ngành nào?"
-      sourceLabel="tài liệu tuyển sinh"
-      maxLength={500}
-      fill
-      headerActions={
-        <button
-          type="button"
-          onClick={onToggleExpand}
-          title={expanded ? "Thu nhỏ khung chat (Esc)" : "Phóng to khung chat"}
-          aria-label={expanded ? "Thu nhỏ" : "Phóng to"}
-          className="inline-flex h-[32px] shrink-0 items-center justify-center gap-1.5 rounded-full border border-line bg-white px-3 text-[12px] text-muted transition hover:bg-page hover:text-ink"
-        >
-          {expanded ? <IconMinimize size={13} /> : <IconMaximize size={13} />}
-          {expanded ? "Thu nhỏ" : "Phóng to"}
-        </button>
-      }
-      onSend={(text) => void send(text)}
-      onReset={chat.reset}
-    />
+    <>
+      <TutorChatPanel
+        title="Tư vấn tuyển sinh AI"
+        subtitle={<>Dựa trên tài liệu tuyển sinh mẫu, không lưu lịch sử</>}
+        aiMode={aiMode}
+        items={chat.items}
+        loading={false}
+        busy={chat.busy}
+        welcome={WELCOME}
+        quickPrompts={quick}
+        placeholder="Ví dụ: em được 22 điểm D01 thì chọn ngành nào?"
+        sourceLabel="tài liệu tuyển sinh"
+        maxLength={500}
+        fill
+        headerActions={
+          <button
+            type="button"
+            onClick={onToggleExpand}
+            title={expanded ? "Thu nhỏ khung chat (Esc)" : "Phóng to khung chat"}
+            aria-label={expanded ? "Thu nhỏ" : "Phóng to"}
+            className="inline-flex h-[32px] shrink-0 items-center justify-center gap-1.5 rounded-full border border-line bg-white px-3 text-[12px] text-muted transition hover:bg-page hover:text-ink"
+          >
+            {expanded ? <IconMinimize size={13} /> : <IconMaximize size={13} />}
+            {expanded ? "Thu nhỏ" : "Phóng to"}
+          </button>
+        }
+  onSend={(text) => void send(text)}
+        onReset={chat.reset}
+        showTopic
+        onEscalate={() => setHelpOpen(true)}
+      />
+      {helpOpen && (
+        <SupportDialog
+          onClose={closeHelp}
+          defaultQuestion={lastQuestion}
+          transcript={recentTranscript(chat.items)}
+          isPublic
+        />
+      )}
+    </>
   );
 }
 

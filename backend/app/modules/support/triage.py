@@ -4,7 +4,8 @@ Chạy trước khi gọi model: câu có dấu hiệu muốn tự làm hại b�
 lời cố định kèm đường dây hỗ trợ (data/support/helplines.json) và gợi ý nhờ cán bộ.
 
 Từ khóa viết có dấu; mỗi từ khóa tự có thêm dạng không dấu (sinh viên hay gõ không dấu), trừ từ
-khóa bắt đầu bằng "=" (dạng không dấu dễ trùng nghĩa khác, vd "tự tử" / "từ từ" đều là "tu tu").
+khóa bắt đầu bằng "=" (dạng không dấu dễ trùng nghĩa khác, vd "tự tử" / "từ từ" đều là "tu tu");
+cụm dài hơn như "muốn tự tử" vẫn có dạng không dấu: báo nhầm còn hơn bỏ sót.
 """
 
 import json
@@ -115,6 +116,10 @@ KEYWORDS = {
 
 CRISIS = [
     "=tự tử",
+    "muốn tự tử",
+    "định tự tử",
+    "nghĩ đến tự tử",
+    "nghĩ tới tự tử",
     "tự sát",
     "muốn chết",
     "không muốn sống",

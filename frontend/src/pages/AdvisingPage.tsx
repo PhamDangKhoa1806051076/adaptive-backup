@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import {
   useAddGrade,
@@ -15,7 +15,9 @@ import {
   type SummaryOut,
 } from "../api/advising";
 import { extractApiErrorMessage } from "../api/errors";
+import { recentTranscript, STATUS_LABELS, useMySupport } from "../api/support";
 import { IconClose, IconMaximize, IconMessage, IconMinimize, IconRefresh } from "../components/Icons";
+import { SupportDialog } from "../components/SupportDialog";
 import { TutorChatPanel } from "../components/TutorChatPanel";
 import { useTutorChat } from "../hooks/useTutorChat";
 
@@ -664,6 +666,36 @@ function Transcript({ grades }: { grades: GradeOut[] }) {
   );
 }
 
+function MySupport() {
+  const mine = useMySupport();
+  const rows = mine.data ?? [];
+  if (rows.length === 0) return null;
+  return (
+    <Panel className="px-5 py-4">
+      <SectionTitle title="Yêu cầu hỗ trợ của tôi" hint="Gửi từ nút “Nhờ cán bộ” trong khung chat." />
+      <ul className="space-y-2.5">
+        {rows.map((r) => (
+          <li key={r.id} className="rounded-[14px] border border-line bg-white/70 px-3.5 py-2.5 text-[12.5px]">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Chip tone={r.status === "done" ? "ok" : r.status === "new" ? "warn" : "neutral"}>
+                {STATUS_LABELS[r.status]}
+              </Chip>
+              <Chip>{r.topic_label}</Chip>
+              <span className="text-[11px] text-faint">{new Date(r.created_at).toLocaleString("vi-VN")}</span>
+            </div>
+            <p className="mt-1.5 text-ink-2">{r.question}</p>
+            {r.staff_note && (
+              <p className="mt-1.5 rounded-[10px] bg-brand-soft/70 px-2.5 py-1.5 text-brand-ink">
+                Cán bộ nhắn: {r.staff_note}
+              </p>
+            )}
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  );
+}
+
 function welcomeText(s: SummaryOut | undefined): string {
   if (!s || s.gpa === null) {
     return "Chào bạn, mình là cố vấn học vụ AI. Bạn nhập bảng điểm ở bên trái để mình tư vấn theo số liệu riêng của bạn: nợ môn, học lại, cải thiện điểm, cảnh báo học tập. Câu hỏi chung về quy chế thì cứ hỏi luôn nhé.";
@@ -688,6 +720,9 @@ function AdvisingChat({
 }) {
   const chat = useTutorChat({ scope: "advising" });
   const { send } = chat;
+  const [helpOpen, setHelpOpen] = useState(false);
+  const closeHelp = useCallback(() => setHelpOpen(false), []);
+  const lastQuestion = [...chat.items].reverse().find((it) => it.role === "learner")?.content ?? "";
   const last = useRef(0);
   useEffect(() => {
     if (!prompt || prompt.id === last.current) return;
@@ -706,33 +741,44 @@ function AdvisingChat({
   }, [summary]);
 
   return (
-    <TutorChatPanel
-      title="Cố vấn học vụ AI"
-      subtitle={<>Dựa trên bảng điểm của bạn và quy chế mẫu</>}
-      aiMode={chat.aiMode}
-      items={chat.items}
-      loading={chat.loading}
-      busy={chat.busy}
-      welcome={welcomeText(summary)}
-      quickPrompts={quick}
-      placeholder="Ví dụ: mình nợ 2 môn, kỳ tới nên đăng ký thế nào?"
-      sourceLabel="quy chế học vụ"
-      fill
-      headerActions={
-        <button
-          type="button"
-          onClick={onToggleExpand}
-          title={expanded ? "Thu nhỏ khung chat (Esc)" : "Phóng to khung chat"}
-          aria-label={expanded ? "Thu nhỏ" : "Phóng to"}
-          className="inline-flex h-[32px] shrink-0 items-center justify-center gap-1.5 rounded-full border border-line bg-white px-3 text-[12px] text-muted transition hover:bg-page hover:text-ink"
-        >
-          {expanded ? <IconMinimize size={13} /> : <IconMaximize size={13} />}
-          {expanded ? "Thu nhỏ" : "Phóng to"}
-        </button>
-      }
-      onSend={(text) => void send(text)}
-      onReset={() => void chat.reset()}
-    />
+    <>
+      <TutorChatPanel
+        title="Cố vấn học vụ AI"
+        subtitle={<>Dựa trên bảng điểm của bạn và quy chế mẫu</>}
+        aiMode={chat.aiMode}
+        items={chat.items}
+        loading={chat.loading}
+        busy={chat.busy}
+        welcome={welcomeText(summary)}
+        quickPrompts={quick}
+        placeholder="Ví dụ: mình nợ 2 môn, kỳ tới nên đăng ký thế nào?"
+        sourceLabel="quy chế học vụ"
+        fill
+        headerActions={
+          <button
+            type="button"
+            onClick={onToggleExpand}
+            title={expanded ? "Thu nhỏ khung chat (Esc)" : "Phóng to khung chat"}
+            aria-label={expanded ? "Thu nhỏ" : "Phóng to"}
+            className="inline-flex h-[32px] shrink-0 items-center justify-center gap-1.5 rounded-full border border-line bg-white px-3 text-[12px] text-muted transition hover:bg-page hover:text-ink"
+          >
+            {expanded ? <IconMinimize size={13} /> : <IconMaximize size={13} />}
+            {expanded ? "Thu nhỏ" : "Phóng to"}
+          </button>
+        }
+  onSend={(text) => void send(text)}
+        onReset={() => void chat.reset()}
+        showTopic
+        onEscalate={() => setHelpOpen(true)}
+      />
+      {helpOpen && (
+        <SupportDialog
+          onClose={closeHelp}
+          defaultQuestion={lastQuestion}
+          transcript={recentTranscript(chat.items)}
+        />
+      )}
+    </>
   );
 }
 
@@ -808,6 +854,7 @@ export function AdvisingPage() {
             <Simulator grades={grades.data ?? []} />
           </>
         )}
+        <MySupport />
         <Transcript grades={grades.data ?? []} />
       </div>
       <div

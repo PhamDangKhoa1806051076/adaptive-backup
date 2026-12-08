@@ -46,6 +46,7 @@ export function useAdmissionChat(check: CheckIn | null) {
         await streamAdmissionChat(
           { message: text, history, check: checkRef.current },
           {
+            onMeta: (m) => patch((it) => ({ ...it, triage: m.triage })),
             onDelta: (piece) => patch((it) => ({ ...it, content: it.content + piece })),
             onDone: (d) =>
               patch((it) => ({

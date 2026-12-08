@@ -3,6 +3,7 @@ import {
   clearTutorHistory,
   getTutorHistory,
   streamTutorChat,
+  type Triage,
   type TutorCitation,
   type TutorScope,
 } from "../api/tutor";
@@ -13,6 +14,8 @@ export interface ChatItem {
   content: string;
   citations: TutorCitation[];
   flags?: string[];
+  /** Chủ đề máy chủ gán cho câu hỏi (chỉ có ở câu trả lời trong phiên này) */
+  triage?: Triage;
   contextTag?: string;
   streaming?: boolean;
   error?: string;
@@ -89,11 +92,12 @@ export function useTutorChat(scope: TutorScope) {
           scopeRef.current,
           text,
           {
+            onMeta: (m) => patch((it) => ({ ...it, triage: m.triage })),
             onDelta: (piece) => patch((it) => ({ ...it, content: it.content + piece })),
             onDone: (d) =>
               patch((it) => ({
                 ...it,
-                content: it.content.trim(),
+                content: (d.text ?? it.content).trim(),
                 citations: d.citations,
                 flags: d.flags,
                 streaming: false,

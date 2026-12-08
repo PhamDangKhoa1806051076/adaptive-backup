@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import remarkGfm from "remark-gfm";
 import type { TutorCitation } from "../api/tutor";
 import type { ChatItem } from "../hooks/useTutorChat";
-import { IconMessage, IconRefresh, IconSend, Sparkle } from "./Icons";
+import { IconMessage, IconRefresh, IconSend, IconUsers, Sparkle } from "./Icons";
 
 function Citations({ citations, currentLessonId }: { citations: TutorCitation[]; currentLessonId?: number }) {
   const shown = citations.filter((c) => c.cited);
@@ -43,16 +43,32 @@ function Bubble({
   currentLessonId,
   sourceLabel = "nội dung khóa học",
   wide = false,
+  showTopic = false,
+  onEscalate,
 }: {
   item: ChatItem;
   currentLessonId?: number;
   sourceLabel?: string;
   /** Câu trả lời của AI chiếm hết bề ngang khung (khung hẹp, câu trả lời dài) */
   wide?: boolean;
+  /** Hiện nhãn chủ đề máy chủ gán cho câu hỏi (trang tư vấn) */
+  showTopic?: boolean;
+  onEscalate?: () => void;
 }) {
   const mine = item.role === "learner";
+  const crisis = !mine && item.triage?.crisis;
   return (
     <div className={`flex flex-col ${mine ? "items-end" : "items-start"}`}>
+      {!mine && showTopic && item.triage && (
+        <span
+          title="Chủ đề hệ thống nhận ra từ câu hỏi"
+          className={`mb-1 rounded-full px-2 py-0.5 text-[10.5px] font-medium ${
+            crisis ? "bg-[#FBF0E9] text-warn" : "bg-brand-soft text-brand-ink"
+          }`}
+        >
+          {crisis ? "Cần hỗ trợ ngay" : `Chủ đề: ${item.triage.label}`}
+        </span>
+      )}
       {item.contextTag && (
         <span className="mb-1 inline-flex items-center gap-1 text-[11px] text-brand-ink">
           <IconMessage size={11} />
@@ -61,6 +77,8 @@ function Bubble({
       )}
       <div
         className={`min-w-0 ${wide && !mine ? "max-w-full" : "max-w-[88%]"} break-words rounded-[18px] px-4 py-3 text-[13px] leading-relaxed ${
+          crisis ? "ring-1 ring-warn/50 " : ""
+        }${
           mine
             ? "liquid-glass-thumb whitespace-pre-line rounded-br-[6px] text-white"
             : "liquid-glass-surface rounded-bl-[6px] text-ink-2"
@@ -90,6 +108,15 @@ function Bubble({
             Lưu ý khi đọc câu trả lời này: {item.flags.join(" ")}
           </p>
         )}
+        {crisis && onEscalate && !item.streaming && (
+          <button
+            type="button"
+            onClick={onEscalate}
+            className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-warn px-3.5 py-1.5 text-[12px] font-medium text-white transition hover:brightness-95"
+          >
+            <IconUsers size={13} /> Nhờ cán bộ hỗ trợ
+          </button>
+        )}
       </div>
     </div>
   );
@@ -114,6 +141,8 @@ export function TutorChatPanel({
   fill = false,
   headerActions,
   maxLength = 1000,
+  showTopic = false,
+  onEscalate,
   className = "",
 }: {
   title: string;
@@ -138,6 +167,10 @@ export function TutorChatPanel({
   headerActions?: ReactNode;
   /** Số ký tự tối đa của một câu hỏi */
   maxLength?: number;
+  /** Hiện nhãn chủ đề (học vụ, tài chính…) trên câu trả lời */
+  showTopic?: boolean;
+  /** Có thì hiện nút "Nhờ cán bộ hỗ trợ" (dưới ô nhập và trong câu trả lời khi cần hỗ trợ ngay) */
+  onEscalate?: () => void;
   className?: string;
 }) {
   const [input, setInput] = useState("");
@@ -218,6 +251,8 @@ export function TutorChatPanel({
               currentLessonId={currentLessonId}
               sourceLabel={sourceLabel}
               wide={fill}
+              showTopic={showTopic}
+              onEscalate={onEscalate}
             />
           ))
         )}
@@ -267,6 +302,17 @@ export function TutorChatPanel({
           <IconSend size={16} />
         </button>
       </form>
+      {onEscalate && (
+        <button
+          type="button"
+          onClick={onEscalate}
+          title="Gửi câu hỏi cho cán bộ của khoa (người thật) để được liên hệ lại"
+          className="mt-2 inline-flex items-center gap-1.5 self-center text-[11.5px] text-muted transition hover:text-brand-ink"
+        >
+          <IconUsers size={12} />
+          Cần người thật tư vấn? <span className="font-medium text-brand-ink underline-offset-2 hover:underline">Nhờ cán bộ hỗ trợ</span>
+        </button>
+      )}
     </section>
   );
 }
