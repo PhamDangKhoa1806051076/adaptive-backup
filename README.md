@@ -51,6 +51,16 @@ python -m scripts.setup_ai      # kiểm tra Ollama, tự tải model chat và b
 uvicorn app.main:app --reload   # backend tự dựng kho tri thức cho gia sư khi khởi động
 ```
 
+Phần tư vấn (học vụ, tài chính, tuyển sinh, nhờ cán bộ) cần thêm, cũng trong `backend/`:
+
+```bash
+python -m scripts.build_knowledge --no-embed   # nạp quy chế + tài liệu tuyển sinh vào kho tri thức (bỏ --no-embed nếu đã có bge-m3)
+python -m scripts.demo_advising                # demo-nomon, demo-caithien, demo-thieutien, demo-canbo (mk demo12345)
+python -m scripts.eval_advising --triage-only  # (tuỳ chọn) chấm nhanh bộ phân loại; bỏ --triage-only để chấm bằng AI
+```
+
+Thử ở `/tu-van` (sinh viên), `/tuyen-sinh` (không cần đăng nhập), `/ho-tro` (đăng nhập demo-canbo).
+
 Máy chưa chạy được model chat thì đặt `AI_PROVIDER=fake` trong `backend/.env`: gia sư trả lời
 giả nhưng vẫn tìm đoạn trích thật bằng bge-m3. Lần đầu backend nhúng khoảng 1000 đoạn (máy chỉ có
 CPU khoảng 10 phút, máy có card khoảng một phút), trong lúc đó gia sư vẫn trả lời được; log backend

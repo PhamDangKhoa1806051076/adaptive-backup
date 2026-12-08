@@ -18,6 +18,22 @@ from scripts import simulate_learners
 from tests.test_ai import NOW, _login, learner, toeic  # noqa: F401
 
 
+@pytest.fixture
+def plan_clock(monkeypatch):
+    """API /plans lấy ngày hôm nay theo đồng hồ thật; kế hoạch trong test lập theo NOW (cố định)
+    nên các ngày của kế hoạch đã qua. Cho trang kế hoạch dùng cùng đồng hồ NOW."""
+    from datetime import datetime as real_datetime
+
+    from app.modules.plan import service as plan_service
+
+    class Frozen(real_datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return NOW if tz is None else NOW.astimezone(tz)
+
+    monkeypatch.setattr(plan_service, "datetime", Frozen)
+
+
 def _run(db, user, course, task="plan") -> AiRun:
     enqueue(db, user.id, course.id, task, "user_click")
     db.commit()
@@ -318,7 +334,7 @@ def run_lessons(db, course) -> list[int]:
 # --- API -------------------------------------------------------------------------------------
 
 
-def test_plan_api_feedback_and_teacher_view(client, db, toeic, learner):  # noqa: F811
+def test_plan_api_feedback_and_teacher_view(client, db, toeic, learner, plan_clock):  # noqa: F811
     auth = _login(client, learner.email, simulate_learners.PASSWORD)
     url = f"/plans/current?course_id={toeic.id}"
     assert client.get(url, headers=auth).json()["state"] == "none"
@@ -360,7 +376,13 @@ def test_plan_api_feedback_and_teacher_view(client, db, toeic, learner):  # noqa
     assert client.get(t_url, headers=auth).status_code == 403
 
 
-def test_practice_from_plan_item_marks_done_and_replans(client, db, toeic, learner):  # noqa: F811
+def test_practice_from_plan_item_marks_done_and_replans(
+    client,
+    db,
+    toeic,
+    learner,
+    plan_clock,  # noqa: F811
+):
     _plan(db, learner, toeic)
     auth = _login(client, learner.email, simulate_learners.PASSWORD)
     body = client.get(f"/plans/current?course_id={toeic.id}", headers=auth).json()
