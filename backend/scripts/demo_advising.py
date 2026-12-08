@@ -14,7 +14,10 @@ Mật khẩu demo12345. Bảng điểm theo chương trình mẫu data/advising/
 - demo-thieutien@example.com Võ Thanh Tâm, học kỳ 2: nợ COS120, GPA 2.29 (Trung bình), học kỳ 2
   chưa đạt học bổng khuyến khích; để thử mục "Học phí & hỗ trợ tài chính" (thiếu tiền kỳ tới).
 
-Chỉ đụng tới 3 tài khoản này: chạy lại thì xoá đúng 3 tài khoản đó (kèm dữ liệu) rồi tạo lại.
+Thêm demo-canbo@example.com (Cán bộ Tư vấn, vai trò giảng viên) để xử lý yêu cầu "Nhờ cán bộ hỗ
+trợ" ở trang /ho-tro.
+
+Chỉ đụng tới các tài khoản này: chạy lại thì xoá đúng các tài khoản đó (kèm dữ liệu) rồi tạo lại.
 """
 
 import argparse
@@ -31,6 +34,7 @@ from app.modules.advising.rules import load_curriculum, load_rules
 from app.modules.advising.service import rows_of
 
 PASSWORD = "demo12345"
+STAFF = ("demo-canbo@example.com", "Cán bộ Tư vấn")
 
 
 @dataclass(frozen=True)
@@ -93,8 +97,12 @@ ACCOUNTS = (
 
 
 def create(db) -> list[User]:
-    db.execute(delete(User).where(User.email.in_([a.email for a in ACCOUNTS])))
+    emails = [a.email for a in ACCOUNTS] + [STAFF[0]]
+    db.execute(delete(User).where(User.email.in_(emails)))
     db.commit()
+    staff = User(email=STAFF[0], password_hash=hash_password(PASSWORD), full_name=STAFF[1])
+    staff.role = "teacher"
+    db.add(staff)
     cur = load_curriculum()
     users = []
     for acc in ACCOUNTS:
@@ -148,6 +156,7 @@ def main() -> None:
         if not args.report:
             create(db)
             print(f"Đã tạo {len(ACCOUNTS)} tài khoản tư vấn học vụ (mật khẩu {PASSWORD}):")
+            print(f"  {STAFF[0]:27} cán bộ xử lý yêu cầu hỗ trợ (/ho-tro)")
         report(db)
 
 
