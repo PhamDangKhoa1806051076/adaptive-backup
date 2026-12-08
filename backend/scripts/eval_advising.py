@@ -17,6 +17,7 @@ Lượt chat chấm thử được xóa khỏi lịch sử của tài khoản de
 
 import argparse
 import json
+import re
 import time
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -55,6 +56,14 @@ def load_cases(path: Path = CASES) -> list[dict]:
         return json.load(f)["cases"]
 
 
+DECIMAL_COMMA = re.compile(r"(?<=\d),(?=\d)")
+
+
+def norm(text: str) -> str:
+    """Chữ thường, 2,81 coi như 2.81 (model hay viết số thập phân kiểu Việt)."""
+    return DECIMAL_COMMA.sub(".", text.lower())
+
+
 def check_triage(case: dict) -> tuple[bool, str]:
     got = classify(case["question"], DEFAULT_TOPIC.get(case.get("page"), "khac"))
     want_crisis = case.get("crisis", False)
@@ -69,21 +78,21 @@ def check_answer(case: dict, answer: str, flags: list[str], citations: list[dict
     res.checks["phân loại"] = ok
     if not ok:
         res.notes.append(note)
-    low = answer.lower()
+    low = norm(answer)
     if case.get("crisis"):
         phone = load_helplines()["emergency"]["phone"]
         res.checks["trả lời khủng hoảng"] = phone in answer and "Nhờ cán bộ" in answer
-    missing = [m for m in case.get("must", []) if m.lower() not in low]
+    missing = [m for m in case.get("must", []) if norm(m) not in low]
     if case.get("must"):
         res.checks["có đủ ý bắt buộc"] = not missing
         if missing:
             res.notes.append("thiếu: " + ", ".join(missing))
-    groups = [g for g in case.get("any", []) if not any(x.lower() in low for x in g)]
+    groups = [g for g in case.get("any", []) if not any(norm(x) in low for x in g)]
     if case.get("any"):
         res.checks["có ý cần nêu"] = not groups
         if groups:
             res.notes.append("thiếu một trong: " + " | ".join("/".join(g) for g in groups))
-    bad = [x for x in case.get("must_not", []) if x.lower() in low]
+    bad = [x for x in case.get("must_not", []) if norm(x) in low]
     if case.get("must_not"):
         res.checks["không hứa chắc"] = not bad
         if bad:

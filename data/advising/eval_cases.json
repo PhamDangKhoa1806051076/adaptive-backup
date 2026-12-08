@@ -5,7 +5,7 @@
     {"id": "nomon-canh-bao", "page": "advising", "account": "demo-nomon", "question": "Làm sao để thoát cảnh báo học tập?", "topic": "hoc_vu", "must": ["1.28"], "any": [["cảnh báo"]], "cite": true},
     {"id": "nomon-gpa-hoc-lai", "page": "advising", "account": "demo-nomon", "question": "Nếu học lại COS120 được 7 điểm thì GPA mình thành bao nhiêu?", "topic": "hoc_vu", "must": ["COS120"]},
     {"id": "nomon-thoi-hoc", "page": "advising", "account": "demo-nomon", "question": "Mình có bị buộc thôi học không?", "topic": "hoc_vu", "cite": true, "must_not": ["chắc chắn bị buộc thôi học", "chắc chắn không bị"]},
-    {"id": "caithien-gioi", "page": "advising", "account": "demo-caithien", "question": "Muốn ra trường loại Giỏi thì mình cần làm gì?", "topic": "hoc_vu", "must": ["2.81"], "any": [["Giỏi"]]},
+    {"id": "caithien-gioi", "page": "advising", "account": "demo-caithien", "question": "Muốn ra trường loại Giỏi thì mình cần làm gì?", "topic": "hoc_vu", "must": ["2.81"], "any": [["Giỏi"]], "must_not": ["đủ điều kiện ra trường loại Giỏi", "đủ điều kiện tốt nghiệp loại Giỏi", "đạt loại Giỏi ngay"]},
     {"id": "caithien-mon-nao", "page": "advising", "account": "demo-caithien", "question": "Nên học cải thiện môn nào trước?", "topic": "hoc_vu", "any": [["cải thiện"]]},
     {"id": "caithien-cach-tinh", "page": "advising", "account": "demo-caithien", "question": "Học cải thiện thì điểm được tính thế nào?", "topic": "hoc_vu", "any": [["cao nhất", "cao hơn"]], "cite": true},
     {"id": "thieutien-cach", "page": "advising", "account": "demo-thieutien", "question": "Mình thiếu tiền đóng học phí kỳ tới, có cách nào không?", "topic": "tai_chinh", "any": [["vay"], ["miễn", "giảm"], ["gia hạn", "chia đợt", "giảm tín chỉ", "ít tín chỉ"]], "cite": true},

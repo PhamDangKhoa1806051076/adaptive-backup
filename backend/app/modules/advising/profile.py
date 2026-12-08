@@ -95,7 +95,8 @@ def advising_profile(db: Session, user: User) -> dict:
             sim = calc.simulate(rows, rules, cur, retakes=[(d["code"], score)])
             letter = rules.grade(score).letter
             retake[f"học lại đạt {score:g} ({letter})"] = (
-                f"GPA tích lũy thành {_fmt(sim['gpa_after'])}"
+                f"GPA tích lũy thành {_fmt(sim['gpa_after'])} "
+                f"(xếp loại {rules.classify(sim['gpa_after'])})"
             )
         debts.append(
             {
@@ -120,7 +121,8 @@ def advising_profile(db: Session, user: User) -> dict:
             gain = sim["gpa_after"] - sim["gpa_before"]
             options[f"cải thiện đạt {score:g} ({letter})"] = (
                 f"GPA tích lũy từ {_fmt(sim['gpa_before'])} thành {_fmt(sim['gpa_after'])} "
-                f"(tăng {_fmt(gain)})"
+                f"(tăng {_fmt(gain)}), xếp loại vẫn tính theo GPA tích lũy: "
+                f"{rules.classify(sim['gpa_after'])}"
             )
         improve.append(
             {

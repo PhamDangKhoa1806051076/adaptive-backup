@@ -64,3 +64,9 @@ def test_summary_counts_by_topic_and_check():
     s = ev.summary(rs)
     assert s["tình huống đạt"] == "1/2" and s["theo chủ đề"]["hoc_vu"] == "1/2"
     assert s["theo mục chấm"]["phân loại"] == "1/2"
+
+
+def test_decimal_comma_counts_as_dot():
+    case = {"id": "g", "page": "advising", "question": "GPA của mình?", "topic": "hoc_vu"}
+    case["must"] = ["2.81"]
+    assert ev.check_answer(case, "GPA tích lũy là 2,81.", [], []).passed
