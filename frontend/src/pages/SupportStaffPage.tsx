@@ -4,6 +4,7 @@ import {
   STATUS_LABELS,
   TOPIC_LABELS,
   useStaffSupport,
+  useStudentProfile,
   useUpdateSupport,
   type StaffSupportOut,
   type SupportStatus,
@@ -37,6 +38,87 @@ function Chip({
     >
       {children}
     </span>
+  );
+}
+
+const gpa = (x: number | null) => (x == null ? "–" : x.toFixed(2));
+const money = (x: number, currency: string) =>
+  `${x.toLocaleString("vi-VN")} ${currency}`;
+
+/** Hồ sơ học vụ của sinh viên (cùng số với trang Tư vấn học vụ), chỉ tải khi cán bộ mở. */
+function StudentProfile({ id }: { id: number }) {
+  const [open, setOpen] = useState(false);
+  const q = useStudentProfile(id, open);
+  const s = q.data?.summary;
+  const f = q.data?.finance;
+  return (
+    <details
+      className="mt-2 text-[12px]"
+      onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}
+    >
+      <summary className="cursor-pointer text-brand-ink">Hồ sơ học vụ</summary>
+      <div className="mt-2 space-y-2 rounded-[12px] bg-page px-3 py-2.5 text-ink-2">
+        {q.isPending && <p className="text-muted">Đang tải…</p>}
+        {q.error && (
+          <p className="text-warn">
+            {extractApiErrorMessage(q.error, "Không tải được hồ sơ.")}
+          </p>
+        )}
+        {q.data && !q.data.has_grades && (
+          <p className="text-muted">Sinh viên chưa nhập bảng điểm.</p>
+        )}
+        {s && (
+          <>
+            <p>
+              Học kỳ {s.current_term} · GPA tích lũy <b>{gpa(s.gpa)}</b> (
+              {s.classification ?? "chưa xếp loại"}) · tích lũy{" "}
+              {s.earned_credits}/{s.total_credits} tín chỉ
+              {s.debt_credits > 0 && `, nợ ${s.debt_credits} tín chỉ`}
+            </p>
+            {s.warnings.length > 0 && (
+              <ul className="space-y-0.5">
+                {s.warnings.map((w) => (
+                  <li
+                    key={w.code}
+                    className={
+                      w.level === "warning" ? "text-warn" : "text-muted"
+                    }
+                  >
+                    {w.level === "warning" ? "Đang cảnh báo" : "Sát ngưỡng"}:{" "}
+                    {w.label}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {s.debts.length > 0 && (
+              <p>
+                Môn nợ:{" "}
+                {s.debts
+                  .map(
+                    (d) =>
+                      `${d.code} ${d.title} (${d.score10})` +
+                      (d.blocks.length ? `, chặn ${d.blocks.length} môn` : ""),
+                  )
+                  .join("; ")}
+              </p>
+            )}
+          </>
+        )}
+        {f && f.plans.length > 0 && (
+          <p>
+            Học phí kỳ tới:{" "}
+            {f.plans
+              .map(
+                (p) =>
+                  `${p.label} ${money(p.fee, f.currency)} (${p.credits} tc)`,
+              )
+              .join(" · ")}
+            {f.scholarship &&
+              ` · ${f.scholarship.name}: ${f.scholarship.eligible ? "đạt" : "chưa đạt"}`}
+          </p>
+        )}
+      </div>
+    </details>
   );
 }
 
@@ -76,6 +158,7 @@ function RequestCard({ r }: { r: StaffSupportOut }) {
       {r.note && (
         <p className="mt-1 text-[12px] text-muted">Ghi chú: {r.note}</p>
       )}
+      {r.user_id != null && <StudentProfile id={r.id} />}
       {r.transcript && r.transcript.length > 0 && (
         <details className="mt-2 text-[12px]">
           <summary className="cursor-pointer text-brand-ink">

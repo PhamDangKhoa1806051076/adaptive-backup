@@ -238,3 +238,39 @@ def test_advising_done_event_sends_tidied_text(client, monkeypatch):
     assert done["text"] == "GPA của bạn là 0.00 nhé."
     hist = client.get("/tutor/messages", params={"scope": "advising"}, headers=h).json()
     assert hist["messages"][-1]["content"] == "GPA của bạn là 0.00 nhé."
+
+
+def test_staff_sees_student_academic_profile(client, db):
+    h = _login(client, SV)
+    for code, term, score in (("MAT101", 1, 7.0), ("COS120", 2, 3.0)):
+        r = client.post(
+            "/advising/grades",
+            json={"subject_code": code, "term": term, "score10": score},
+            headers=h,
+        )
+        assert r.status_code == 201
+    req = client.post("/support/requests", json={"question": "Em nợ COS120"}, headers=h).json()
+    url = f"/support/requests/{req['id']}/profile"
+    assert client.get(url, headers=h).status_code == 403  # sinh viên không gọi được
+
+    g = _staff(client, db)
+    got = client.get(url, headers=g).json()
+    assert got["student"] == "Sinh viên (sv@test.com)" and got["has_grades"] is True
+    # cùng số với trang Tư vấn học vụ của chính sinh viên
+    assert got["summary"] == client.get("/advising/summary", headers=h).json()
+    assert got["finance"] == client.get("/advising/finance", headers=h).json()
+    assert [d["code"] for d in got["summary"]["debts"]] == ["COS120"]
+
+
+def test_profile_without_grades_or_for_guest(client, db):
+    h = _login(client, SV)
+    req = client.post("/support/requests", json={"question": "Em hỏi chút"}, headers=h).json()
+    pub = client.post(
+        "/support/public",
+        json={"name": "Thí sinh", "contact": "0911222333", "question": "Ngành CNPM xét khối nào?"},
+    ).json()
+    g = _staff(client, db)
+    got = client.get(f"/support/requests/{req['id']}/profile", headers=g).json()
+    assert (got["has_grades"], got["summary"], got["finance"]) == (False, None, None)
+    assert client.get(f"/support/requests/{pub['id']}/profile", headers=g).status_code == 404
+    assert client.get("/support/requests/999999/profile", headers=g).status_code == 404

@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.models.support import SupportRequest
 from app.models.user import User
+from app.modules.advising import service as advising
 from app.modules.support.schemas import PublicSupportIn, SupportIn, SupportPatch
 from app.modules.support.triage import TOPIC_LABELS, Triage, classify
 
@@ -159,4 +160,23 @@ def staff_out(db: Session, req: SupportRequest) -> dict:
         "contact": req.contact,
         "transcript": req.transcript,
         "handled_by_name": handler.full_name if handler else None,
+    }
+
+
+def student_profile(db: Session, req_id: int) -> dict:
+    """Cán bộ mở yêu cầu là thấy ngay GPA, nợ môn, cảnh báo, học phí kỳ tới của sinh viên đó."""
+    req = db.get(SupportRequest, req_id)
+    if req is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy yêu cầu")
+    user = db.get(User, req.user_id) if req.user_id else None
+    if user is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Yêu cầu từ khách, không có hồ sơ học vụ")
+    student = f"{user.full_name} ({user.email})"
+    if not advising.list_grades(db, user):
+        return {"student": student, "has_grades": False, "summary": None, "finance": None}
+    return {
+        "student": student,
+        "has_grades": True,
+        "summary": advising.summary(db, user),
+        "finance": advising.finance(db, user),
     }

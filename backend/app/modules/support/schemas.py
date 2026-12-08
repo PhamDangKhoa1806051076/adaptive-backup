@@ -3,6 +3,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.modules.advising.schemas import FinanceOut, SummaryOut
+
 Topic = Literal["hoc_vu", "tai_chinh", "tuyen_sinh", "tam_ly", "khac"]
 Status = Literal["new", "in_progress", "done"]
 
@@ -57,3 +59,12 @@ class StaffSupportOut(SupportOut):
     contact: str | None
     transcript: list[ChatLine] | None
     handled_by_name: str | None
+
+
+class StudentProfileOut(BaseModel):
+    """Hồ sơ học vụ của sinh viên gửi yêu cầu (số do code tính, giống trang Tư vấn học vụ)."""
+
+    student: str
+    has_grades: bool
+    summary: SummaryOut | None
+    finance: FinanceOut | None

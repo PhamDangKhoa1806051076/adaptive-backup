@@ -12,6 +12,7 @@ from app.modules.support import service
 from app.modules.support.schemas import (
     PublicSupportIn,
     StaffSupportOut,
+    StudentProfileOut,
     SupportIn,
     SupportOut,
     SupportPatch,
@@ -58,3 +59,10 @@ def staff_list(
 def update(req_id: int, data: SupportPatch, db: DB, me: Me):
     service.require_staff(me)
     return service.staff_out(db, service.update(db, me, req_id, data))
+
+
+@router.get("/requests/{req_id}/profile", response_model=StudentProfileOut)
+def student_profile(req_id: int, db: DB, me: Me):
+    """Cán bộ: hồ sơ học vụ của sinh viên gửi yêu cầu (chỉ xem, không sửa)."""
+    service.require_staff(me)
+    return service.student_profile(db, req_id)

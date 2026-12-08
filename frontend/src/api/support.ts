@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { FinanceOut, SummaryOut } from "./advising";
 import { apiClient } from "./client";
 import type { Triage } from "./tutor";
 
@@ -44,6 +45,13 @@ export interface StaffSupportOut extends SupportOut {
   contact: string | null;
   transcript: ChatLine[] | null;
   handled_by_name: string | null;
+}
+
+export interface StudentProfileOut {
+  student: string;
+  has_grades: boolean;
+  summary: SummaryOut | null;
+  finance: FinanceOut | null;
 }
 
 export interface SupportIn {
@@ -120,6 +128,20 @@ export function useUpdateSupport() {
       (await apiClient.patch<StaffSupportOut>(`/support/requests/${id}`, body))
         .data,
     onSuccess: () => void qc.invalidateQueries({ queryKey: STAFF }),
+  });
+}
+
+/** Cán bộ: hồ sơ học vụ của sinh viên gửi yêu cầu, chỉ tải khi mở ô. */
+export function useStudentProfile(id: number, enabled: boolean) {
+  return useQuery({
+    queryKey: ["support", "profile", id],
+    enabled,
+    queryFn: async () =>
+      (
+        await apiClient.get<StudentProfileOut>(
+          `/support/requests/${id}/profile`,
+        )
+      ).data,
   });
 }
 
