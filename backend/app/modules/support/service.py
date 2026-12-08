@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.models.support import SupportRequest
 from app.models.user import User
 from app.modules.support.schemas import PublicSupportIn, SupportIn, SupportPatch
-from app.modules.support.triage import TOPIC_LABELS, classify
+from app.modules.support.triage import TOPIC_LABELS, Triage, classify
 
 STAFF_ROLES = ("teacher", "admin")
 PUBLIC_LIMIT = 5  # mỗi IP tối đa 5 yêu cầu / giờ (trang tuyển sinh không đăng nhập)
@@ -74,6 +74,8 @@ def _throttle(ip: str) -> None:
 def create_public(db: Session, ip: str, data: PublicSupportIn) -> SupportRequest:
     _throttle(ip)
     found = _triage(data.question, data.note, data.transcript, "tuyen_sinh")
+    if found.topic == "hoc_vu":  # thí sinh chưa có học vụ: "24 điểm A01..." là chuyện tuyển sinh
+        found = Triage("tuyen_sinh", found.crisis)
     req = SupportRequest(
         contact_name=data.name.strip(),
         contact=data.contact.strip(),

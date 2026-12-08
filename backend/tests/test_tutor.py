@@ -376,3 +376,24 @@ def test_auto_index_without_embedding_model_keeps_keyword_search(db, courses, mo
     stats = indexer.index_all(engine)
     assert stats["added"] > 900 and stats["embedded"] == 0
     assert knowledge.search(db, [courses["sql"].id], "HAVING", 2, None)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Học lại [CMP172] trước.",
+        "Dùng `d[some key]` nhé.",
+        "```\nSELECT [Order Details] FROM t\n```",
+    ],
+)
+def test_tidy_citations_keeps_course_codes_and_code(text):
+    assert service.tidy_citations(text) == text
+
+
+def test_tidy_citations_drops_numbers_past_the_sources():
+    labels = ["Học phí › Gia hạn", "Học bổng", "Giảm tín chỉ"]
+    text = "Ôn trước khi học lại [5]. Gia hạn học phí [1], học bổng [2][3]."
+    assert service.tidy_citations(text, labels) == (
+        "Ôn trước khi học lại. Gia hạn học phí [1], học bổng [2][3]."
+    )
+    assert service.tidy_citations("Xem [5].") == "Xem [5]."  # không có danh sách: giữ nguyên

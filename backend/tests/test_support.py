@@ -202,6 +202,12 @@ def test_public_request_needs_contact_and_is_throttled(client, db):
     assert client.post("/support/public", json=body).status_code == 429
 
 
+def test_public_request_with_score_is_admission_not_academic(client):
+    body = {"name": "Minh", "contact": "0900000000", "question": "Em được 24 điểm A01, chọn CNPM?"}
+    r = client.post("/support/public", json=body)
+    assert r.status_code == 201 and r.json()["topic"] == "tuyen_sinh"
+
+
 # --- Nguồn ghi bằng chữ ------------------------------------------------------------------------
 
 

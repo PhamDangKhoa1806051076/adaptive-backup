@@ -400,7 +400,8 @@ def test_profile_has_precomputed_gpa_for_improvements(client, db):
     sim = calc.simulate([row(t, c, x) for t, c, x in grades], R, C, retakes=[("MAT101", 8.0)])
     gain = sim["gpa_after"] - sim["gpa_before"]
     assert mat["nếu chỉ cải thiện riêng môn này"]["cải thiện đạt 8 (B+)"] == (
-        f"GPA tích lũy từ {sim['gpa_before']:.2f} thành {sim['gpa_after']:.2f} (tăng {gain:.2f}), "
+        f"MAT101 đạt 8: GPA tích lũy từ {sim['gpa_before']:.2f} thành {sim['gpa_after']:.2f} "
+        f"(tăng {gain:.2f}), "
         f"xếp loại vẫn tính theo GPA tích lũy: {R.classify(sim['gpa_after'])}"
     )
     assert set(mat["nếu chỉ cải thiện riêng môn này"]) == {

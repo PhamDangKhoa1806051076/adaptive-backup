@@ -53,16 +53,21 @@ CITE_RE = re.compile(r"\[(\d{1,2})\]")
 # dấu "[ ]"/"[x]", liên kết markdown "[chữ](url)", chỉ số kiểu arr[i] (dính chữ phía trước) và
 # [1, 2] (nhiều số đoạn).
 LABEL_CITE_RE = re.compile(r" ?(?<![\w`])\[(?![xX ]\])(?![\d,\s]+\])([^\[\]\n]{1,60})\](?!\()")
+CODE_SPAN_RE = re.compile(r"(```.*?```|`[^`\n]*`)", re.S)
 LABEL_NUM_RE = re.compile(r"(?:tài liệu|đoạn|nguồn)\s*(\d{1,2})$", re.I)
+NUM_CITE_RE = re.compile(r" ?(?<![\w`])\[(\d{1,2})\](?!\()")
 
 
 def tidy_citations(answer: str, labels: list[str] | None = None) -> str:
     """Nguồn ghi bằng chữ → [n]: "[tài liệu 2]" → "[2]", tên đoạn trùng nhãn tài liệu thứ n → "[n]";
-    còn lại (vd tên mục hồ sơ "[gợi ý cải thiện]") thì bỏ đi."""
+    còn lại (vd tên mục hồ sơ "[gợi ý cải thiện]") thì bỏ đi. Có danh sách tài liệu thì bỏ luôn [n]
+    vượt số tài liệu."""
     names = [x.lower() for x in labels or []]
 
     def fix(m: re.Match) -> str:
         text = m.group(1).strip()
+        if CODE_RE.fullmatch(text):  # mã môn "[CMP172]" là nội dung, không phải nguồn
+            return m.group(0)
         num = LABEL_NUM_RE.search(text)
         if num:
             return f" [{num.group(1)}]"
@@ -72,7 +77,16 @@ def tidy_citations(answer: str, labels: list[str] | None = None) -> str:
                 return f" [{n}]"
         return ""
 
-    return LABEL_CITE_RE.sub(fix, answer)
+    def keep_num(m: re.Match) -> str:  # "[5]" khi chỉ có 3 tài liệu: nguồn bịa, bỏ đi
+        return m.group(0) if 1 <= int(m.group(1)) <= len(names) else ""
+
+    def tidy(p: str) -> str:
+        p = LABEL_CITE_RE.sub(fix, p)
+        return NUM_CITE_RE.sub(keep_num, p) if labels is not None else p
+
+    # không đụng vào code: `...` và khối ```
+    parts = CODE_SPAN_RE.split(answer)
+    return "".join(p if i % 2 else tidy(p) for i, p in enumerate(parts))
 
 
 @dataclass

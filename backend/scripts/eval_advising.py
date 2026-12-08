@@ -22,6 +22,7 @@ import time
 from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
+from unittest import mock
 
 from sqlalchemy import delete, select
 
@@ -130,7 +131,9 @@ def ask(db, case: dict) -> tuple[str, list[str], list[dict], str | None]:
     if user is None:
         raise SystemExit(f"Chưa có tài khoản {email}: chạy python -m scripts.demo_advising")
     scope = service.resolve_scope(db, user, None, None, advising=True)
-    turn = service.prepare_turn(db, user, scope, case["question"])
+    # mỗi tình huống là câu hỏi đầu tiên: không để chat thử tay trước đó của tài khoản demo lẫn vào
+    with mock.patch.object(service, "list_messages", lambda *a, **k: []):
+        turn = service.prepare_turn(db, user, scope, case["question"])
     try:
         return _parse(list(service.stream_turn(engine, turn)))
     finally:  # không để lượt chấm thử lẫn vào lịch sử chat của tài khoản demo

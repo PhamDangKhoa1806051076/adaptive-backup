@@ -119,8 +119,10 @@ def advising_profile(db: Session, user: User) -> dict:
             sim = calc.simulate(rows, rules, cur, retakes=[(i["code"], score)])
             letter = rules.grade(score).letter
             gain = sim["gpa_after"] - sim["gpa_before"]
+            # Nhắc lại mã môn trong câu để model nhỏ không lấy số của môn bên cạnh
             options[f"cải thiện đạt {score:g} ({letter})"] = (
-                f"GPA tích lũy từ {_fmt(sim['gpa_before'])} thành {_fmt(sim['gpa_after'])} "
+                f"{i['code']} đạt {score:g}: GPA tích lũy từ {_fmt(sim['gpa_before'])} "
+                f"thành {_fmt(sim['gpa_after'])} "
                 f"(tăng {_fmt(gain)}), xếp loại vẫn tính theo GPA tích lũy: "
                 f"{rules.classify(sim['gpa_after'])}"
             )
