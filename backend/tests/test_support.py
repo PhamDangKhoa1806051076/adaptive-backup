@@ -200,3 +200,35 @@ def test_public_request_needs_contact_and_is_throttled(client, db):
     for _ in range(service.PUBLIC_LIMIT - 1):
         assert client.post("/support/public", json=body).status_code == 201
     assert client.post("/support/public", json=body).status_code == 429
+
+
+# --- Nguồn ghi bằng chữ ------------------------------------------------------------------------
+
+
+def test_tidy_citations_maps_or_drops_label_citations():
+    from app.modules.tutor.service import tidy_citations
+
+    labels = ["Quy chế mẫu › Cảnh báo học tập", "Học phí › Vay vốn"]
+    assert tidy_citations("GPA lên 3.00 [gợi ý cải thiện], vẫn Khá.", labels) == (
+        "GPA lên 3.00, vẫn Khá."
+    )
+    assert tidy_citations("Theo [tài liệu 2] và [Vay vốn].", labels) == "Theo [2] và [2]."
+    assert tidy_citations("Bị cảnh báo [Cảnh báo học tập].", labels) == "Bị cảnh báo [1]."
+    for keep in ["- [ ] việc", "[link](http://a)", "arr[i] = 1", "xem [1, 2]", "`a[0]`", "[1]"]:
+        assert tidy_citations(keep, labels) == keep
+
+
+def test_advising_done_event_sends_tidied_text(client, monkeypatch):
+    from app.modules.ai.client import FakeClient
+
+    reply = "GPA của bạn là 0.00 [hồ sơ người học] nhé."
+    monkeypatch.setattr(
+        "app.modules.tutor.service.get_stream_client",
+        lambda *a, **k: FakeClient(replies=[reply]),
+    )
+    h = _login(client, SV)
+    r = client.post("/tutor/chat", json={"scope": "advising", "message": "GPA?"}, headers=h)
+    done = _events(r)[-1][1]
+    assert done["text"] == "GPA của bạn là 0.00 nhé."
+    hist = client.get("/tutor/messages", params={"scope": "advising"}, headers=h).json()
+    assert hist["messages"][-1]["content"] == "GPA của bạn là 0.00 nhé."

@@ -49,6 +49,30 @@ HISTORY_CHARS = 700  # tin cũ dài thì cắt bớt khi đưa lại cho model
 RECENT_WRONG = 3
 SHORT_FOLLOWUP = 40  # câu hỏi ngắn hơn (vd "còn LEFT JOIN?") thì tìm kèm câu hỏi trước
 CITE_RE = re.compile(r"\[(\d{1,2})\]")
+# Nguồn ghi bằng chữ, vd "[gợi ý cải thiện]", "[tài liệu 2]": không phải [n] hợp lệ. Bỏ qua ô đánh
+# dấu "[ ]"/"[x]", liên kết markdown "[chữ](url)", chỉ số kiểu arr[i] (dính chữ phía trước) và
+# [1, 2] (nhiều số đoạn).
+LABEL_CITE_RE = re.compile(r" ?(?<![\w`])\[(?![xX ]\])(?![\d,\s]+\])([^\[\]\n]{1,60})\](?!\()")
+LABEL_NUM_RE = re.compile(r"(?:tài liệu|đoạn|nguồn)\s*(\d{1,2})$", re.I)
+
+
+def tidy_citations(answer: str, labels: list[str] | None = None) -> str:
+    """Nguồn ghi bằng chữ → [n]: "[tài liệu 2]" → "[2]", tên đoạn trùng nhãn tài liệu thứ n → "[n]";
+    còn lại (vd tên mục hồ sơ "[gợi ý cải thiện]") thì bỏ đi."""
+    names = [x.lower() for x in labels or []]
+
+    def fix(m: re.Match) -> str:
+        text = m.group(1).strip()
+        num = LABEL_NUM_RE.search(text)
+        if num:
+            return f" [{num.group(1)}]"
+        low = text.lower()
+        for n, name in enumerate(names, start=1):
+            if len(low) >= 4 and (low in name or name in low):
+                return f" [{n}]"
+        return ""
+
+    return LABEL_CITE_RE.sub(fix, answer)
 
 
 @dataclass
@@ -258,7 +282,8 @@ BASE_RULES = """Quy tắc:
 - Trả lời bằng tiếng Việt, xưng "mình", gọi người học là "bạn", thân thiện và ngắn gọn (thường \
 dưới 200 từ). Dùng markdown đơn giản: gạch đầu dòng, `mã`, khối ``` cho câu lệnh dài.
 - Dựa trước hết vào phần "Tài liệu tham khảo" trong tin nhắn cuối. Khi dùng ý từ đoạn nào thì \
-ghi số đoạn ngay sau ý đó, dạng [1] hoặc [2]. Không ghi số đoạn không có.
+ghi số đoạn ngay sau ý đó, dạng [1] hoặc [2]. Không ghi số đoạn không có, không ghi tên mục hay \
+chữ trong ngoặc vuông (vd [hồ sơ]); số liệu lấy từ hồ sơ thì không cần ghi nguồn.
 - Tài liệu không đủ để trả lời thì nói rõ nội dung khóa học chưa đề cập; có thể giải thích ngắn \
 bằng kiến thức chung nhưng phải nói đó là kiến thức ngoài khóa học.
 - Dùng hồ sơ người học để cá nhân hóa (nhắc kỹ năng còn yếu, lỗi hay gặp, câu vừa làm sai). \
@@ -589,6 +614,10 @@ def prepare_turn(db: Session, user: User, scope: Scope, question: str) -> Turn:
         raise
 
 
+def turn_labels(turn: Turn) -> list[str]:
+    return [doc_label(h, turn.scope) for h in turn.hits]
+
+
 def release(user_id: int) -> None:
     with _lock:
         _busy.pop(user_id, None)
@@ -634,7 +663,8 @@ def stream_turn(bind: Engine, turn: Turn, client=None) -> Iterator[str]:
         except AiError as e:
             error = str(e)
             log.warning("Gia sư AI lỗi (user %s): %s", turn.user_id, e)
-        answer = "".join(pieces).strip()
+        raw = "".join(pieces).strip()
+        answer = tidy_citations(raw, turn_labels(turn)) if turn.scope.kind == "advising" else raw
         citations, flags = check_answer(answer, turn.hits, turn.scope, turn.profile)
         if turn.triage.crisis:
             flags = []
@@ -653,11 +683,15 @@ def stream_turn(bind: Engine, turn: Turn, client=None) -> Iterator[str]:
                     "citations": citations,
                     "flags": flags,
                     "triage": turn.triage.as_dict(),
+                    # trình duyệt thay phần chữ đã hiện bằng bản đã sửa nguồn (nếu có sửa)
+                    **({"text": answer} if answer != raw else {}),
                 },
             )
     except GeneratorExit:  # trình duyệt đóng kết nối: vẫn lưu phần đã có (nếu chưa lưu)
         if not saved:
             answer = "".join(pieces).strip()
+            if turn.scope.kind == "advising":
+                answer = tidy_citations(answer, turn_labels(turn))
             citations, flags = check_answer(answer, turn.hits, turn.scope, turn.profile)
             _save(bind, turn, answer, citations, flags, "client_closed", model, started, t0, None)
         raise

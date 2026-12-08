@@ -366,8 +366,9 @@ def promises(answer: str) -> bool:
     )
 
 
-def tidy_answer(answer: str) -> str:
-    return LABEL_PASS_RE.sub(lambda m: m.group(1), answer)
+def tidy_answer(answer: str, hits: list[Hit] | None = None) -> str:
+    labels = [service.doc_label(h, SCOPE) for h in hits or []]
+    return service.tidy_citations(LABEL_PASS_RE.sub(lambda m: m.group(1), answer), labels)
 
 
 def check_answer(answer: str, turn: Turn) -> tuple[list[dict], list[str]]:
@@ -415,7 +416,7 @@ def stream_turn(bind: Engine, turn: Turn, client=None) -> Iterator[str]:
             error = str(e)
             log.warning("Tư vấn tuyển sinh AI lỗi: %s", e)
         raw = "".join(pieces).strip()
-        answer = tidy_answer(raw)
+        answer = tidy_answer(raw, turn.hits)
         citations, flags = check_answer(answer, turn)
         if turn.triage.crisis:
             flags = []
@@ -440,7 +441,7 @@ def stream_turn(bind: Engine, turn: Turn, client=None) -> Iterator[str]:
             yield service.sse("done", done)
     except GeneratorExit:
         if not saved:
-            answer = tidy_answer("".join(pieces).strip())
+            answer = tidy_answer("".join(pieces).strip(), turn.hits)
             _, flags = check_answer(answer, turn)
             _save(bind, turn, answer, flags, "client_closed", model, started, t0, None)
         raise
