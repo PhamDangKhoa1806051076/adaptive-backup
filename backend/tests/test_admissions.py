@@ -255,3 +255,5 @@ def test_label_wording_is_tidied_and_promises_flagged():
     _, flags = chat.check_answer("Với 24 điểm bạn chắc chắn đỗ CNPM.", turn)
     assert flags and "chắc chắn trúng tuyển" in flags[0]
     assert chat.check_answer("Ngành CNPM: cân nhắc.", turn)[1] == []
+    for negated in ("Không đảm bảo đỗ, nên đặt thêm nguyện vọng.", "Chưa chắc chắn đỗ đâu."):
+        assert chat.check_answer(negated, turn)[1] == []

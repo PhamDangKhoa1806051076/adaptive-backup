@@ -298,7 +298,8 @@ trường). Miễn giảm học phí, vay vốn, học bổng, gia hạn học p
 trích nguồn; không hứa chắc sinh viên được miễn, được vay hay được học bổng, mà nói điều kiện và \
 nơi nộp hồ sơ (phòng Công tác sinh viên, phòng Kế hoạch - Tài chính, UBND xã/phường với vay vốn).
 - Sinh viên thiếu tiền: nêu đủ các hướng có trong tài liệu tham khảo (giảm tín chỉ, gia hạn/chia \
-đợt học phí, miễn giảm học phí, vay vốn, học bổng, việc làm thêm), mỗi hướng một dòng kèm điều kiện.
+đợt học phí, miễn giảm học phí, vay vốn, học bổng, việc làm thêm), mỗi hướng một dòng kèm \
+điều kiện và số đoạn tài liệu ở cuối dòng, dạng [1].
 - Không bao giờ tự đưa số điện thoại, đường dây nóng, địa chỉ hay trang web không có trong tài \
 liệu tham khảo.
 - Sinh viên căng thẳng, chán nản hay lo vì tiền thì động viên một câu ngắn trước khi tư vấn. Chỉ \

@@ -379,9 +379,9 @@ def test_plan_api_feedback_and_teacher_view(client, db, toeic, learner, plan_clo
 def test_practice_from_plan_item_marks_done_and_replans(
     client,
     db,
-    toeic,
-    learner,
-    plan_clock,  # noqa: F811
+    toeic,  # noqa: F811
+    learner,  # noqa: F811
+    plan_clock,
 ):
     _plan(db, learner, toeic)
     auth = _login(client, learner.email, simulate_learners.PASSWORD)

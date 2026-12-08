@@ -355,6 +355,17 @@ PROMISE_RE = re.compile(
 )
 
 
+NEGATION_RE = re.compile(r"(?:không|chưa|chẳng|đâu có|không thể)\s+(?:\S+\s+){0,2}$", re.I)
+
+
+def promises(answer: str) -> bool:
+    """Có câu hứa chắc trúng tuyển không bị phủ định ngay trước ("không đảm bảo đỗ" thì không)."""
+    return any(
+        not NEGATION_RE.search(answer[max(0, m.start() - 30) : m.start()])
+        for m in PROMISE_RE.finditer(answer)
+    )
+
+
 def tidy_answer(answer: str) -> str:
     return LABEL_PASS_RE.sub(lambda m: m.group(1), answer)
 
@@ -362,7 +373,7 @@ def tidy_answer(answer: str) -> str:
 def check_answer(answer: str, turn: Turn) -> tuple[list[dict], list[str]]:
     citations, flags = service.check_answer(answer, turn.hits, SCOPE)
     flags = flags + unknown_scores(answer, turn.pool)
-    if PROMISE_RE.search(answer):
+    if promises(answer):
         flags.append(
             "Câu trả lời nói như chắc chắn trúng tuyển: điểm chuẩn mỗi năm một khác, hãy xem "
             "đây chỉ là khả năng."
