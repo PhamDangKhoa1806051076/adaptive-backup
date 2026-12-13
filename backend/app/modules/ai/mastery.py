@@ -40,7 +40,7 @@ from app.modules.content.course_config import parse_course_config
 from app.modules.profile.builder import MIN_SAMPLE, build_profile
 from app.modules.profile.fingerprint import data_fingerprint
 
-PROMPT_VERSION = "mastery-v5"
+PROMPT_VERSION = "mastery-v6"
 
 # Mức năng lực theo thứ tự (not_started do code ghi cho kỹ năng chưa làm câu nào)
 LEVELS = ("attempted", "familiar", "proficient", "mastered")
@@ -254,6 +254,12 @@ def assess_skill(s: dict) -> dict:
     ref = reference_level(rate, answers)
     i = LEVELS.index(ref)
     allowed, notes = [ref], []
+    if ref == "proficient" and rate >= dict(LEVEL_FLOORS)["mastered"] - 1e-9:
+        # Tránh model bịa lý do ("hệ thống không có mức Thành thạo") khi đúng gần hết mà ít câu
+        notes.append(
+            f"tỉ lệ đúng đủ mức 'mastered' nhưng mới {answers} câu, "
+            f"cần ít nhất {MASTERED_MIN_ANSWERS} câu: giữ 'proficient'"
+        )
     recent = s["recent_correct_rate"]
     improving = False
     if recent is not None and s["recent_answers"] >= RECENT_MIN and answers >= TREND_MIN_ANSWERS:
@@ -262,7 +268,11 @@ def assess_skill(s: dict) -> dict:
             up = LEVELS[i + 1]
             if up != "mastered" or answers >= MASTERED_MIN_ANSWERS:
                 allowed.append(up)
-                notes.append("tỉ lệ đúng gần đây cao hơn hẳn tỉ lệ chung: được nâng 1 mức")
+                # Chỉ ghi "được nâng" thì model 4B vẫn giữ mức cũ: nói thẳng mức nên chọn
+                notes.append(
+                    "tỉ lệ đúng gần đây cao hơn hẳn tỉ lệ chung: đang tiến bộ, "
+                    f"nên chọn level '{up}'"
+                )
         if rate - recent >= TREND_GAP - 1e-9 and i > 0:
             allowed.append(LEVELS[i - 1])
             notes.append("tỉ lệ đúng gần đây thấp hơn hẳn tỉ lệ chung: được hạ 1 mức")
@@ -282,7 +292,7 @@ def assess_skill(s: dict) -> dict:
     easy = s["by_difficulty"].get("1", {"answers": 0, "correct": 0})
     easy_wrong = easy["answers"] - easy["correct"]
     # Đang tiến bộ rõ thì câu dễ sai là từ lúc mới học, không phải bất cẩn. Gắn cả hai ghi chú
-    # ("được nâng 1 mức" và "có thể bất cẩn") làm model nhỏ chọn giữ nguyên mức.
+    # ("nên nâng mức" và "có thể bất cẩn") làm model nhỏ chọn giữ nguyên mức.
     if (
         not improving
         and rate >= CARELESS_RATE - 1e-9
@@ -611,7 +621,7 @@ def check(raw: str, data: dict) -> tuple[dict | None, list[str]]:
         """Làm sạch câu chữ, rồi kiểm phần còn lại (số bịa, tên trường sót, emoji)."""
         text = drop_sentences(plain_words(text, names), drop)
         text = drop_repeats(strip_advice(text, STRICT_ADVICE_RE))
-        for n in numbers(text, names_list):
+        for n in numbers(text, names_list, allowed):
             if n not in allowed:
                 errors.append(f"{where}: con số {n:g} trong reason không có trong hồ sơ")
         for ident in sorted(set(IDENT_RE.findall(text))):

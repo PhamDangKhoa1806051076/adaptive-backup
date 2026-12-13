@@ -657,7 +657,7 @@ def _settle_conflicts(result: Result, found: dict[str, dict]) -> None:
     """Model nhỏ hay vừa giữ vừa bác cùng một tín hiệu. Bắt sửa lại thì nó thường xoá mục bác và
     giữ nhận định, tức là bỏ chính lập luận giảm nhẹ nó vừa viết. Code tự phân xử, không tốn lượt
     sửa: tín hiệu bác được (dismissible) thì theo mục bác, không thì theo mục giữ. Mục bác vẫn qua
-    hậu kiểm như thường: thiếu chỉ số giảm nhẹ trong dismiss_with thì model phải sửa cho đủ.
+    hậu kiểm như thường (thiếu chỉ số giảm nhẹ thì code tự thêm, xem check).
     """
     both = {x.kind for x in result.insights} & {x.kind for x in result.dismissed_signals}
     if not both:
@@ -709,7 +709,7 @@ def check(raw: str, data: dict) -> tuple[dict | None, list[str]]:
         for n in percents(text, names):
             if kind in percent_allowed and n not in percent_allowed[kind]:
                 errors.append(f"{where}: {n:g}% không phải số liệu của tín hiệu '{kind}'")
-        for n in numbers(text, names):
+        for n in numbers(text, names, allowed):
             if n not in allowed and not (n == int(n) and n <= extra_max):
                 errors.append(f"{where}: con số {n:g} không có trong hồ sơ")
         errors.extend(text_errors(where, text))
@@ -757,10 +757,16 @@ def check(raw: str, data: dict) -> tuple[dict | None, list[str]]:
         if not sig["dismissible"]:
             errors.append(f"{where}: loại '{item.kind}' không được bác, phải đưa vào insights")
         elif not any(ev.metric in sig["dismiss_with"] for ev in item.evidence):
-            errors.append(
-                f"{where}: muốn bác '{item.kind}' thì evidence phải gồm một trong các chỉ số "
-                + ", ".join(f"'{m}'" for m in sig["dismiss_with"])
-            )
+            # Chi tiết giảm nhẹ do code tìm ra và code giữ số: model nhỏ hay dẫn lại chỉ số của tín
+            # hiệu thay vì chỉ số giảm nhẹ, bắt sửa mấy lượt cũng không đổi. Code tự thêm vào.
+            metric = next((m for m in sig["dismiss_with"] if m in facts), None)
+            if metric is None:
+                errors.append(
+                    f"{where}: muốn bác '{item.kind}' thì evidence phải gồm một trong các chỉ số "
+                    + ", ".join(f"'{m}'" for m in sig["dismiss_with"])
+                )
+            else:
+                item.evidence = [Evidence(metric=metric, value=facts[metric]), *item.evidence][:4]
 
     check_text("summary chung", result.summary)
     errors += day_part_errors("summary chung", result.summary, data)

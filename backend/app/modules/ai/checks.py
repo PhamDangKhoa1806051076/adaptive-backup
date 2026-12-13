@@ -51,9 +51,22 @@ def _plain_text(text: str, names: Iterable[str]) -> str:
     return DATE_RE.sub(" ", text)
 
 
-def numbers(text: str, names: Iterable[str] = ()) -> list[float]:
-    """Các con số trong câu, bỏ ngày tháng và số nằm trong tên riêng ("Part 5")."""
-    return [float(n.replace(",", ".")) for n in NUMBER_RE.findall(_plain_text(text, names))]
+def numbers(text: str, names: Iterable[str] = (), allowed: set[float] | None = None) -> list[float]:
+    """Các con số trong câu, bỏ ngày tháng và số nằm trong tên riêng ("Part 5").
+
+    "2,3" vừa là số thập phân kiểu Việt vừa là danh sách ("độ khó 2,3"): có `allowed` mà 2,3 không
+    có trong đó, còn 2 và 3 đều có, thì đọc là hai số.
+    """
+    out: list[float] = []
+    for n in NUMBER_RE.findall(_plain_text(text, names)):
+        value = float(n.replace(",", "."))
+        if allowed is not None and "," in n and value not in allowed:
+            parts = [float(x) for x in n.split(",")]
+            if all(x in allowed for x in parts):
+                out += parts
+                continue
+        out.append(value)
+    return out
 
 
 def percents(text: str, names: Iterable[str] = ()) -> list[float]:

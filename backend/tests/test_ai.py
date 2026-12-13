@@ -249,6 +249,13 @@ def test_only_real_dates_are_skipped_when_reading_numbers(text, expected):
     assert checks.numbers(text) == expected
 
 
+def test_comma_list_of_known_numbers_is_not_a_decimal():
+    # Ca chamchac: "câu độ khó 2,3" là độ khó 2 và 3, không phải số 2,3
+    assert checks.numbers("sai câu độ khó 2,3", allowed={2, 3}) == [2, 3]
+    assert checks.numbers("đúng 2,5 câu", allowed={2, 3}) == [2.5]
+    assert checks.numbers("tỉ lệ 0,78", allowed={0.78, 0}) == [0.78]
+
+
 @pytest.mark.parametrize(
     ("insight", "expected"),
     [
@@ -468,7 +475,6 @@ def test_signal_can_be_dismissed_with_the_right_evidence():
     ("item", "expected"),
     [
         (_dismiss(value=0.5), "trong hồ sơ là 0.92"),
-        (_dismiss("behavior.median_answer_sec_standalone", 8), "muốn bác 'rushing'"),
         (_dismiss(reason="Bạn đúng 99%."), "con số 99"),
         # 97% có thật trong hồ sơ, nhưng là phần video đã xem
         (_dismiss(reason="Bạn đúng 97%."), "97% không phải số liệu của tín hiệu 'rushing'"),
@@ -851,12 +857,13 @@ def test_keep_and_dismiss_same_signal_follows_the_dismissal():
     assert errors == []
     assert result["insights"] == []
     assert [x["kind"] for x in result["dismissed_signals"]] == ["rushing"]
-    # Ca nuocrut: mục bác chưa dẫn chỉ số giảm nhẹ thì lượt sửa chỉ đòi bổ sung, không bỏ mục bác
+    # Ca nuocrut: mục bác chưa dẫn chỉ số giảm nhẹ thì code tự thêm, không bắt model sửa
     weak = json.loads(_only_dismissed(_dismiss("behavior.median_answer_sec_standalone", 8)))
     weak["insights"] = [_insight(_kinds(FAST)["rushing"])]
-    errors = behavior.check(json.dumps(weak), FAST)[1]
-    assert errors and not any("đã dùng" in e for e in errors)
-    assert any("overall_correct_rate" in e for e in errors)
+    result, errors = behavior.check(json.dumps(weak), FAST)
+    assert errors == [] and result["insights"] == []
+    evidence = result["dismissed_signals"][0]["evidence"]
+    assert evidence[0]["metric"] == "behavior.overall_correct_rate"
 
 
 def test_keep_and_dismiss_a_hard_signal_keeps_it():
