@@ -37,7 +37,7 @@ from app.modules.content.course_config import parse_course_config
 from app.modules.profile.builder import build_profile
 from app.modules.profile.fingerprint import data_fingerprint
 
-PROMPT_VERSION = "behavior-v7"
+PROMPT_VERSION = "behavior-v8"
 # Ít hơn chừng này câu trong 30 ngày thì không gọi AI: chưa đủ dữ liệu để nhận xét cách học
 MIN_ANSWERS = DEFAULT_THRESHOLDS.min_answers
 MAX_INSIGHTS = 3
@@ -81,8 +81,12 @@ thật duy nhất bạn được dùng.
 
 Nhiệm vụ: nhận xét CÁCH HỌC (không chấm năng lực). Với mỗi phần tử trong "signals", bạn quyết định:
 - GIỮ: đưa vào insights (tối đa 3, quan trọng nhất trước), hoặc
-- BÁC: đưa vào dismissed_signals, chỉ khi dismissible = true và chi tiết giảm nhẹ trong
-  dismiss_with thật sự giải thích được. Phân vân thì giữ với severity "low".
+- BÁC: đưa vào dismissed_signals, chỉ khi dismissible = true.
+Mỗi tín hiệu chỉ nằm ở MỘT trong hai danh sách, không vừa giữ vừa bác.
+dismissible = true nghĩa là hệ thống đã thấy chi tiết giảm nhẹ, ghi ở dismiss_with. Đọc giá trị
+đó: nếu nó giải thích được vì sao chỉ số vượt mức mà không hại việc học (trả lời nhanh nhưng vẫn
+đúng rất cao là đã vững; học dồn khi chỉ còn vài ngày là thi là ôn nước rút) thì BÁC. Chỉ giữ khi
+số liệu khác trong hồ sơ cho thấy vấn đề vẫn gây hại. dismissible = false thì luôn giữ.
 
 Ý nghĩa các trường:
 - behavior: 30 ngày gần nhất. rapid_guess_rate: tỉ lệ câu trả lời nhanh hơn
@@ -649,6 +653,22 @@ def _names(data: dict) -> list[str]:
 FACT_KEYS = ("goal", "activity", "behavior", "week", "skills", "lessons")
 
 
+def _settle_conflicts(result: Result, found: dict[str, dict]) -> None:
+    """Model nhỏ hay vừa giữ vừa bác cùng một tín hiệu. Bắt sửa lại thì nó thường xoá mục bác và
+    giữ nhận định, tức là bỏ chính lập luận giảm nhẹ nó vừa viết. Code tự phân xử, không tốn lượt
+    sửa: tín hiệu bác được (dismissible) thì theo mục bác, không thì theo mục giữ. Mục bác vẫn qua
+    hậu kiểm như thường: thiếu chỉ số giảm nhẹ trong dismiss_with thì model phải sửa cho đủ.
+    """
+    both = {x.kind for x in result.insights} & {x.kind for x in result.dismissed_signals}
+    if not both:
+        return
+    dismiss = {k for k in both if found.get(k, {}).get("dismissible")}
+    result.insights = [x for x in result.insights if x.kind not in dismiss]
+    result.dismissed_signals = [
+        x for x in result.dismissed_signals if x.kind not in both or x.kind in dismiss
+    ]
+
+
 def check(raw: str, data: dict) -> tuple[dict | None, list[str]]:
     """Kiểm kết quả của AI. Trả về (kết quả đã chuẩn hoá, danh sách lỗi)."""
     try:
@@ -672,6 +692,7 @@ def check(raw: str, data: dict) -> tuple[dict | None, list[str]]:
             allowed |= allowed_numbers({x["metric"]: x["limit"]})
     names = _names(data)
     seen: set[str] = set()
+    _settle_conflicts(result, found)
 
     # Phần trăm trong một mục phải thuộc chính tín hiệu đó: số có thật ở chỉ số khác mà gán sang
     # thì vẫn là sai

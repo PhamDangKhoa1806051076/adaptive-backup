@@ -40,7 +40,7 @@ from app.modules.content.course_config import parse_course_config
 from app.modules.profile.builder import MIN_SAMPLE, build_profile
 from app.modules.profile.fingerprint import data_fingerprint
 
-PROMPT_VERSION = "mastery-v4"
+PROMPT_VERSION = "mastery-v5"
 
 # Mức năng lực theo thứ tự (not_started do code ghi cho kỹ năng chưa làm câu nào)
 LEVELS = ("attempted", "familiar", "proficient", "mastered")
@@ -54,6 +54,9 @@ LEVEL_FLOORS = (("mastered", 0.85), ("proficient", 0.7), ("familiar", 0.5), ("at
 MASTERED_MIN_ANSWERS = 10
 TREND_GAP = 0.15  # tỉ lệ đúng gần đây lệch chừng này so với tỉ lệ chung thì cho lệch 1 mức
 RECENT_MIN = 5
+# So xu hướng khi phần trước cửa sổ gần đây cũng có ít nhất RECENT_MIN câu: với 9 câu, 5 câu gần
+# nhất là quá nửa lịch sử, lệch 1–2 câu sai đã vượt TREND_GAP mà chưa nói lên điều gì.
+TREND_MIN_ANSWERS = 2 * RECENT_MIN
 
 ERROR_INFO = {
     "misconception": "hiểu sai khái niệm: câu sai lặp lại, lần nào cũng chọn cùng một đáp án sai",
@@ -107,6 +110,8 @@ Quy tắc bắt buộc:
    reference_level thì nêu lý do có trong notes. KHÔNG nói về kiểu lỗi trong reason: hệ thống tự
    viết câu về lỗi theo main_error bạn chọn.
 3. main_error: chọn kiểu lỗi khác "none" chỉ khi nó có trong allowed_errors và số liệu cho thấy rõ.
+   allowed_levels có mức cao hơn reference_level vì tỉ lệ đúng gần đây cao hơn hẳn thì chọn mức
+   cao hơn đó: người học đang tiến bộ, giữ mức cũ là đánh giá thấp họ.
 4. evidence gồm 1-3 chỉ số của chính kỹ năng đó, metric là một trong: skills.<mã>.correct_rate,
    skills.<mã>.recent_correct_rate, skills.<mã>.answers, skills.<mã>.rapid_guesses_excluded,
    skills.<mã>.repeated_wrong.questions; value là đúng giá trị số trong hồ sơ.
@@ -250,8 +255,10 @@ def assess_skill(s: dict) -> dict:
     i = LEVELS.index(ref)
     allowed, notes = [ref], []
     recent = s["recent_correct_rate"]
-    if recent is not None and s["recent_answers"] >= RECENT_MIN:
-        if recent - rate >= TREND_GAP - 1e-9 and i + 1 < len(LEVELS):
+    improving = False
+    if recent is not None and s["recent_answers"] >= RECENT_MIN and answers >= TREND_MIN_ANSWERS:
+        improving = recent - rate >= TREND_GAP - 1e-9
+        if improving and i + 1 < len(LEVELS):
             up = LEVELS[i + 1]
             if up != "mastered" or answers >= MASTERED_MIN_ANSWERS:
                 allowed.append(up)
@@ -274,8 +281,11 @@ def assess_skill(s: dict) -> dict:
         notes.append("câu sai lặp lại đều chọn cùng một đáp án sai: có dấu hiệu hiểu sai khái niệm")
     easy = s["by_difficulty"].get("1", {"answers": 0, "correct": 0})
     easy_wrong = easy["answers"] - easy["correct"]
+    # Đang tiến bộ rõ thì câu dễ sai là từ lúc mới học, không phải bất cẩn. Gắn cả hai ghi chú
+    # ("được nâng 1 mức" và "có thể bất cẩn") làm model nhỏ chọn giữ nguyên mức.
     if (
-        rate >= CARELESS_RATE - 1e-9
+        not improving
+        and rate >= CARELESS_RATE - 1e-9
         and easy_wrong >= CARELESS_MIN
         and easy_wrong / easy["answers"] >= 1 - rate - 1e-9
     ):

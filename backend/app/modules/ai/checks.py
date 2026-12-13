@@ -137,17 +137,21 @@ def text_errors(where: str, text: str) -> list[str]:
 
 
 def evidence_errors(where: str, evidence: list, facts: dict[str, object]) -> list[str]:
-    """Bằng chứng phải là chỉ số dạng số có trong hồ sơ, đúng giá trị, không lặp.
+    """Bằng chứng phải là chỉ số dạng số có trong hồ sơ, đúng giá trị.
 
-    AI hay ghi tỉ lệ dạng phần trăm (51 thay vì 0.51): chuẩn hoá lại ngay trên `evidence`.
+    Chuẩn hoá ngay trên `evidence`: AI hay ghi tỉ lệ dạng phần trăm (51 thay vì 0.51), và hay chép
+    một chỉ số hai lần. Lặp thì chỉ giữ lần đầu, không bắt model nhỏ sửa lại cả bài vì lỗi này.
     """
     errors = []
     seen: set[str] = set()
+    unique = []
     for ev in evidence:
         if ev.metric in seen:
-            errors.append(f"{where}: chỉ số '{ev.metric}' bị lặp trong evidence")
             continue
         seen.add(ev.metric)
+        unique.append(ev)
+    evidence[:] = unique
+    for ev in evidence:
         if ev.metric not in facts:
             errors.append(f"{where}: chỉ số '{ev.metric}' không có trong hồ sơ")
             continue

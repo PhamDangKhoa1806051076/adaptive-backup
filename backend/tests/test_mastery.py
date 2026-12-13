@@ -79,6 +79,17 @@ def test_assess_allows_trend_levels_and_signalled_errors():
     assert "careless" in careless["allowed_errors"]
     one_slip = mastery.assess_skill(_skill(rate=0.84, easy=(10, 9)))  # sai 1 câu dễ: chưa đủ
     assert "careless" not in one_slip["allowed_errors"]
+    # Đang tiến bộ rõ: câu dễ sai từ lúc mới học, không gắn bất cẩn cạnh lời "được nâng 1 mức"
+    rising = mastery.assess_skill(_skill(rate=0.8, recent=1.0, easy=(5, 3)))
+    assert "careless" not in rising["allowed_errors"]
+    assert rising["allowed_levels"] == ["proficient", "mastered"]
+    # 9 câu: 5 câu gần nhất là quá nửa lịch sử, 2 câu sai chưa đủ để cho hạ mức
+    few = mastery.assess_skill(_skill(answers=9, rate=0.78, recent=0.6))
+    assert few["allowed_levels"] == ["proficient"]
+    assert mastery.assess_skill(_skill(answers=10, rate=0.78, recent=0.6))["allowed_levels"] == [
+        "proficient",
+        "familiar",
+    ]
 
 
 def test_reference_prediction_is_a_wide_enough_band():
