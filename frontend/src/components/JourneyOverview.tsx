@@ -6,9 +6,14 @@ import { JOURNEY_STEPS, journeyLink, type JourneyKey } from "./journey";
 type Tone = "done" | "active" | "todo";
 
 const TONE: Record<Tone, string> = {
-  done: "bg-[#E8F4EF] text-ok",
-  active: "bg-brand-soft text-brand-ink",
-  todo: "bg-page text-muted",
+  done: "text-ok",
+  active: "text-brand-ink",
+  todo: "text-muted",
+};
+const DOT: Record<Tone, string> = {
+  done: "bg-ok text-white",
+  active: "bg-brand text-white",
+  todo: "bg-brand-soft text-brand-ink",
 };
 
 function stepState(key: JourneyKey, it: CourseOverview | undefined): { tone: Tone; text: string } {
@@ -52,43 +57,44 @@ export function JourneyOverview({ focus }: { focus: CourseOverview | undefined }
   const courseId = focus?.course.id;
   return (
     <section>
-      <div className="flex items-end justify-between gap-4">
-        <div>
-          <h2 className="text-[22px] font-medium text-ink">Hành trình học với AI</h2>
-          <p className="mt-1 text-[12px] text-muted">
-            {focus
-              ? `${focus.course.title} · học, luyện tập, rồi để AI phân tích và gợi ý.`
-              : "Học, luyện tập, rồi để AI phân tích và gợi ý."}
-          </p>
-        </div>
-      </div>
-      <ol className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        {JOURNEY_STEPS.map((s, i) => {
+      <h2 className="text-[22px] font-semibold leading-[30px] text-ink">Hành trình học với AI</h2>
+      <p className="text-[14px] leading-[22px] text-muted">
+        {focus
+          ? `${focus.course.title} · học, luyện tập, rồi để AI phân tích và gợi ý.`
+          : "Học, luyện tập, rồi để AI phân tích và gợi ý."}
+      </p>
+      {/* Đường nối chạy qua tâm các mốc tròn: dọc trên điện thoại, ngang từ cỡ lg */}
+      <ol className="mt-6 grid lg:grid-cols-5">
+        {JOURNEY_STEPS.map((s) => {
           const Icon = s.icon;
           const { tone, text } = stepState(s.key, focus);
           return (
-            <li key={s.key}>
+            <li
+              key={s.key}
+              className="relative pb-5 before:absolute before:bottom-0 before:left-[23px] before:top-12 before:w-0.5 before:bg-brand-bar last:pb-0 last:before:hidden lg:pb-0 lg:pr-4 lg:before:bottom-auto lg:before:left-12 lg:before:right-0 lg:before:top-[23px] lg:before:h-0.5 lg:before:w-auto"
+            >
               <Link
                 to={journeyLink(s.to, courseId)}
-                className="liquid-glass-card flex h-full flex-col rounded-[20px] px-4 py-4 transition hover:-translate-y-0.5 hover:border-brand/35"
+                title={s.hint}
+                className="group flex items-center gap-4 text-[14px] leading-[22px] lg:block"
               >
-                <div className="flex items-center justify-between">
-                  <span
-                    className={`flex h-10 w-10 items-center justify-center rounded-[12px] ${TONE[tone]}`}
-                  >
-                    {tone === "done" ? <IconCheck size={18} /> : <Icon size={18} />}
-                  </span>
-                  <span className="text-[11px] text-faint">Bước {i + 1}</span>
-                </div>
-                <p className="mt-3 text-[14px] font-medium text-ink">{s.label}</p>
-                <p className="mt-0.5 text-[11px] text-muted">{s.hint}</p>
-                <p
-                  className={`mt-3 w-fit rounded-full px-2.5 py-0.5 text-[11px] ${TONE[tone]} ${
-                    tone === "active" && text.endsWith("…") ? "animate-pulse" : ""
-                  }`}
+                <span
+                  className={`relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition group-hover:scale-105 ${DOT[tone]}`}
                 >
-                  {text}
-                </p>
+                  {tone === "done" ? <IconCheck size={22} /> : <Icon size={22} />}
+                </span>
+                <span className="block lg:mt-3">
+                  <span className="block text-[16px] font-semibold leading-[25px] text-ink group-hover:text-brand-ink">
+                    {s.label}
+                  </span>
+                  <span
+                    className={`block font-medium ${TONE[tone]} ${
+                      tone === "active" && text.endsWith("…") ? "animate-pulse" : ""
+                    }`}
+                  >
+                    {text}
+                  </span>
+                </span>
               </Link>
             </li>
           );

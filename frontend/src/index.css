@@ -4,6 +4,8 @@
 /* Bộ màu và chữ theo thiết kế luma. */
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  /* Chữ của trang tuyển sinh: bộ chữ vẽ riêng cho dấu tiếng Việt. */
+  --font-viet: "Be Vietnam Pro", "Inter", ui-sans-serif, system-ui, sans-serif;
 
   --color-brand: #7561e7;
   --color-brand-deep: #5f4bd8;
@@ -65,6 +67,34 @@
     outline: none;
     border-color: var(--color-brand);
     box-shadow: 0 0 0 3px rgb(117 97 231 / 0.15);
+  }
+}
+
+/* Ô nhập chỉ có gạch chân (trang tuyển sinh): nhãn nằm trên, không khung, không bo góc. */
+@utility line-field {
+  height: 44px;
+  border: 0;
+  border-bottom: 1px solid #8b8796;
+  border-radius: 0;
+  background: transparent;
+  padding: 0;
+  font-size: 16px;
+  color: var(--color-ink);
+  &:is(select) {
+    /* tự vẽ mũi tên để chữ trong ô thẳng hàng với nhãn */
+    appearance: none;
+    padding-right: 22px;
+    text-overflow: ellipsis;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236f6c7c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")
+      no-repeat right center / 16px;
+  }
+  &::placeholder {
+    color: var(--color-muted);
+  }
+  &:focus {
+    outline: none;
+    border-color: var(--color-brand);
+    box-shadow: 0 1px 0 var(--color-brand);
   }
 }
 
