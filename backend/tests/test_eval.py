@@ -77,6 +77,17 @@ def test_simulation_leaves_no_ai_work_behind(db, toeic):
     assert db.scalars(select(AiRun.course_id)).all() == [sql.id]  # chỉ xóa đúng khóa
 
 
+def test_eval_stops_on_learners_simulated_another_day(db, toeic):
+    """Cửa sổ 7/30 ngày tính đến hôm nay: học viên mẫu tạo ngày khác cho số chấm sai."""
+    subset = simulate_learners.PERSONAS[:1]
+    key = subset[0].key
+    old = simulate_learners.simulate(db, "toeic", today=TODAY, personas=subset)
+    with pytest.raises(SystemExit, match="không phải hôm nay"):
+        eval_ai._check_fresh(db, old[key], toeic, key)
+    fresh = simulate_learners.simulate(db, "toeic", personas=subset)
+    eval_ai._check_fresh(db, fresh[key], toeic, key)
+
+
 def test_default_simulation_has_no_edge_personas(db, toeic):
     simulate_learners.simulate(db, "toeic", today=TODAY)
     n = db.scalar(select(func.count()).select_from(User).where(User.email.like("sim-%")))

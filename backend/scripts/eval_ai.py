@@ -30,9 +30,10 @@ import json
 import platform
 from collections import Counter
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from statistics import mean
+from zoneinfo import ZoneInfo
 
 import httpx
 from sqlalchemy import delete, select
@@ -42,7 +43,7 @@ from app.core.config import settings
 from app.core.db import SessionLocal, engine
 from app.models.ai import AiRun
 from app.models.content import Course, Skill
-from app.models.user import User
+from app.models.user import Enrollment, User
 from app.modules.ai import behavior, mastery
 from app.modules.ai.client import (
     AiError,
@@ -233,6 +234,26 @@ def evaluate(
     return rows
 
 
+def _check_fresh(db: Session, user: User, course: Course, key: str) -> None:
+    """Học viên mẫu được dựng lùi từ ngày tạo; hồ sơ lại đọc theo cửa sổ 7/30 ngày tính đến hôm nay.
+    Chấm vào ngày khác thì các cửa sổ trượt đi, luật và AI thấy dữ liệu khác hẳn (15/12: dữ liệu
+    tạo ngày 13/12 làm 3 ca bị bắt nhầm học dồn). Nên dừng hẳn thay vì ra số sai."""
+    persona = next(p for p in (*PERSONAS, *EDGE_PERSONAS) if p.key == key)
+    enrolled = db.scalar(
+        select(Enrollment.enrolled_at).where(
+            Enrollment.user_id == user.id, Enrollment.course_id == course.id
+        )
+    )
+    tz = ZoneInfo(settings.APP_TIMEZONE)
+    made = enrolled.astimezone(tz).date() + timedelta(days=persona.days[0]) if enrolled else None
+    if made != datetime.now(tz).date():
+        hint = " --edge" if key in EDGE else ""
+        raise SystemExit(
+            f"Học viên mẫu '{key}' tạo ngày {made}, không phải hôm nay: chạy lại "
+            f"python -m scripts.simulate_learners{hint} rồi chấm"
+        )
+
+
 def _evaluate_one(
     db: Session,
     client: ChatClient,
@@ -249,6 +270,7 @@ def _evaluate_one(
         raise SystemExit(
             f"Chưa có học viên mẫu '{key}'. Chạy python -m scripts.simulate_learners{hint}"
         )
+    _check_fresh(db, user, course, key)
     for turn in range(repeat):
         if seed is not None:
             settings.AI_SEED = seed + turn
