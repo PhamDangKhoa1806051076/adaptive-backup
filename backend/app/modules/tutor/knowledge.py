@@ -291,7 +291,9 @@ def keyword_ranking(
     if not words:
         return []
     tsq = func.to_tsquery(text(f"'{TS_CONFIG}'::regconfig"), " | ".join(words))
-    rank = func.ts_rank_cd(KnowledgeChunk.search_text, tsq)
+    # Chia điểm cho độ dài đoạn (cờ 2 của ts_rank_cd): không chia thì đoạn dài lặp nhiều lần từ
+    # chung ("truy vấn", "câu") luôn thắng đoạn ngắn nói đúng ý câu hỏi
+    rank = func.ts_rank_cd(KnowledgeChunk.search_text, tsq, 2)
     return list(
         db.scalars(
             select(KnowledgeChunk.id)
