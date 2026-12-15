@@ -141,6 +141,16 @@ def test_sync_course_is_incremental_and_keeps_vectors(db, courses):
     assert missing is None
 
 
+def test_bank_explanations_belong_to_the_lesson_that_teaches_their_skill(db, courses):
+    """Câu ngân hàng không gắn bài: lời giải vẫn thuộc bài dạy kỹ năng của câu (khi chỉ một bài)."""
+    rows = knowledge.desired_chunks(db, courses["sql"].id)
+    explanations = [r for r in rows if r["source_type"] == "explanation"]
+    assert explanations and all(r["lesson_id"] is not None for r in explanations)
+    lesson = db.scalar(select(Lesson).where(Lesson.code == "sql_ddl_constraints_01"))
+    mine = [r for r in explanations if r["lesson_id"] == lesson.id]
+    assert mine and all(r["locator"].startswith(lesson.title) for r in mine)
+
+
 def test_search_filters_by_course_and_falls_back_to_keywords(db, courses):
     sql, toeic = courses["sql"], courses["toeic"]
     for c in (sql, toeic):

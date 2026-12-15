@@ -93,6 +93,14 @@ def desired_chunks(db: Session, course_id: int) -> list[dict]:
                 }
             )
     lesson_title = {ls.id: ls.title for ls in lessons}
+    # Câu trong ngân hàng luyện tập không gắn bài (lesson = null) nhưng gắn kỹ năng: kỹ năng chỉ
+    # được dạy ở đúng một bài thì lời giải thuộc bài đó, để tìm theo bài và ưu tiên bài đang mở
+    # không bỏ sót chúng
+    taught: dict[int, list[int]] = {}
+    for ls in lessons:
+        for sk in ls.skills:
+            taught.setdefault(sk.id, []).append(ls.id)
+    lesson_of_skill = {sk: ids[0] for sk, ids in taught.items() if len(ids) == 1}
     questions = db.scalars(
         select(Question)
         .where(Question.course_id == course_id, Question.status == "active")
@@ -105,11 +113,12 @@ def desired_chunks(db: Session, course_id: int) -> list[dict]:
         body = question_text(
             q.content, [(o.label, o.content, o.is_correct) for o in q.options], q.explanation
         )
-        where = lesson_title.get(q.lesson_id or 0) or q.skill.name
+        lesson_id = q.lesson_id or lesson_of_skill.get(q.skill_id)
+        where = lesson_title.get(lesson_id or 0) or q.skill.name
         rows.append(
             {
                 "course_id": course_id,
-                "lesson_id": q.lesson_id,
+                "lesson_id": lesson_id,
                 "question_id": q.id,
                 "skill_id": q.skill_id,
                 "source_type": "explanation",

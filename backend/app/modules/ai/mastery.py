@@ -40,7 +40,7 @@ from app.modules.content.course_config import parse_course_config
 from app.modules.profile.builder import MIN_SAMPLE, build_profile
 from app.modules.profile.fingerprint import data_fingerprint
 
-PROMPT_VERSION = "mastery-v6"
+PROMPT_VERSION = "mastery-v7"
 
 # Mức năng lực theo thứ tự (not_started do code ghi cho kỹ năng chưa làm câu nào)
 LEVELS = ("attempted", "familiar", "proficient", "mastered")
@@ -257,8 +257,8 @@ def assess_skill(s: dict) -> dict:
     if ref == "proficient" and rate >= dict(LEVEL_FLOORS)["mastered"] - 1e-9:
         # Tránh model bịa lý do ("hệ thống không có mức Thành thạo") khi đúng gần hết mà ít câu
         notes.append(
-            f"tỉ lệ đúng đủ mức 'mastered' nhưng mới {answers} câu, "
-            f"cần ít nhất {MASTERED_MIN_ANSWERS} câu: giữ 'proficient'"
+            f"{s['name']}: tỉ lệ đúng đủ mức 'mastered' nhưng mới {answers} câu, "
+            f"cần ít nhất {MASTERED_MIN_ANSWERS} câu: giữ 'proficient' (chỉ riêng kỹ năng này)"
         )
     recent = s["recent_correct_rate"]
     improving = False
