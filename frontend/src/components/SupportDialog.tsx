@@ -9,8 +9,29 @@ import {
 } from "../api/support";
 import { IconCheck, IconClose, IconUsers } from "./Icons";
 
-const field =
-  "liquid-glass-input w-full rounded-[14px] px-3.5 py-2.5 text-[13px] text-ink placeholder:text-faint";
+const GLASS = {
+  box: "liquid-glass-card rounded-[24px] bg-white px-6 py-5",
+  field:
+    "liquid-glass-input w-full rounded-[14px] px-3.5 py-2.5 text-[13px] text-ink placeholder:text-faint",
+  area: "mt-1",
+  title: "text-[16px]",
+  label: "text-[12px]",
+  note: "text-[11.5px] text-faint",
+  cancel:
+    "rounded-full border border-line bg-white px-4 py-2 text-[13px] text-muted hover:text-ink",
+  primary: "rounded-full px-4 py-2 text-[13px]",
+};
+// Trang tuyển sinh: phẳng, ô nhập gạch chân, cùng phông chữ với trang
+const PLAIN: typeof GLASS = {
+  box: "rounded-[8px] bg-white px-6 py-6 font-viet sm:px-8",
+  field: "line-field w-full",
+  area: "h-auto! py-2",
+  title: "text-[19px] leading-[28px]",
+  label: "text-[14px] leading-[22px]",
+  note: "text-[14px] leading-[22px] text-muted",
+  cancel: "px-3 py-2.5 text-[14px] text-muted hover:text-ink",
+  primary: "rounded-[6px] px-5 py-2.5 text-[14px]",
+};
 
 /**
  * Hộp "Nhờ cán bộ hỗ trợ": gửi câu hỏi kèm vài tin chat gần nhất cho cán bộ của khoa.
@@ -27,6 +48,7 @@ export function SupportDialog({
   transcript: ChatLine[];
   isPublic?: boolean;
 }) {
+  const ui = isPublic ? PLAIN : GLASS;
   const student = useCreateSupport();
   const guest = useCreatePublicSupport();
   const mutation = isPublic ? guest : student;
@@ -88,18 +110,20 @@ export function SupportDialog({
         role="dialog"
         aria-modal="true"
         aria-label="Nhờ cán bộ hỗ trợ"
-        className="liquid-glass-card relative w-full max-w-[520px] rounded-[24px] bg-white px-6 py-5"
+        className={`relative max-h-full w-full max-w-[520px] overflow-y-auto ${ui.box}`}
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-[14px] bg-brand-soft text-brand">
-              <IconUsers size={18} />
-            </span>
+            {!isPublic && (
+              <span className="flex h-10 w-10 items-center justify-center rounded-[14px] bg-brand-soft text-brand">
+                <IconUsers size={18} />
+              </span>
+            )}
             <div>
-              <h2 className="text-[16px] font-semibold text-ink">
+              <h2 className={`font-semibold text-ink ${ui.title}`}>
                 Nhờ cán bộ hỗ trợ
               </h2>
-              <p className="text-[12px] text-muted">
+              <p className={`text-muted ${ui.label}`}>
                 Cán bộ của khoa sẽ đọc và liên hệ lại với bạn.
               </p>
             </div>
@@ -135,7 +159,7 @@ export function SupportDialog({
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-full bg-ink px-4 py-2 text-[13px] font-medium text-white hover:bg-black"
+                className={`bg-ink font-medium text-white hover:bg-black ${ui.primary}`}
               >
                 Đóng
               </button>
@@ -151,7 +175,7 @@ export function SupportDialog({
                   maxLength={120}
                   placeholder="Họ tên *"
                   aria-label="Họ tên"
-                  className={field}
+                  className={ui.field}
                 />
                 <input
                   value={contact}
@@ -159,28 +183,28 @@ export function SupportDialog({
                   maxLength={200}
                   placeholder="SĐT, Zalo hoặc email *"
                   aria-label="Cách liên lạc"
-                  className={field}
+                  className={ui.field}
                 />
               </div>
             )}
-            <label className="block text-[12px] text-muted">
+            <label className={`block text-muted ${ui.label}`}>
               Bạn cần hỗ trợ việc gì?
               <textarea
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}
                 maxLength={2000}
                 rows={3}
-                className={`${field} mt-1 resize-none`}
+                className={`${ui.field} ${ui.area} resize-none`}
               />
             </label>
-            <label className="block text-[12px] text-muted">
+            <label className={`block text-muted ${ui.label}`}>
               Ghi chú thêm (thời gian tiện liên lạc, hoàn cảnh…)
               <textarea
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 maxLength={2000}
                 rows={2}
-                className={`${field} mt-1 resize-none`}
+                className={`${ui.field} ${ui.area} resize-none`}
               />
             </label>
             {!isPublic && (
@@ -190,11 +214,11 @@ export function SupportDialog({
                 maxLength={200}
                 placeholder="SĐT hoặc Zalo (không bắt buộc, mặc định liên hệ qua email tài khoản)"
                 aria-label="Cách liên lạc"
-                className={field}
+                className={ui.field}
               />
             )}
             {transcript.length > 0 && (
-              <p className="text-[11.5px] text-faint">
+              <p className={ui.note}>
                 Kèm theo {transcript.length} tin chat gần nhất để cán bộ hiểu
                 bối cảnh.
               </p>
@@ -211,14 +235,14 @@ export function SupportDialog({
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-full border border-line bg-white px-4 py-2 text-[13px] text-muted hover:text-ink"
+                className={ui.cancel}
               >
                 Hủy
               </button>
               <button
                 type="submit"
                 disabled={!ready || mutation.isPending}
-                className="rounded-full bg-ink px-4 py-2 text-[13px] font-medium text-white hover:bg-black disabled:bg-ink/40"
+                className={`bg-ink font-medium text-white hover:bg-black disabled:bg-ink/40 ${ui.primary}`}
               >
                 {mutation.isPending ? "Đang gửi…" : "Gửi cho cán bộ"}
               </button>

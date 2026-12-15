@@ -6,7 +6,6 @@ import { Avatar } from "../components/Avatar";
 import {
   IconBell,
   IconBook,
-  IconChevronRight,
   IconClock,
   IconClose,
   IconCompass,
@@ -45,17 +44,17 @@ const SIDEBAR_STORAGE_KEY = "luma_sidebar_collapsed";
 
 function getNavClass(collapsed: boolean) {
   return ({ isActive }: { isActive: boolean }) =>
-    `flex h-11 items-center rounded-[14px] text-[14.5px] transition ${
-      collapsed ? "mx-auto w-11 justify-center px-0" : "gap-3.5 px-4"
+    `flex h-11 items-center rounded-[12px] text-[15px] transition ${
+      collapsed ? "mx-auto w-11 justify-center px-0" : "gap-3 px-3"
     } ${
       isActive
-        ? "border border-brand/20 bg-brand-soft/90 font-semibold text-brand-ink shadow-[0_4px_12px_-6px_rgb(117_97_231/0.35)]"
-        : "text-ink hover:bg-white/70"
+        ? "bg-[#e6dffc] font-semibold text-brand-ink"
+        : "text-ink hover:bg-white"
     }`;
 }
 
 function SectionLabel({ children }: { children: ReactNode }) {
-  return <p className="eyebrow px-4 text-[11px] text-muted">{children}</p>;
+  return <p className="px-3 text-[14px] leading-[22px] text-muted">{children}</p>;
 }
 
 function Sidebar({
@@ -90,16 +89,16 @@ function Sidebar({
             aria-expanded={!collapsed}
             aria-label={collapsed ? "Mở rộng thanh chức năng" : "Thu gọn thanh chức năng"}
             title={collapsed ? "Mở rộng thanh chức năng" : "Thu gọn thanh chức năng"}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-page hover:text-ink"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[12px] text-muted transition hover:bg-white hover:text-ink"
           >
             <IconPanelToggle size={18} />
           </button>
         )}
       </div>
 
-      <nav aria-label="Tổng quan" className={collapsed ? "mt-8 space-y-1.5" : "mt-10 space-y-1.5"}>
+      <nav aria-label="Tổng quan" className="mt-8">
         {!collapsed && <SectionLabel>Tổng quan</SectionLabel>}
-        <div className={collapsed ? "space-y-1.5" : "space-y-1.5 pt-3"}>
+        <div className={collapsed ? "space-y-1" : "space-y-1 pt-2"}>
           {nav.map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
@@ -118,9 +117,9 @@ function Sidebar({
       </nav>
 
       {!collapsed && (
-        <div className="mt-12">
+        <div className="mt-8">
           <SectionLabel>Vòng học tập của bạn</SectionLabel>
-          <p className="mt-3 px-4 text-[13px] leading-relaxed text-muted">
+          <p className="mt-1 px-3 text-[14px] leading-[22px] text-ink-2">
             Chưa có người học cùng hay người hướng dẫn.
           </p>
         </div>
@@ -132,7 +131,7 @@ function Sidebar({
         ) : (
           <SectionLabel>Cài đặt</SectionLabel>
         )}
-        <div className={collapsed ? "space-y-1.5" : "space-y-1.5 pt-3"}>
+        <div className={collapsed ? "space-y-1" : "space-y-1 pt-2"}>
           <NavLink
             to="/cai-dat"
             onClick={onNavigate}
@@ -148,8 +147,8 @@ function Sidebar({
             onClick={logout}
             title={collapsed ? "Đăng xuất" : undefined}
             aria-label={collapsed ? "Đăng xuất" : undefined}
-            className={`flex h-11 items-center rounded-[12px] text-[15px] text-warn transition hover:bg-[#FCF1EB] ${
-              collapsed ? "mx-auto w-11 justify-center px-0" : "w-full gap-3.5 px-4"
+            className={`flex h-11 items-center rounded-[12px] text-[15px] text-[#b4561f] transition hover:bg-white ${
+              collapsed ? "mx-auto w-11 justify-center px-0" : "w-full gap-3 px-3"
             }`}
           >
             <IconLogout size={20} className="shrink-0" />
@@ -197,7 +196,7 @@ function SearchBox() {
     <div ref={boxRef} className="relative min-w-0 flex-1">
       <IconSearch
         size={20}
-        className="pointer-events-none absolute left-5 top-1/2 -translate-y-1/2 text-ink-2"
+        className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted"
       />
       <input
         type="search"
@@ -213,22 +212,22 @@ function SearchBox() {
         }}
         placeholder="Tìm bài học, chương hoặc khóa học"
         aria-label="Tìm kiếm"
-        className="liquid-glass-input h-[48px] w-full rounded-full pl-[50px] pr-5 text-[14.5px] text-ink placeholder:text-muted"
+        className="h-11 w-full text-ellipsis rounded-full border border-field bg-white pl-11 pr-4 text-[15px] text-ink placeholder:text-muted focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25"
       />
       {open && q && (
-        <div className="liquid-glass-modal absolute left-0 right-0 top-[56px] z-30 overflow-hidden rounded-[20px] py-2">
+        <div className="absolute left-0 right-0 top-[50px] z-30 overflow-hidden rounded-[16px] border border-line bg-white py-2 shadow-[0_12px_32px_-12px_rgb(24_23_31/0.25)]">
           {results.length === 0 ? (
-            <p className="px-5 py-3 text-[14px] text-muted">Không tìm thấy bài nào.</p>
+            <p className="px-4 py-3 text-[15px] text-muted">Không tìm thấy bài nào.</p>
           ) : (
             results.map((l) => (
               <button
                 key={l.lessonId}
                 type="button"
                 onClick={() => go(l.lessonId)}
-                className="block w-full px-5 py-2.5 text-left hover:bg-page"
+                className="block w-full px-4 py-2.5 text-left hover:bg-page"
               >
-                <span className="block text-[14px] font-medium text-ink">{l.title}</span>
-                <span className="block text-[12px] text-muted">
+                <span className="block text-[15px] font-medium leading-[24px] text-ink">{l.title}</span>
+                <span className="block text-[14px] leading-[22px] text-muted">
                   {l.courseTitle} · {l.unitTitle}
                 </span>
               </button>
@@ -240,14 +239,14 @@ function SearchBox() {
   );
 }
 
-function RoundIconButton({ label, children }: { label: string; children: ReactNode }) {
+function HeaderIconButton({ label, children }: { label: string; children: ReactNode }) {
   return (
     <button
       type="button"
       disabled
       title={`${label}: chưa có`}
       aria-label={label}
-      className="liquid-glass-pill hidden h-[48px] w-[48px] shrink-0 items-center justify-center rounded-full text-ink sm:flex"
+      className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-muted sm:flex"
     >
       {children}
     </button>
@@ -265,12 +264,15 @@ export function AppLayout() {
   }, [drawer]);
 
   const name = user?.full_name ?? "";
+  // Trang chủ đã theo kiểu phẳng, nền trắng, chữ Be Vietnam Pro. Nội dung các trang còn lại vẫn là
+  // thẻ kính (cần nền màu để tách thẻ) và chữ Inter (phông mới rộng hơn, làm rớt dòng thanh tab)
+  const flat = location.pathname === "/";
 
   return (
-    <div className="liquid-glass-canvas flex min-h-screen">
+    <div className={`flex min-h-screen font-viet ${flat ? "bg-white" : "liquid-glass-canvas"}`}>
       <aside
-        className={`sticky top-0 hidden h-screen shrink-0 overflow-y-auto overflow-x-hidden border-r border-white/80 bg-white/75 backdrop-blur-xl transition-[width] duration-200 lg:block ${
-          collapsed ? "w-[78px]" : "w-[224px]"
+        className={`sticky top-0 hidden h-screen shrink-0 overflow-y-auto overflow-x-hidden border-r border-line bg-page transition-[width] duration-200 lg:block ${
+          collapsed ? "w-[78px]" : "w-[240px]"
         }`}
       >
         <Sidebar collapsed={collapsed} onToggleCollapse={toggleSidebar} />
@@ -282,14 +284,14 @@ export function AppLayout() {
             type="button"
             aria-label="Đóng menu"
             onClick={() => setDrawer(false)}
-            className="absolute inset-0 bg-ink/25 backdrop-blur-sm"
+            className="absolute inset-0 bg-ink/40"
           />
-          <div className="relative h-full w-[260px] overflow-y-auto border-r border-white/80 bg-white/88 backdrop-blur-xl">
+          <div className="relative h-full w-[260px] overflow-y-auto bg-page">
             <button
               type="button"
               onClick={() => setDrawer(false)}
               aria-label="Đóng menu"
-              className="absolute right-3 top-6 flex h-9 w-9 items-center justify-center rounded-full text-ink"
+              className="absolute right-3 top-6 flex h-9 w-9 items-center justify-center rounded-[12px] text-ink"
             >
               <IconClose size={20} />
             </button>
@@ -298,37 +300,35 @@ export function AppLayout() {
         </div>
       )}
 
-      <div className="min-w-0 flex-1 px-4 pb-8 pt-4 sm:px-7 sm:pt-8">
+      <div className={`min-w-0 flex-1 px-4 pb-12 pt-4 sm:px-7 sm:pt-6 ${flat ? "xl:px-10" : ""}`}>
         <header className="flex items-center gap-3 sm:gap-5">
           <button
             type="button"
             onClick={() => setDrawer(true)}
             aria-label="Mở menu"
-            className="liquid-glass-pill flex h-[48px] w-[48px] shrink-0 items-center justify-center rounded-full lg:hidden"
+            className="-ml-2.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-ink lg:hidden"
           >
             <IconMenu size={20} />
           </button>
-          <div className="max-w-[754px] min-w-0 flex-1">
+          <div className="max-w-[560px] min-w-0 flex-1">
             <SearchBox key={location.pathname} />
           </div>
-          <div className="ml-auto flex items-center gap-4">
-            <RoundIconButton label="Tin nhắn">
+          <div className="ml-auto flex items-center gap-1">
+            <HeaderIconButton label="Tin nhắn">
               <IconMail size={20} />
-            </RoundIconButton>
-            <RoundIconButton label="Thông báo">
+            </HeaderIconButton>
+            <HeaderIconButton label="Thông báo">
               <IconBell size={20} />
-            </RoundIconButton>
-            <span className="hidden h-10 w-px bg-line sm:block" />
-            <Link to="/cai-dat" className="flex items-center gap-3 rounded-full pr-1">
-              <Avatar name={name} size={42} />
-              <span className="hidden max-w-[160px] truncate text-[17px] font-medium text-ink md:block">
+            </HeaderIconButton>
+            <Link to="/cai-dat" className="flex items-center gap-2.5 rounded-[12px] sm:pl-3">
+              <Avatar name={name} size={36} />
+              <span className="hidden max-w-[160px] truncate text-[15px] font-medium text-ink md:block">
                 {name}
               </span>
-              <IconChevronRight size={18} className="hidden text-muted md:block" />
             </Link>
           </div>
         </header>
-        <main className="mt-7">
+        <main className={`mt-7 ${flat ? "" : "font-sans"}`}>
           <Outlet />
         </main>
       </div>
