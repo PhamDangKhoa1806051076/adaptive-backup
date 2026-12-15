@@ -44,7 +44,7 @@ const SIDEBAR_STORAGE_KEY = "luma_sidebar_collapsed";
 
 function getNavClass(collapsed: boolean) {
   return ({ isActive }: { isActive: boolean }) =>
-    `flex h-11 items-center rounded-[6px] text-[15px] transition ${
+    `flex h-11 items-center rounded-[12px] text-[15px] transition ${
       collapsed ? "mx-auto w-11 justify-center px-0" : "gap-3 px-3"
     } ${
       isActive
@@ -89,7 +89,7 @@ function Sidebar({
             aria-expanded={!collapsed}
             aria-label={collapsed ? "Mở rộng thanh chức năng" : "Thu gọn thanh chức năng"}
             title={collapsed ? "Mở rộng thanh chức năng" : "Thu gọn thanh chức năng"}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] text-muted transition hover:bg-white hover:text-ink"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[12px] text-muted transition hover:bg-white hover:text-ink"
           >
             <IconPanelToggle size={18} />
           </button>
@@ -147,7 +147,7 @@ function Sidebar({
             onClick={logout}
             title={collapsed ? "Đăng xuất" : undefined}
             aria-label={collapsed ? "Đăng xuất" : undefined}
-            className={`flex h-11 items-center rounded-[6px] text-[15px] text-[#b4561f] transition hover:bg-white ${
+            className={`flex h-11 items-center rounded-[12px] text-[15px] text-[#b4561f] transition hover:bg-white ${
               collapsed ? "mx-auto w-11 justify-center px-0" : "w-full gap-3 px-3"
             }`}
           >
@@ -212,10 +212,10 @@ function SearchBox() {
         }}
         placeholder="Tìm bài học, chương hoặc khóa học"
         aria-label="Tìm kiếm"
-        className="h-11 w-full text-ellipsis rounded-[6px] border border-[#8b8796] bg-white pl-11 pr-4 text-[15px] text-ink placeholder:text-muted focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25"
+        className="h-11 w-full text-ellipsis rounded-full border border-field bg-white pl-11 pr-4 text-[15px] text-ink placeholder:text-muted focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25"
       />
       {open && q && (
-        <div className="absolute left-0 right-0 top-[50px] z-30 overflow-hidden rounded-[8px] border border-line bg-white py-2 shadow-[0_12px_32px_-12px_rgb(24_23_31/0.25)]">
+        <div className="absolute left-0 right-0 top-[50px] z-30 overflow-hidden rounded-[16px] border border-line bg-white py-2 shadow-[0_12px_32px_-12px_rgb(24_23_31/0.25)]">
           {results.length === 0 ? (
             <p className="px-4 py-3 text-[15px] text-muted">Không tìm thấy bài nào.</p>
           ) : (
@@ -246,7 +246,7 @@ function HeaderIconButton({ label, children }: { label: string; children: ReactN
       disabled
       title={`${label}: chưa có`}
       aria-label={label}
-      className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-[6px] text-muted sm:flex"
+      className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-muted sm:flex"
     >
       {children}
     </button>
@@ -291,7 +291,7 @@ export function AppLayout() {
               type="button"
               onClick={() => setDrawer(false)}
               aria-label="Đóng menu"
-              className="absolute right-3 top-6 flex h-9 w-9 items-center justify-center rounded-[6px] text-ink"
+              className="absolute right-3 top-6 flex h-9 w-9 items-center justify-center rounded-[12px] text-ink"
             >
               <IconClose size={20} />
             </button>
@@ -306,7 +306,7 @@ export function AppLayout() {
             type="button"
             onClick={() => setDrawer(true)}
             aria-label="Mở menu"
-            className="-ml-2.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-[6px] text-ink lg:hidden"
+            className="-ml-2.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-ink lg:hidden"
           >
             <IconMenu size={20} />
           </button>
@@ -320,7 +320,7 @@ export function AppLayout() {
             <HeaderIconButton label="Thông báo">
               <IconBell size={20} />
             </HeaderIconButton>
-            <Link to="/cai-dat" className="flex items-center gap-2.5 rounded-[6px] sm:pl-3">
+            <Link to="/cai-dat" className="flex items-center gap-2.5 rounded-[12px] sm:pl-3">
               <Avatar name={name} size={36} />
               <span className="hidden max-w-[160px] truncate text-[15px] font-medium text-ink md:block">
                 {name}

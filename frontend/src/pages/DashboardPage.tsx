@@ -1,11 +1,17 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { flattenLessons, useCourseDetails, type LessonEntry } from "../api/content";
 import { usePlan } from "../api/plan";
 import { useTrackMatrix } from "../api/track";
 import type { DayPart, PlanItemKind } from "../api/types";
 import { useAuth } from "../auth/useAuth";
-import { IconChevronLeft, IconChevronRight, Sparkle } from "../components/Icons";
+import {
+  IconCheck,
+  IconChevronLeft,
+  IconChevronRight,
+  IconCompass,
+  Sparkle,
+} from "../components/Icons";
 import { JourneyOverview } from "../components/JourneyOverview";
 import { givenName } from "../components/names";
 import { shortName } from "../components/trackMeta";
@@ -21,37 +27,136 @@ const LINK = `${SMALL} shrink-0 font-medium text-brand-ink underline-offset-4 ho
 
 /* ---------------- Cột chính ---------------- */
 
-function NextLesson({ lesson, started }: { lesson: LessonEntry; started: boolean }) {
+/** Lời chào và bài nên học tiếp, vùng nổi bật nhất trang. */
+function Hero({
+  name,
+  lesson,
+  started,
+  isPending,
+}: {
+  name: string;
+  lesson: LessonEntry | undefined;
+  started: boolean;
+  isPending: boolean;
+}) {
   return (
-    <section className="flex flex-col gap-5 rounded-[8px] bg-brand-ink p-5 text-white sm:flex-row sm:items-center sm:justify-between sm:p-6">
-      <div className="min-w-0">
-        <p className={`${SMALL} text-white/85`}>{started ? "Bài tiếp theo" : "Bài đầu tiên"}</p>
-        <p className="mt-1 text-pretty text-[20px] font-semibold leading-[29px]">{lesson.title}</p>
-        <p className={`${SMALL} mt-1 text-white/85`}>
-          {lesson.courseTitle} · {lesson.estMinutes} phút
-        </p>
+    <section className="relative overflow-hidden rounded-[24px] bg-brand-ink px-6 py-7 text-white sm:px-9 sm:py-9">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 text-[#6a56e2]">
+        <Sparkle size={250} className="absolute -right-10 -top-14" />
+        <Sparkle size={84} className="absolute bottom-6 right-[24%] hidden sm:block" />
       </div>
-      <Link
-        to={`/bai-hoc/${lesson.lessonId}`}
-        className="inline-flex h-11 shrink-0 items-center justify-center rounded-[6px] bg-white px-5 text-[15px] font-semibold text-brand-ink transition hover:bg-brand-soft focus-visible:outline-white"
-      >
-        {started ? "Học tiếp" : "Bắt đầu học"}
-      </Link>
+      <div className="relative">
+        <h1 className="text-balance text-[28px] font-semibold leading-[38px] tracking-[-0.01em] sm:text-[34px] sm:leading-[44px]">
+          Chào mừng trở lại, {name}
+        </h1>
+        <p className="mt-1 text-[16px] leading-[26px] text-white/90">
+          Biến kiến thức của bạn thành sự tự tin.
+        </p>
+        {isPending ? (
+          <div className="mt-8 h-[80px] max-w-[420px] animate-pulse rounded-[12px] bg-white/15" />
+        ) : (
+          lesson && (
+            <div className="mt-8 max-w-[560px]">
+              <p className={`${SMALL} text-white/90`}>{started ? "Bài tiếp theo" : "Bài đầu tiên"}</p>
+              <p className="mt-0.5 text-pretty text-[20px] font-semibold leading-[29px]">
+                {lesson.title}
+              </p>
+              <p className={`${SMALL} mt-0.5 text-white/90`}>
+                {lesson.courseTitle} · {lesson.estMinutes} phút
+              </p>
+              <Link
+                to={`/bai-hoc/${lesson.lessonId}`}
+                className="mt-5 inline-flex h-12 items-center justify-center rounded-full bg-white px-7 text-[15px] font-semibold text-brand-ink transition hover:bg-brand-soft focus-visible:outline-white"
+              >
+                {started ? "Học tiếp" : "Bắt đầu học"}
+              </Link>
+            </div>
+          )
+        )}
+      </div>
     </section>
   );
 }
 
-function Stat({ value, label, to }: { value: string; label: string; to: string }) {
+/** Ba số liệu, mỗi số một hình riêng: vòng điểm, thanh tiến độ, bảy chấm ngày. */
+function Stats({
+  score,
+  scoreLabel,
+  done,
+  total,
+  days,
+  courseId,
+}: {
+  score: number | null;
+  scoreLabel: string;
+  done: number;
+  total: number;
+  days: number;
+  courseId: number | undefined;
+}) {
+  const q = courseId !== undefined ? `?khoa=${courseId}` : "";
+  const value =
+    "block whitespace-nowrap text-[18px] font-semibold leading-[26px] text-ink transition group-hover:text-brand-ink";
+  const round = 2 * Math.PI * 37;
   return (
-    <Link
-      to={to}
-      className="group flex items-baseline justify-between gap-4 py-3 sm:block sm:px-6 sm:py-0 sm:first:pl-0 sm:last:pr-0"
-    >
-      <span className="block whitespace-nowrap text-[22px] font-semibold leading-[32px] text-ink transition group-hover:text-brand-ink sm:text-[26px] sm:leading-[36px]">
-        {value}
-      </span>
-      <span className={`${SMALL} block text-right text-muted sm:text-left`}>{label}</span>
-    </Link>
+    <div className="grid gap-x-12 gap-y-6 sm:grid-cols-[1.15fr_1fr] sm:items-center">
+      <Link to={`/nang-luc${q}`} className="group flex items-center gap-5">
+        <span className="relative h-[88px] w-[88px] shrink-0">
+          <svg viewBox="0 0 88 88" className="-rotate-90" aria-hidden="true">
+            <circle cx="44" cy="44" r="37" fill="none" strokeWidth="8" className="stroke-brand-soft" />
+            {score !== null && (
+              <circle
+                cx="44"
+                cy="44"
+                r="37"
+                fill="none"
+                strokeWidth="8"
+                strokeLinecap="round"
+                strokeDasharray={`${(score / 100) * round} ${round}`}
+                className="stroke-brand"
+              />
+            )}
+          </svg>
+          <span className="absolute inset-0 flex items-center justify-center text-[26px] font-semibold text-ink">
+            {score ?? "—"}
+          </span>
+        </span>
+        <span>
+          <span className={value}>Điểm năng lực</span>
+          <span className={`${SMALL} block text-muted`}>{scoreLabel}</span>
+        </span>
+      </Link>
+      <div className="space-y-4">
+        <Link to="/thu-vien" className="group block">
+          <span className="flex items-baseline justify-between gap-3">
+            <span className={value}>
+              {done}/{total || "—"} bài
+            </span>
+            <span className={`${SMALL} text-muted`}>Đã hoàn thành</span>
+          </span>
+          <span className="mt-1.5 block h-2 overflow-hidden rounded-full bg-brand-soft" aria-hidden="true">
+            <span
+              className="block h-full rounded-full bg-brand"
+              style={{ width: `${total ? (done / total) * 100 : 0}%` }}
+            />
+          </span>
+        </Link>
+        <Link to={`/hanh-vi${q}`} className="group block">
+          <span className="flex items-baseline justify-between gap-3">
+            <span className={value}>{days}/7 ngày</span>
+            <span className={`${SMALL} text-muted`}>Có học tuần qua</span>
+          </span>
+          <span className="mt-1.5 flex justify-between" aria-hidden="true">
+            {Array.from({ length: 7 }, (_, i) => (
+              <span
+                key={i}
+                className={`h-3 w-3 rounded-full ${i < days ? "bg-brand" : "bg-brand-soft"}`}
+              />
+            ))}
+          </span>
+        </Link>
+      </div>
+    </div>
   );
 }
 
@@ -59,37 +164,42 @@ function Stat({ value, label, to }: { value: string; label: string; to: string }
 function Orientation() {
   const { data, isPending, error } = useTrackMatrix();
   if (error) return null;
-  if (isPending || !data) return <div className="h-[82px] animate-pulse rounded-[6px] bg-page" />;
+  if (isPending || !data) return <div className="h-[82px] animate-pulse rounded-[20px] bg-page" />;
   const near = data.nodes.filter((n) => n.ring === "near").slice(0, 2);
   return (
-    <section className="border-y border-line py-4">
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <div className="min-w-0">
-          <h2 className={`${SMALL} text-muted`}>Định hướng học tập</h2>
-          <p className="text-[16px] font-medium leading-[26px] text-ink">
-            {data.has_selected_track
-              ? `Đang theo: ${data.track.title} · ${data.summary.core_completed}/${data.summary.core_total} môn cốt lõi đã vững`
-              : "Chưa chọn chuyên ngành hoặc vai trò hướng tới"}
-          </p>
+    <section className="flex gap-4 rounded-[20px] bg-sky-soft px-5 py-5 sm:px-6">
+      <span className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-sky sm:flex">
+        <IconCompass size={22} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+          <div className="min-w-0">
+            <h2 className={`${SMALL} text-ink-2`}>Định hướng học tập</h2>
+            <p className="text-[16px] font-medium leading-[26px] text-ink">
+              {data.has_selected_track
+                ? `Đang theo: ${data.track.title} · ${data.summary.core_completed}/${data.summary.core_total} môn cốt lõi đã vững`
+                : "Chưa chọn chuyên ngành hoặc vai trò hướng tới"}
+            </p>
+          </div>
+          <Link to="/dinh-huong" className={LINK}>
+            {data.has_selected_track ? "Xem bản đồ" : "Chọn mục tiêu"}
+          </Link>
         </div>
-        <Link to="/dinh-huong" className={LINK}>
-          {data.has_selected_track ? "Xem bản đồ" : "Chọn mục tiêu"}
-        </Link>
+        {data.has_selected_track && near.length > 0 && (
+          <ul className="mt-3 grid gap-x-8 gap-y-1 sm:grid-cols-2">
+            {near.map((n) => (
+              <li key={n.course_id} className="min-w-0">
+                <Link to={`/thu-vien?khoa=${n.course_id}`} className="group block py-1">
+                  <span className={`${SMALL} block font-medium text-brand-ink group-hover:underline`}>
+                    Học ngay {n.subject_code}
+                  </span>
+                  <span className="block truncate">{shortName(n)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
-      {data.has_selected_track && near.length > 0 && (
-        <ul className="mt-3 grid gap-x-8 gap-y-1 sm:grid-cols-2">
-          {near.map((n) => (
-            <li key={n.course_id} className="min-w-0">
-              <Link to={`/thu-vien?khoa=${n.course_id}`} className="group block py-1">
-                <span className={`${SMALL} block font-medium text-brand-ink group-hover:underline`}>
-                  Học ngay {n.subject_code}
-                </span>
-                <span className="block truncate">{shortName(n)}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
     </section>
   );
 }
@@ -98,19 +208,24 @@ function LessonItem({
   lesson,
   index,
   progress,
+  big,
 }: {
   lesson: LessonEntry;
   index: number;
+  /** bài đầu mỗi lượt: ảnh lớn bên trái, hai bài sau xếp dọc bên phải */
+  big: boolean;
   /** 0–100; 100 là đã hoàn thành */
   progress: number;
 }) {
   return (
     <Link
       to={`/bai-hoc/${lesson.lessonId}`}
-      className="group grid grid-cols-[112px_minmax(0,1fr)] gap-4 md:block"
+      className={`group ${
+        big ? "block md:row-span-2" : "grid grid-cols-[120px_minmax(0,1fr)] items-center gap-4"
+      }`}
     >
       {/* Phóng ảnh từ mép trái để cắt nút trái tim vẽ sẵn ở góc phải ảnh mẫu */}
-      <div className="aspect-[214/128] self-start overflow-hidden rounded-[6px] bg-brand-soft">
+      <div className={`aspect-[214/128] overflow-hidden bg-brand-soft ${big ? "rounded-[20px]" : "rounded-[14px]"}`}>
         <img
           src={CARD_IMAGES[index % CARD_IMAGES.length]}
           alt=""
@@ -118,8 +233,10 @@ function LessonItem({
           className="h-full w-full origin-left scale-[1.34] object-fill"
         />
       </div>
-      <div className="min-w-0 md:mt-3">
-        <p className="line-clamp-3 text-[16px] font-semibold leading-[25px] text-ink group-hover:text-brand-ink">
+      <div className={`min-w-0 ${big ? "mt-3" : ""}`}>
+        <p className={`line-clamp-3 font-semibold text-ink group-hover:text-brand-ink ${
+            big ? "text-[18px] leading-[27px]" : "text-[16px] leading-[25px]"
+          }`}>
           {lesson.title}
         </p>
         <p className={`${SMALL} mt-1 truncate text-muted`} title={lesson.unitTitle}>
@@ -130,7 +247,7 @@ function LessonItem({
           {progress >= 100 ? " · Đã xong" : progress > 0 ? ` · Đã xem ${progress}%` : ""}
         </p>
         {progress > 0 && (
-          <span className="mt-2 block h-[4px] bg-line" aria-hidden="true">
+          <span className="mt-2 block h-[5px] overflow-hidden rounded-full bg-brand-soft" aria-hidden="true">
             <span
               className={`block h-full ${progress >= 100 ? "bg-ok" : "bg-brand"}`}
               style={{ width: `${progress}%` }}
@@ -158,7 +275,7 @@ function ContinueLearning({
   const current = Math.min(page, pageCount - 1);
   const visible = lessons.slice(current * PAGE_SIZE, current * PAGE_SIZE + PAGE_SIZE);
   const arrow =
-    "flex h-10 w-10 items-center justify-center rounded-[6px] text-brand-ink transition hover:bg-brand-soft disabled:text-faint/60 disabled:hover:bg-transparent";
+    "flex h-10 w-10 items-center justify-center rounded-full text-brand-ink transition hover:bg-brand-soft disabled:text-faint/60 disabled:hover:bg-transparent";
 
   return (
     <section>
@@ -190,10 +307,13 @@ function ContinueLearning({
           </button>
         </div>
       </div>
-      <div className="mt-5 grid gap-6 md:grid-cols-3">
+      <div className="mt-5 grid gap-x-8 gap-y-6 md:grid-cols-[1.1fr_1fr]">
         {isPending &&
           Array.from({ length: 3 }, (_, i) => (
-            <div key={i} className="h-[240px] animate-pulse rounded-[6px] bg-page" />
+            <div
+              key={i}
+              className={`animate-pulse rounded-[20px] bg-page ${i === 0 ? "h-[280px] md:row-span-2" : "h-[90px]"}`}
+            />
           ))}
         {!isPending &&
           visible.map((l, i) => (
@@ -201,6 +321,7 @@ function ContinueLearning({
               key={l.lessonId}
               lesson={l}
               index={current * PAGE_SIZE + i}
+              big={i === 0}
               progress={progress.get(l.lessonCode) ?? 0}
             />
           ))}
@@ -236,11 +357,19 @@ function LearningPath({ courseId }: { courseId: number | undefined }) {
         </Link>
       </div>
       {day && day.items.length > 0 ? (
-        <ul className="mt-3 border-t border-line">
+        <ul className="mt-4 space-y-1">
           {day.items.slice(0, 4).map((item) => (
-            <li key={item.id} className="border-b border-line">
-              <Link to={link} className="group flex items-baseline justify-between gap-4 py-3">
-                <span className="min-w-0">
+            <li key={item.id}>
+              <Link to={link} className="group flex items-center gap-4 py-2">
+                <span
+                  aria-hidden="true"
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
+                    item.status === "done" ? "bg-ok text-white" : "border-2 border-brand-bar"
+                  }`}
+                >
+                  {item.status === "done" && <IconCheck size={18} />}
+                </span>
+                <span className="min-w-0 flex-1">
                   <span className="block font-medium text-ink group-hover:text-brand-ink">
                     {item.kind === "practice"
                       ? (item.skill_name ?? "Kỹ năng")
@@ -264,7 +393,7 @@ function LearningPath({ courseId }: { courseId: number | undefined }) {
           ))}
         </ul>
       ) : (
-        <div className="mt-3 border-t border-line pt-4">
+        <div className="mt-3">
           <p className="text-[16px] font-medium leading-[26px] text-ink">
             {plan.data?.pending ? "AI đang lập lộ trình…" : "Chưa có lộ trình"}
           </p>
@@ -306,10 +435,10 @@ function LearningRhythm({ focus, minutes7d }: { focus?: CourseOverview; minutes7
             <div key={d.key} className={SMALL}>
               <span className="block font-medium text-ink">{counts[i]}</span>
               <span
-                className={`mx-auto mt-1 block w-10 rounded-t-[3px] ${
+                className={`mx-auto mt-1 block w-9 rounded-full ${
                   counts[i] === max ? "bg-brand" : "bg-brand-bar"
                 }`}
-                style={{ height: `${Math.max(3, (counts[i] / max) * 80)}px` }}
+                style={{ height: `${Math.max(6, (counts[i] / max) * 84)}px` }}
               />
               <span className="mt-1 block text-muted">{d.label}</span>
             </div>
@@ -347,17 +476,17 @@ function CompetencyPrediction({ items }: { items: CourseOverview[] }) {
                 <span className={`${SMALL} block text-ink group-hover:text-brand-ink`}>
                   {it.course.title}
                 </span>
-                <span className="relative my-2.5 block h-[6px] rounded-[3px] bg-line" aria-hidden="true">
+                <span className="relative my-2.5 block h-2 rounded-full bg-brand-bar/60" aria-hidden="true">
                   {open && (
                     <span
-                      className="absolute inset-y-0 rounded-[3px] bg-brand"
+                      className="absolute inset-y-0 rounded-full bg-brand"
                       style={{ left: `${open.low}%`, width: `${Math.max(2, open.high - open.low)}%` }}
                     />
                   )}
                   {it.score !== null && (
                     <span
-                      className="absolute -top-[4px] h-[14px] w-[3px] bg-ink"
-                      style={{ left: `calc(${it.score}% - 1px)` }}
+                      className="absolute -top-1 h-4 w-1 rounded-full bg-ink"
+                      style={{ left: `calc(${it.score}% - 2px)` }}
                     />
                   )}
                 </span>
@@ -370,7 +499,7 @@ function CompetencyPrediction({ items }: { items: CourseOverview[] }) {
                   <span className={`${SMALL} block font-medium text-brand-ink`}>
                     {it.mastery?.pending
                       ? "AI đang cập nhật dự đoán…"
-                      : `Vạch tím: AI đoán phiên tới đúng ${open?.low}–${open?.high}%`}
+                      : `Vạch tím: AI đoán phiên tới ${open?.low}–${open?.high}%`}
                   </span>
                 )}
               </Link>
@@ -402,7 +531,7 @@ function SmallStep({ focus }: { focus?: CourseOverview }) {
       ? (focus.behavior.insights.find((i) => i.suggestion)?.suggestion ?? null)
       : null;
   return (
-    <section className="rounded-[6px] bg-white p-4">
+    <section className="rounded-[18px] bg-white p-5">
       <h3 className={`${SMALL} flex items-center gap-1.5 font-semibold text-brand-ink`}>
         <Sparkle size={14} /> Gợi ý từ AI
       </h3>
@@ -420,16 +549,12 @@ function SmallStep({ focus }: { focus?: CourseOverview }) {
               ? `/luyen-tap?khoa=${focus.course.id}`
               : "/luyen-tap"
         }
-        className="mt-4 flex h-11 items-center justify-center rounded-[6px] bg-brand-ink px-4 text-[14px] font-semibold text-white transition hover:bg-brand-deep"
+        className="mt-4 flex h-11 items-center justify-center rounded-full bg-brand-ink px-4 text-[14px] font-semibold text-white transition hover:bg-brand-deep"
       >
         {skill ? "Luyện kỹ năng này 10 phút" : "Bắt đầu luyện 10 phút"}
       </Link>
     </section>
   );
-}
-
-function SideDivider({ children }: { children: ReactNode }) {
-  return <div className="mt-6 border-t border-line pt-6">{children}</div>;
 }
 
 /* ---------------- Trang ---------------- */
@@ -469,46 +594,28 @@ export function DashboardPage() {
   }, [courses, progress, focus, items]);
   const started = [...progress.values()].some((v) => v > 0);
   const scoreLabel = overview.aiPending
-    ? "Điểm năng lực, AI đang cập nhật…"
+    ? "AI đang cập nhật…"
     : overallScore === null
-      ? "Điểm năng lực, nộp một phiên để AI đánh giá"
-      : `Điểm năng lực, trung bình ${items.reduce((n, it) => n + it.assessedSkills, 0)} kỹ năng`;
+      ? "Nộp một phiên để AI đánh giá"
+      : `Trên thang 100, trung bình ${items.reduce((n, it) => n + it.assessedSkills, 0)} kỹ năng`;
 
   return (
-    <div className="grid gap-x-12 gap-y-12 text-[15px] leading-[25px] text-ink-2 xl:grid-cols-[minmax(0,1fr)_340px]">
-      <div className="min-w-0 space-y-12">
-        <div>
-          <h1 className="text-balance text-[28px] font-semibold leading-[38px] tracking-[-0.01em] text-ink sm:text-[32px] sm:leading-[42px]">
-            Chào mừng trở lại, {givenName(user?.full_name ?? "")}
-          </h1>
-          <p className="mt-1 text-[16px] leading-[26px] text-muted">
-            Biến kiến thức của bạn thành sự tự tin.
-          </p>
-          <div className="mt-6">
-            {isPending ? (
-              <div className="h-[132px] animate-pulse rounded-[8px] bg-page" />
-            ) : (
-              lessons[0] && <NextLesson lesson={lessons[0]} started={started} />
-            )}
-          </div>
-          <div className="mt-4 grid divide-y divide-line sm:mt-6 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-            <Stat
-              to={focus ? `/nang-luc?khoa=${focus.course.id}` : "/nang-luc"}
-              value={`${overallScore ?? "—"}/100`}
-              label={scoreLabel}
-            />
-            <Stat
-              to="/thu-vien"
-              value={`${completedLessons}/${lessons.length || "—"} bài`}
-              label="Đã hoàn thành"
-            />
-            <Stat
-              to={focus ? `/hanh-vi?khoa=${focus.course.id}` : "/hanh-vi"}
-              value={`${activeDays7d}/7 ngày`}
-              label="Có học trong tuần qua"
-            />
-          </div>
-        </div>
+    <div className="grid gap-x-10 gap-y-12 text-[15px] leading-[25px] text-ink-2 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="min-w-0 space-y-11">
+        <Hero
+          name={givenName(user?.full_name ?? "")}
+          lesson={lessons[0]}
+          started={started}
+          isPending={isPending}
+        />
+        <Stats
+          score={overallScore}
+          scoreLabel={scoreLabel}
+          done={completedLessons}
+          total={lessons.length}
+          days={activeDays7d}
+          courseId={focus?.course.id}
+        />
         <Orientation />
         <ContinueLearning
           lessons={lessons}
@@ -519,13 +626,13 @@ export function DashboardPage() {
         <JourneyOverview focus={focus} />
         <LearningPath courseId={focus?.course.id} />
       </div>
-      <aside className="min-w-0 self-start rounded-[8px] bg-page p-5 sm:p-6">
+      <aside className="min-w-0 self-start rounded-[24px] bg-page p-5 sm:p-7">
         <h2 className={`${H2} mb-5`}>Việc học của bạn</h2>
         <LearningRhythm focus={focus} minutes7d={overview.studyMinutes7d} />
-        <SideDivider>
+        <div className="mt-9">
           <CompetencyPrediction items={items} />
-        </SideDivider>
-        <div className="mt-6">
+        </div>
+        <div className="mt-8">
           <SmallStep focus={focus} />
         </div>
       </aside>

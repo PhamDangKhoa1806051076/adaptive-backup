@@ -1,13 +1,19 @@
 import { Link } from "react-router-dom";
 import type { CourseOverview } from "../hooks/useLearnerOverview";
+import { IconCheck } from "./Icons";
 import { JOURNEY_STEPS, journeyLink, type JourneyKey } from "./journey";
 
 type Tone = "done" | "active" | "todo";
 
 const TONE: Record<Tone, string> = {
-  done: "border-ok text-ok",
-  active: "border-brand text-brand-ink",
-  todo: "border-brand-bar text-muted",
+  done: "text-ok",
+  active: "text-brand-ink",
+  todo: "text-muted",
+};
+const DOT: Record<Tone, string> = {
+  done: "bg-ok text-white",
+  active: "bg-brand text-white",
+  todo: "bg-brand-soft text-brand-ink",
 };
 
 function stepState(key: JourneyKey, it: CourseOverview | undefined): { tone: Tone; text: string } {
@@ -57,24 +63,37 @@ export function JourneyOverview({ focus }: { focus: CourseOverview | undefined }
           ? `${focus.course.title} · học, luyện tập, rồi để AI phân tích và gợi ý.`
           : "Học, luyện tập, rồi để AI phân tích và gợi ý."}
       </p>
-      <ol className="mt-5 grid gap-x-4 gap-y-5 sm:grid-cols-3 lg:grid-cols-5">
-        {JOURNEY_STEPS.map((s, i) => {
+      {/* Đường nối chạy qua tâm các mốc tròn: dọc trên điện thoại, ngang từ cỡ lg */}
+      <ol className="mt-6 grid lg:grid-cols-5">
+        {JOURNEY_STEPS.map((s) => {
+          const Icon = s.icon;
           const { tone, text } = stepState(s.key, focus);
           return (
-            <li key={s.key}>
+            <li
+              key={s.key}
+              className="relative pb-5 before:absolute before:bottom-0 before:left-[23px] before:top-12 before:w-0.5 before:bg-brand-bar last:pb-0 last:before:hidden lg:pb-0 lg:pr-4 lg:before:bottom-auto lg:before:left-12 lg:before:right-0 lg:before:top-[23px] lg:before:h-0.5 lg:before:w-auto"
+            >
               <Link
                 to={journeyLink(s.to, courseId)}
                 title={s.hint}
-                className={`group block h-full border-t-[3px] pt-3 text-[14px] leading-[22px] ${TONE[tone]}`}
+                className="group flex items-center gap-4 text-[14px] leading-[22px] lg:block"
               >
-                <span className="block text-muted">Bước {i + 1}</span>
-                <span className="block text-[16px] font-semibold leading-[25px] text-ink group-hover:text-brand-ink">
-                  {s.label}
-                </span>
                 <span
-                  className={`block font-medium ${tone === "active" && text.endsWith("…") ? "animate-pulse" : ""}`}
+                  className={`relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition group-hover:scale-105 ${DOT[tone]}`}
                 >
-                  {text}
+                  {tone === "done" ? <IconCheck size={22} /> : <Icon size={22} />}
+                </span>
+                <span className="block lg:mt-3">
+                  <span className="block text-[16px] font-semibold leading-[25px] text-ink group-hover:text-brand-ink">
+                    {s.label}
+                  </span>
+                  <span
+                    className={`block font-medium ${TONE[tone]} ${
+                      tone === "active" && text.endsWith("…") ? "animate-pulse" : ""
+                    }`}
+                  >
+                    {text}
+                  </span>
                 </span>
               </Link>
             </li>
