@@ -17,6 +17,7 @@ import { InsightPageShell, RerunButton } from "../components/InsightPage";
 import { JourneyBar } from "../components/LearningJourney";
 import { LiquidSegmentedTabs } from "../components/LiquidTabs";
 import { useInsightCourse } from "../hooks/useInsightCourse";
+import { LEVEL_SCORE } from "../hooks/useLearnerOverview";
 
 type SkillFilter = "all" | "weak" | "strong" | "unstarted";
 
@@ -442,14 +443,6 @@ function PredictionPanel({ data }: { data: MasteryOut | undefined }) {
 }
 
 /* ---------------- Nội dung trang Năng lực ---------------- */
-
-const LEVEL_SCORE: Record<MasteryLevel, number> = {
-  not_started: 0,
-  attempted: 35,
-  familiar: 60,
-  proficient: 80,
-  mastered: 95,
-};
 
 function MasteryContent({ courseId }: { courseId: number }) {
   const { data, isPending, error } = useMastery(courseId);

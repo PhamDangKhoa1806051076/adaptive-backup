@@ -9,13 +9,14 @@ import type {
   SkillAssessmentOut,
 } from "../api/types";
 
-/** Quy mức năng lực (AI chọn) ra điểm 0–100 để hiện nhanh trên Dashboard. */
+/** Quy mức năng lực (AI chọn) ra điểm 0–100, dùng chung cho Dashboard và trang Năng lực.
+ *  Điểm quy ước của nhóm, nằm trong dải tỉ lệ đúng của mỗi mức (<50%, 50–70%, 70–85%, ≥85%). */
 export const LEVEL_SCORE: Record<MasteryLevel, number> = {
   not_started: 0,
-  attempted: 25,
-  familiar: 50,
-  proficient: 75,
-  mastered: 100,
+  attempted: 35,
+  familiar: 60,
+  proficient: 80,
+  mastered: 95,
 };
 
 const LEVEL_ORDER: MasteryLevel[] = [
