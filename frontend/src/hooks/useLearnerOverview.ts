@@ -10,7 +10,7 @@ import type {
 } from "../api/types";
 
 /** Quy mức năng lực (AI chọn) ra điểm 0–100, dùng chung cho Dashboard và trang Năng lực.
- *  Mỗi mức lấy khoảng giữa dải tỉ lệ đúng của nó (<50%, 50–70%, 70–85%, ≥85%). */
+ *  Điểm quy ước của nhóm, nằm trong dải tỉ lệ đúng của mỗi mức (<50%, 50–70%, 70–85%, ≥85%). */
 export const LEVEL_SCORE: Record<MasteryLevel, number> = {
   not_started: 0,
   attempted: 35,
