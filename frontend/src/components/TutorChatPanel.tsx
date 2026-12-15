@@ -63,7 +63,7 @@ function Bubble({
   wide?: boolean;
   /** Hiện nhãn chủ đề máy chủ gán cho câu hỏi (trang tư vấn) */
   showTopic?: boolean;
-  /** Câu trả lời là chữ trơn, không nằm trong bong bóng */
+  /** Kiểu phẳng: có tên người trả lời, câu hỏi nền tím, câu trả lời nền trắng */
   plain?: boolean;
   onEscalate?: () => void;
 }) {
@@ -71,6 +71,11 @@ function Bubble({
   const crisis = !mine && item.triage?.crisis;
   return (
     <div className={`flex flex-col ${mine ? "items-end" : "items-start"}`}>
+      {!mine && plain && (
+        <span className="mb-1.5 inline-flex items-center gap-1.5 text-[14px] font-semibold leading-[22px] text-brand-ink">
+          <Sparkle size={14} /> Tư vấn viên AI
+        </span>
+      )}
       {!mine && showTopic && item.triage && (
         <span
           title="Chủ đề hệ thống nhận ra từ câu hỏi"
@@ -94,8 +99,8 @@ function Bubble({
       <div
         className={`min-w-0 ${wide && !mine ? "max-w-full" : "max-w-[88%]"} break-words ${
           plain
-            ? `text-[15px] leading-[25px] ${
-                mine ? "whitespace-pre-line rounded-[6px] bg-brand-soft px-3.5 py-2 text-ink" : "text-ink-2"
+            ? `rounded-[6px] text-[15px] leading-[25px] ${
+                mine ? "whitespace-pre-line bg-brand-ink px-3.5 py-2 text-white" : "w-full bg-white px-4 py-3 text-ink"
               }`
             : `rounded-[18px] px-4 py-3 text-[13px] leading-relaxed ${crisis ? "ring-1 ring-warn/50 " : ""}${
                 mine
@@ -108,8 +113,8 @@ function Bubble({
           item.content
         ) : item.content ? (
           <div
-            className={`prose prose-sm max-w-none text-ink-2 ${
-              plain ? "text-[15px] leading-[25px] [&>p:first-child]:mt-0" : "text-[13px]"
+            className={`prose prose-sm max-w-none ${
+              plain ? "text-[15px] leading-[25px] text-ink [&>:first-child]:mt-0 [&>:last-child]:mb-0" : "text-[13px] text-ink-2"
             } prose-p:my-1.5 prose-ul:my-1.5 prose-ol:my-1.5 prose-li:my-0.5 prose-pre:my-2 prose-pre:text-[12px] prose-code:before:content-none prose-code:after:content-none`}
           >
             <ReactMarkdown remarkPlugins={[remarkGfm]}>{item.content}</ReactMarkdown>
@@ -204,7 +209,7 @@ export function TutorChatPanel({
   showTopic?: boolean;
   /** Có thì hiện nút "Nhờ cán bộ hỗ trợ" (dưới ô nhập và trong câu trả lời khi cần hỗ trợ ngay) */
   onEscalate?: () => void;
-  /** Kiểu phẳng: không thẻ kính, không bong bóng và viên thuốc, chữ to hơn (trang tuyển sinh) */
+  /** Kiểu phẳng: đầu khung tím đặc, nền tím nhạt, không hiệu ứng kính và viên thuốc, chữ to hơn (trang tuyển sinh) */
   plain?: boolean;
   className?: string;
 }) {
@@ -226,12 +231,12 @@ export function TutorChatPanel({
   return (
     <section
       className={`flex h-full min-w-0 flex-col ${
-        plain ? "bg-white" : "liquid-glass-card rounded-[24px] px-5 py-5 sm:px-6"
+        plain ? "overflow-hidden rounded-[8px] bg-[#efebfc]" : "liquid-glass-card rounded-[24px] px-5 py-5 sm:px-6"
       } ${className}`}
     >
       <div
         className={`flex items-start justify-between gap-3 ${
-          plain ? "" : `border-b border-line ${fill ? "pb-3" : "flex-wrap pb-4"}`
+          plain ? "bg-brand-ink px-5 py-4 text-white" : `border-b border-line ${fill ? "pb-3" : "flex-wrap pb-4"}`
         }`}
       >
         <div className="flex min-w-0 items-center gap-3">
@@ -242,7 +247,7 @@ export function TutorChatPanel({
           )}
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className={`font-semibold text-ink ${plain ? "text-[19px] leading-[28px]" : "text-[16px]"}`}>{title}</h2>
+              <h2 className={`font-semibold ${plain ? "text-[19px] leading-[28px]" : "text-[16px] text-ink"}`}>{title}</h2>
               {aiMode && !(plain && aiMode === "ollama") && (
                 <span
                   title={
@@ -252,7 +257,7 @@ export function TutorChatPanel({
                   }
                   className={
                     plain
-                      ? "text-[14px] text-warn"
+                      ? "text-[14px]"
                       : "rounded-full border border-brand/20 bg-brand-soft/80 px-2.5 py-0.5 text-[11px] font-medium text-brand-ink"
                   }
                 >
@@ -260,7 +265,7 @@ export function TutorChatPanel({
                 </span>
               )}
             </div>
-            <p className={`mt-0.5 text-muted ${plain ? "text-[14px] leading-[22px]" : "truncate text-[12px]"}`}>{subtitle}</p>
+            <p className={`mt-0.5 ${plain ? "text-[14px] leading-[22px] text-white/85" : "truncate text-[12px] text-muted"}`}>{subtitle}</p>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
@@ -273,7 +278,7 @@ export function TutorChatPanel({
             aria-label="Cuộc trò chuyện mới"
             className={
               plain
-                ? "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[6px] text-muted transition hover:bg-page hover:text-ink disabled:opacity-40"
+                ? "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[6px] text-white transition hover:bg-white/15 focus-visible:outline-white disabled:opacity-50"
                 : `inline-flex h-[32px] shrink-0 items-center justify-center gap-1.5 rounded-full border border-line bg-white text-[12px] text-muted transition hover:bg-page hover:text-ink disabled:opacity-50 ${
                     fill ? "w-[32px]" : "px-3"
                   }`
@@ -287,7 +292,7 @@ export function TutorChatPanel({
 
       <div
         ref={listRef}
-        className={`mt-4 flex-1 overflow-y-auto overscroll-contain pr-1 ${
+        className={`flex-1 overflow-y-auto overscroll-contain ${plain ? "px-5 py-5" : "mt-4 pr-1"} ${
           fill ? `min-h-0 [scrollbar-width:thin] ${plain ? "space-y-6" : "space-y-4"}` : "space-y-3"
         }`}
         style={fill ? undefined : { minHeight: "260px", maxHeight: `${maxHeight}px` }}
@@ -319,7 +324,7 @@ export function TutorChatPanel({
         <div
           className={
             plain
-              ? "mt-4 flex flex-col items-start"
+              ? "flex flex-col items-start border-t border-brand-bar px-5 pt-3"
               : `mt-3 flex gap-1.5 border-t border-line pt-3 ${
                   fill
                     ? "overflow-x-auto pr-6 [mask-image:linear-gradient(to_right,black_85%,transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
@@ -348,7 +353,7 @@ export function TutorChatPanel({
         </div>
       )}
 
-      <form onSubmit={submit} className="mt-3 flex items-center gap-2">
+      <form onSubmit={submit} className={`mt-3 flex items-center gap-2 ${plain ? "px-5" : ""}`}>
         <input
           type="text"
           value={input}
@@ -358,7 +363,7 @@ export function TutorChatPanel({
           aria-label="Nhập câu hỏi cho gia sư AI"
           className={
             plain
-              ? "line-field min-w-0 flex-1"
+              ? "h-[44px] min-w-0 flex-1 rounded-[6px] border border-[#8b8796] bg-white px-3.5 text-[16px] text-ink placeholder:text-muted focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25"
               : "liquid-glass-input h-[44px] min-w-0 flex-1 rounded-full px-4 text-[13px] text-ink placeholder:text-faint"
           }
         />
@@ -366,8 +371,10 @@ export function TutorChatPanel({
           type="submit"
           disabled={!input.trim() || busy}
           aria-label="Gửi câu hỏi"
-          className={`inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center bg-ink text-white transition hover:bg-black disabled:cursor-not-allowed disabled:bg-ink/40 ${
-            plain ? "rounded-[6px]" : "rounded-full"
+          className={`inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center text-white transition disabled:cursor-not-allowed ${
+            plain
+              ? "rounded-[6px] bg-brand-ink hover:bg-brand-deep disabled:bg-brand-ink/45"
+              : "rounded-full bg-ink hover:bg-black disabled:bg-ink/40"
           }`}
         >
           <IconSend size={16} />
@@ -379,7 +386,7 @@ export function TutorChatPanel({
           onClick={onEscalate}
           title="Gửi câu hỏi cho cán bộ của khoa (người thật) để được liên hệ lại"
           className={`inline-flex items-center gap-1.5 text-muted transition hover:text-brand-ink ${
-            plain ? "mt-3 self-start text-[14px] leading-[22px]" : "mt-2 self-center text-[11.5px]"
+            plain ? "mt-3 self-start px-5 pb-4 text-left text-[14px] leading-[22px]" : "mt-2 self-center text-[11.5px]"
           }`}
         >
           {!plain && <IconUsers size={12} />}

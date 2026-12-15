@@ -424,14 +424,13 @@ function AdmissionChat({
         maxLength={500}
         fill
         plain
-        className={expanded ? "rounded-[8px] px-5 py-5 sm:px-10 sm:py-8" : "xl:border-l xl:border-line xl:pl-8"}
         headerActions={
           <button
             type="button"
             onClick={onToggleExpand}
             title={expanded ? "Thu nhỏ khung chat (Esc)" : "Phóng to khung chat"}
             aria-label={expanded ? "Thu nhỏ" : "Phóng to"}
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[6px] text-muted transition hover:bg-page hover:text-ink"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[6px] text-white transition hover:bg-white/15 focus-visible:outline-white"
           >
             {expanded ? <IconMinimize size={18} /> : <IconMaximize size={18} />}
           </button>
@@ -513,7 +512,7 @@ export function AdmissionsPage() {
         </nav>
       </header>
 
-      <main className="mx-auto grid max-w-[1232px] gap-x-[72px] gap-y-16 pb-24 pt-6 sm:pt-10 xl:grid-cols-[minmax(0,1fr)_400px]">
+      <main className="mx-auto grid max-w-[1232px] gap-x-14 gap-y-16 pb-24 pt-6 sm:pt-10 xl:grid-cols-[minmax(0,1fr)_400px]">
         <div className="min-w-0 space-y-16 sm:space-y-[72px]">
           <div>
             <h1 className="text-balance text-[30px] font-semibold leading-[40px] tracking-[-0.01em] text-ink sm:text-[40px] sm:leading-[50px]">
