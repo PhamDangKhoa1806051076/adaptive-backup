@@ -1,0 +1,584 @@
+[
+  {
+    "code": "cos136_normalization_001",
+    "skill": "dba_normalization",
+    "difficulty": 1,
+    "lesson": "cos136_erd_norm_01",
+    "content": "Một sinh viên học nhiều môn, một môn có nhiều sinh viên. Quan hệ giữa SINH_VIEN và MON_HOC là gì?",
+    "options": [
+      {
+        "text": "Nhiều – nhiều (n-n)",
+        "correct": true,
+        "rationale": "Mỗi phía đều có thể liên kết với nhiều phần tử phía kia."
+      },
+      {
+        "text": "Một – nhiều (1-n)",
+        "correct": false,
+        "rationale": "1-n khi một phía chỉ gắn với tối đa một phần tử phía kia, ví dụ lớp – sinh viên.",
+        "error_code": "erd_cardinality"
+      },
+      {
+        "text": "Một – một (1-1)",
+        "correct": false,
+        "rationale": "1-1 khi mỗi sinh viên chỉ học đúng một môn và ngược lại.",
+        "error_code": "erd_cardinality"
+      },
+      {
+        "text": "Không có quan hệ",
+        "correct": false,
+        "rationale": "Việc đăng ký học chính là quan hệ giữa hai thực thể.",
+        "error_code": "erd_cardinality"
+      }
+    ],
+    "explanation": "Quan hệ n-n được cài đặt bằng bảng trung gian, ví dụ DANG_KY(ma_sv, ma_mon, diem)."
+  },
+  {
+    "code": "cos136_normalization_002",
+    "skill": "dba_normalization",
+    "difficulty": 2,
+    "lesson": "cos136_erd_norm_01",
+    "content": "Bảng DANG_KY(ma_sv, ma_mon, ten_mon, diem) có khóa chính (ma_sv, ma_mon). Bảng vi phạm dạng chuẩn nào?",
+    "options": [
+      {
+        "text": "1NF, vì có khóa chính gồm hai cột",
+        "correct": false,
+        "rationale": "Khóa ghép không vi phạm 1NF; 1NF chỉ yêu cầu giá trị nguyên tố.",
+        "error_code": "norm_form_mix"
+      },
+      {
+        "text": "2NF, vì ten_mon chỉ phụ thuộc vào ma_mon (một phần của khóa)",
+        "correct": true,
+        "rationale": "Phụ thuộc bộ phận vào khóa ghép là vi phạm 2NF."
+      },
+      {
+        "text": "3NF, vì ten_mon phụ thuộc bắc cầu qua diem",
+        "correct": false,
+        "rationale": "ten_mon không phụ thuộc vào diem; vấn đề là phụ thuộc vào một phần khóa.",
+        "error_code": "norm_form_mix"
+      },
+      {
+        "text": "Không vi phạm, bảng đã đạt 3NF",
+        "correct": false,
+        "rationale": "ten_mon bị lặp lại ở mọi dòng đăng ký cùng môn: dấu hiệu dư thừa.",
+        "error_code": "norm_form_mix"
+      }
+    ],
+    "explanation": "Sửa: tách MON_HOC(ma_mon, ten_mon), DANG_KY chỉ giữ (ma_sv, ma_mon, diem)."
+  },
+  {
+    "code": "cos136_normalization_003",
+    "skill": "dba_normalization",
+    "difficulty": 1,
+    "content": "Cột so_dien_thoai chứa chuỗi \"0901..., 0912...\" (nhiều số trong một ô). Bảng vi phạm điều gì?",
+    "options": [
+      {
+        "text": "2NF, vì có phụ thuộc bộ phận",
+        "correct": false,
+        "rationale": "Phụ thuộc bộ phận liên quan tới khóa ghép, không phải ô chứa nhiều giá trị.",
+        "error_code": "norm_form_mix"
+      },
+      {
+        "text": "3NF, vì có phụ thuộc bắc cầu",
+        "correct": false,
+        "rationale": "Phụ thuộc bắc cầu là chuyện giữa các cột, không phải nhiều giá trị trong một ô.",
+        "error_code": "norm_form_mix"
+      },
+      {
+        "text": "1NF, vì giá trị không nguyên tố",
+        "correct": true,
+        "rationale": "1NF yêu cầu mỗi ô chỉ chứa một giá trị."
+      },
+      {
+        "text": "Không vi phạm vì cột kiểu chuỗi chứa gì cũng được",
+        "correct": false,
+        "rationale": "Về kỹ thuật lưu được, nhưng không truy vấn, ràng buộc từng số được.",
+        "error_code": "norm_form_mix"
+      }
+    ],
+    "explanation": "Sửa: tách bảng SO_DIEN_THOAI(ma_kh, so_dt), mỗi số một dòng."
+  },
+  {
+    "code": "cos136_normalization_004",
+    "skill": "dba_normalization",
+    "difficulty": 2,
+    "content": "Chuyển quan hệ 1-n LOP – SINH_VIEN (một lớp nhiều sinh viên) sang bảng, cách làm đúng là gì?",
+    "options": [
+      {
+        "text": "Thêm cột danh_sach_sv vào bảng LOP",
+        "correct": false,
+        "rationale": "Một ô chứa nhiều mã sinh viên vi phạm 1NF.",
+        "error_code": "erd_cardinality"
+      },
+      {
+        "text": "Luôn tạo bảng trung gian LOP_SV",
+        "correct": false,
+        "rationale": "Bảng trung gian dành cho quan hệ n-n; 1-n chỉ cần khóa ngoại.",
+        "error_code": "erd_cardinality"
+      },
+      {
+        "text": "Gộp hai bảng thành một",
+        "correct": false,
+        "rationale": "Thông tin lớp sẽ bị lặp ở mọi sinh viên.",
+        "error_code": "erd_cardinality"
+      },
+      {
+        "text": "Thêm khóa ngoại ma_lop vào bảng SINH_VIEN",
+        "correct": true,
+        "rationale": "Khóa ngoại đặt ở phía 'nhiều'."
+      }
+    ],
+    "explanation": "1-n: khóa ngoại ở phía nhiều. n-n: bảng trung gian. 1-1: khóa ngoại unique ở một phía."
+  },
+  {
+    "code": "cos136_normalization_005",
+    "skill": "dba_normalization",
+    "difficulty": 2,
+    "content": "Bảng NHAN_VIEN(ma_nv, ten, ma_phong, ten_phong), khóa ma_nv. Vì sao bảng chưa đạt 3NF?",
+    "options": [
+      {
+        "text": "ten_phong phụ thuộc vào ma_phong, mà ma_phong lại phụ thuộc vào ma_nv (bắc cầu)",
+        "correct": true,
+        "rationale": "Phụ thuộc bắc cầu qua thuộc tính không khóa vi phạm 3NF."
+      },
+      {
+        "text": "Vì khóa chỉ có một cột",
+        "correct": false,
+        "rationale": "Khóa một cột thì tự động đạt 2NF, nhưng 3NF xét thêm phụ thuộc bắc cầu.",
+        "error_code": "norm_form_mix"
+      },
+      {
+        "text": "Vì ten có thể trùng",
+        "correct": false,
+        "rationale": "Giá trị trùng không phải tiêu chí của dạng chuẩn.",
+        "error_code": "norm_form_mix"
+      },
+      {
+        "text": "Vì vi phạm 1NF",
+        "correct": false,
+        "rationale": "Mọi ô đều chứa một giá trị nguyên tố.",
+        "error_code": "norm_form_mix"
+      }
+    ],
+    "explanation": "Tách PHONG(ma_phong, ten_phong); đổi tên phòng chỉ phải sửa một dòng."
+  },
+  {
+    "code": "cos136_normalization_006",
+    "skill": "dba_normalization",
+    "difficulty": 3,
+    "content": "Nếu giữ ten_phong lặp lại trong bảng NHAN_VIEN, hiện tượng nào sẽ xảy ra khi đổi tên một phòng?",
+    "options": [
+      {
+        "text": "Mất hết nhân viên của phòng đó",
+        "correct": false,
+        "rationale": "Đổi tên không xoá dòng nào; đó là dị thường xoá ở tình huống khác.",
+        "error_code": "norm_form_mix"
+      },
+      {
+        "text": "Dị thường cập nhật: phải sửa nhiều dòng, sót một dòng là dữ liệu mâu thuẫn",
+        "correct": true,
+        "rationale": "Dữ liệu lặp lại là nguồn gốc của dị thường cập nhật."
+      },
+      {
+        "text": "Truy vấn luôn nhanh hơn nên không có vấn đề",
+        "correct": false,
+        "rationale": "Có thể đọc nhanh hơn chút nhưng đổi lại dễ sai lệch dữ liệu.",
+        "error_code": "norm_form_mix"
+      },
+      {
+        "text": "Vi phạm khóa chính ma_nv",
+        "correct": false,
+        "rationale": "Đổi ten_phong không đụng tới khóa chính.",
+        "error_code": "erd_cardinality"
+      }
+    ],
+    "explanation": "Chuẩn hóa giảm dư thừa để tránh dị thường thêm, sửa, xoá."
+  },
+  {
+    "code": "cos136_indexing_001",
+    "skill": "dba_indexing",
+    "difficulty": 1,
+    "lesson": "cos136_index_01",
+    "content": "Tạo chỉ mục trên cột email của bảng 1 triệu dòng giúp gì cho `WHERE email = 'a@x.vn'`?",
+    "options": [
+      {
+        "text": "Làm bảng chiếm ít dung lượng hơn",
+        "correct": false,
+        "rationale": "Chỉ mục tốn thêm dung lượng, không giảm.",
+        "error_code": "index_misuse"
+      },
+      {
+        "text": "Tự động sắp xếp lại các dòng trong bảng",
+        "correct": false,
+        "rationale": "Chỉ mục là cấu trúc riêng trỏ tới dòng, không đổi chỗ dữ liệu bảng (trừ chỉ mục cụm).",
+        "error_code": "index_misuse"
+      },
+      {
+        "text": "Tìm nhanh dòng cần thiết mà không phải quét toàn bảng",
+        "correct": true,
+        "rationale": "Chỉ mục B-tree cho phép tìm khoảng O(log n)."
+      },
+      {
+        "text": "Làm mọi câu INSERT nhanh hơn",
+        "correct": false,
+        "rationale": "Ngược lại, INSERT phải cập nhật thêm chỉ mục nên chậm hơn.",
+        "error_code": "index_misuse"
+      }
+    ],
+    "explanation": "Chỉ mục giống mục lục sách: tra nhanh, nhưng phải cập nhật mỗi khi nội dung đổi."
+  },
+  {
+    "code": "cos136_indexing_002",
+    "skill": "dba_indexing",
+    "difficulty": 2,
+    "lesson": "cos136_index_01",
+    "content": "Đã có chỉ mục trên cột ho_ten. Câu nào **không** tận dụng được chỉ mục?",
+    "options": [
+      {
+        "text": "WHERE ho_ten = 'Nguyễn An'",
+        "correct": false,
+        "rationale": "So sánh bằng dùng được chỉ mục.",
+        "error_code": "index_misuse"
+      },
+      {
+        "text": "WHERE ho_ten LIKE 'Nguyễn%'",
+        "correct": false,
+        "rationale": "Tiền tố cố định dùng được chỉ mục B-tree (với collation phù hợp).",
+        "error_code": "index_misuse"
+      },
+      {
+        "text": "WHERE ho_ten > 'M'",
+        "correct": false,
+        "rationale": "So sánh khoảng dùng được chỉ mục B-tree.",
+        "error_code": "index_misuse"
+      },
+      {
+        "text": "WHERE ho_ten LIKE '%An'",
+        "correct": true,
+        "rationale": "Mẫu bắt đầu bằng % thì không biết bắt đầu tìm từ đâu trong cây chỉ mục."
+      }
+    ],
+    "explanation": "Ký tự đại diện ở đầu, hoặc bọc hàm quanh cột (LOWER(ho_ten)) thường làm mất tác dụng chỉ mục thường."
+  },
+  {
+    "code": "cos136_indexing_003",
+    "skill": "dba_indexing",
+    "difficulty": 1,
+    "content": "Nhược điểm chính của việc tạo quá nhiều chỉ mục trên một bảng là gì?",
+    "options": [
+      {
+        "text": "INSERT, UPDATE, DELETE chậm đi và tốn thêm dung lượng",
+        "correct": true,
+        "rationale": "Mỗi thay đổi dữ liệu phải cập nhật mọi chỉ mục liên quan."
+      },
+      {
+        "text": "SELECT luôn chậm đi",
+        "correct": false,
+        "rationale": "Chỉ mục phù hợp làm SELECT nhanh hơn.",
+        "error_code": "index_misuse"
+      },
+      {
+        "text": "Bảng không thể có khóa chính",
+        "correct": false,
+        "rationale": "Khóa chính tự có chỉ mục và không xung đột với chỉ mục khác.",
+        "error_code": "index_misuse"
+      },
+      {
+        "text": "Dữ liệu dễ bị mất khi mất điện",
+        "correct": false,
+        "rationale": "Độ bền dữ liệu do nhật ký giao dịch đảm bảo, không liên quan số chỉ mục.",
+        "error_code": "acid_property_mix"
+      }
+    ],
+    "explanation": "Chỉ tạo chỉ mục cho cột hay dùng để lọc, nối, sắp xếp."
+  },
+  {
+    "code": "cos136_indexing_004",
+    "skill": "dba_indexing",
+    "difficulty": 2,
+    "content": "Có chỉ mục ghép trên (ma_lop, ho_ten). Câu lọc nào dùng chỉ mục này hiệu quả nhất?",
+    "options": [
+      {
+        "text": "WHERE ho_ten = 'An'",
+        "correct": false,
+        "rationale": "Thiếu cột đứng đầu ma_lop nên chỉ mục ghép khó dùng (như tra danh bạ theo tên mà không biết họ).",
+        "error_code": "index_misuse"
+      },
+      {
+        "text": "WHERE ma_lop = 'D21' AND ho_ten = 'An'",
+        "correct": true,
+        "rationale": "Dùng đủ cả hai cột theo đúng thứ tự cột đứng đầu."
+      },
+      {
+        "text": "WHERE LOWER(ma_lop) = 'd21'",
+        "correct": false,
+        "rationale": "Bọc hàm quanh cột làm chỉ mục thường không dùng được.",
+        "error_code": "index_misuse"
+      },
+      {
+        "text": "Không câu nào, chỉ mục ghép chỉ dùng cho ORDER BY",
+        "correct": false,
+        "rationale": "Chỉ mục ghép dùng tốt cho WHERE theo tiền tố cột.",
+        "error_code": "index_misuse"
+      }
+    ],
+    "explanation": "Chỉ mục nhiều cột phục vụ truy vấn lọc theo cột đầu tiên (và các cột kế tiếp)."
+  },
+  {
+    "code": "cos136_indexing_005",
+    "skill": "dba_indexing",
+    "difficulty": 2,
+    "content": "Kết quả EXPLAIN hiện `Seq Scan on orders` cho một câu lọc theo customer_id trên bảng lớn. Nghĩa là gì?",
+    "options": [
+      {
+        "text": "Truy vấn đã dùng chỉ mục nên rất nhanh",
+        "correct": false,
+        "rationale": "Dùng chỉ mục sẽ hiện Index Scan hoặc Bitmap Index Scan.",
+        "error_code": "index_misuse"
+      },
+      {
+        "text": "Bảng orders bị lỗi cần sửa",
+        "correct": false,
+        "rationale": "Seq Scan là cách đọc bình thường, không phải lỗi.",
+        "error_code": "index_misuse"
+      },
+      {
+        "text": "Cơ sở dữ liệu đang quét tuần tự toàn bảng; có thể thiếu chỉ mục trên customer_id",
+        "correct": true,
+        "rationale": "Seq Scan đọc mọi dòng; Index Scan mới dùng chỉ mục."
+      },
+      {
+        "text": "Câu truy vấn sai cú pháp",
+        "correct": false,
+        "rationale": "Sai cú pháp thì EXPLAIN báo lỗi, không ra kế hoạch.",
+        "error_code": "index_misuse"
+      }
+    ],
+    "explanation": "EXPLAIN (ANALYZE) cho biết cách và thời gian thực thi, công cụ chính để tối ưu truy vấn."
+  },
+  {
+    "code": "cos136_indexing_006",
+    "skill": "dba_indexing",
+    "difficulty": 3,
+    "content": "Bảng gioi_tinh chỉ có 2 giá trị ('Nam', 'Nữ') chia đều trong 1 triệu dòng. Chỉ mục B-tree trên cột này thường ra sao?",
+    "options": [
+      {
+        "text": "Rất hiệu quả vì cột có ít giá trị",
+        "correct": false,
+        "rationale": "Ít giá trị nghĩa là mỗi giá trị khớp rất nhiều dòng, độ chọn lọc thấp.",
+        "error_code": "index_misuse"
+      },
+      {
+        "text": "Bắt buộc phải có cho mọi cột lọc",
+        "correct": false,
+        "rationale": "Không phải cột lọc nào cũng đáng tạo chỉ mục.",
+        "error_code": "index_misuse"
+      },
+      {
+        "text": "Làm sai kết quả truy vấn",
+        "correct": false,
+        "rationale": "Chỉ mục không bao giờ làm sai kết quả, chỉ ảnh hưởng tốc độ.",
+        "error_code": "index_misuse"
+      },
+      {
+        "text": "Ít tác dụng: lọc ra tới nửa bảng nên quét toàn bảng còn rẻ hơn",
+        "correct": true,
+        "rationale": "Chỉ mục hiệu quả khi lọc ra một phần nhỏ dữ liệu (độ chọn lọc cao)."
+      }
+    ],
+    "explanation": "Bộ tối ưu truy vấn có thể bỏ qua chỉ mục khi ước lượng quét tuần tự rẻ hơn."
+  },
+  {
+    "code": "cos136_acid_ops_001",
+    "skill": "dba_acid_ops",
+    "difficulty": 1,
+    "lesson": "cos136_tx_backup_01",
+    "content": "Chuyển 1 triệu từ tài khoản A sang B gồm 2 lệnh UPDATE. Máy sập sau lệnh đầu. Tính chất nào bảo đảm không bị mất tiền?",
+    "options": [
+      {
+        "text": "Atomicity (tính nguyên tử): cả giao dịch hoặc xong hết, hoặc như chưa làm",
+        "correct": true,
+        "rationale": "Lệnh trừ tiền A bị hoàn tác vì giao dịch chưa COMMIT."
+      },
+      {
+        "text": "Isolation (tính cô lập)",
+        "correct": false,
+        "rationale": "Isolation nói về các giao dịch chạy đồng thời không thấy dữ liệu dở dang của nhau.",
+        "error_code": "acid_property_mix"
+      },
+      {
+        "text": "Durability (tính bền vững)",
+        "correct": false,
+        "rationale": "Durability bảo đảm dữ liệu ĐÃ COMMIT không mất; ở đây giao dịch chưa COMMIT.",
+        "error_code": "acid_property_mix"
+      },
+      {
+        "text": "Consistency (tính nhất quán)",
+        "correct": false,
+        "rationale": "Consistency là giữ các ràng buộc đúng; chính Atomicity giúp đạt điều đó ở đây.",
+        "error_code": "acid_property_mix"
+      }
+    ],
+    "explanation": "Đặt hai UPDATE trong BEGIN ... COMMIT; có lỗi thì ROLLBACK."
+  },
+  {
+    "code": "cos136_acid_ops_002",
+    "skill": "dba_acid_ops",
+    "difficulty": 2,
+    "lesson": "cos136_tx_backup_01",
+    "content": "Hai người cùng đọc tồn kho = 10, mỗi người bán 1 và ghi lại 9. Kết quả đúng phải là 8. Hiện tượng này là gì?",
+    "options": [
+      {
+        "text": "Dirty read (đọc dữ liệu bẩn)",
+        "correct": false,
+        "rationale": "Dirty read là đọc dữ liệu của giao dịch chưa COMMIT.",
+        "error_code": "concurrency_anomaly"
+      },
+      {
+        "text": "Lost update (mất cập nhật)",
+        "correct": true,
+        "rationale": "Lần ghi sau đè lên lần ghi trước vì cả hai dựa trên giá trị cũ."
+      },
+      {
+        "text": "Phantom read (đọc bóng ma)",
+        "correct": false,
+        "rationale": "Phantom là số dòng thỏa điều kiện thay đổi giữa hai lần đọc.",
+        "error_code": "concurrency_anomaly"
+      },
+      {
+        "text": "Deadlock (khóa chết)",
+        "correct": false,
+        "rationale": "Deadlock là hai giao dịch chờ khóa của nhau mãi; ở đây cả hai đều chạy xong.",
+        "error_code": "concurrency_anomaly"
+      }
+    ],
+    "explanation": "Cách tránh: UPDATE kho SET ton = ton - 1 (một lệnh nguyên tử) hoặc SELECT ... FOR UPDATE."
+  },
+  {
+    "code": "cos136_acid_ops_003",
+    "skill": "dba_acid_ops",
+    "difficulty": 1,
+    "content": "Lệnh nào hủy toàn bộ thay đổi của giao dịch hiện tại?",
+    "options": [
+      {
+        "text": "COMMIT",
+        "correct": false,
+        "rationale": "COMMIT là xác nhận lưu vĩnh viễn, ngược với hủy.",
+        "error_code": "acid_property_mix"
+      },
+      {
+        "text": "DELETE",
+        "correct": false,
+        "rationale": "DELETE xoá dòng dữ liệu, là một thay đổi chứ không phải hủy giao dịch.",
+        "error_code": "acid_property_mix"
+      },
+      {
+        "text": "ROLLBACK",
+        "correct": true,
+        "rationale": "ROLLBACK đưa dữ liệu về trạng thái trước BEGIN."
+      },
+      {
+        "text": "SAVE",
+        "correct": false,
+        "rationale": "SQL không có lệnh SAVE để kết thúc giao dịch.",
+        "error_code": "acid_property_mix"
+      }
+    ],
+    "explanation": "BEGIN mở giao dịch; COMMIT lưu; ROLLBACK hủy."
+  },
+  {
+    "code": "cos136_acid_ops_004",
+    "skill": "dba_acid_ops",
+    "difficulty": 2,
+    "content": "Giao dịch T1 đọc thấy số dư mà giao dịch T2 vừa sửa nhưng **chưa COMMIT**; sau đó T2 ROLLBACK. T1 gặp hiện tượng gì?",
+    "options": [
+      {
+        "text": "Lost update",
+        "correct": false,
+        "rationale": "Lost update là ghi đè mất cập nhật, ở đây T1 chỉ đọc.",
+        "error_code": "concurrency_anomaly"
+      },
+      {
+        "text": "Non-repeatable read",
+        "correct": false,
+        "rationale": "Non-repeatable read là đọc lại cùng dòng thấy giá trị khác do giao dịch khác đã COMMIT.",
+        "error_code": "concurrency_anomaly"
+      },
+      {
+        "text": "Không có vấn đề gì",
+        "correct": false,
+        "rationale": "T1 có thể đưa ra quyết định dựa trên dữ liệu không tồn tại.",
+        "error_code": "concurrency_anomaly"
+      },
+      {
+        "text": "Dirty read",
+        "correct": true,
+        "rationale": "T1 đã đọc giá trị chưa từng được lưu chính thức."
+      }
+    ],
+    "explanation": "Mức cô lập READ COMMITTED (mặc định của PostgreSQL) đã chặn dirty read."
+  },
+  {
+    "code": "cos136_acid_ops_005",
+    "skill": "dba_acid_ops",
+    "difficulty": 2,
+    "content": "Sau khi COMMIT thành công thì máy chủ mất điện. Khởi động lại, dữ liệu vẫn còn. Đó là nhờ tính chất nào?",
+    "options": [
+      {
+        "text": "Durability, nhờ nhật ký giao dịch (WAL) đã ghi xuống đĩa",
+        "correct": true,
+        "rationale": "COMMIT chỉ báo thành công khi nhật ký đã được ghi bền."
+      },
+      {
+        "text": "Atomicity",
+        "correct": false,
+        "rationale": "Atomicity nói về tất cả hoặc không có gì, không phải giữ dữ liệu sau sự cố.",
+        "error_code": "acid_property_mix"
+      },
+      {
+        "text": "Isolation",
+        "correct": false,
+        "rationale": "Isolation liên quan tới giao dịch đồng thời.",
+        "error_code": "acid_property_mix"
+      },
+      {
+        "text": "Nhờ có chỉ mục trên bảng",
+        "correct": false,
+        "rationale": "Chỉ mục giúp tìm nhanh, không bảo đảm độ bền.",
+        "error_code": "index_misuse"
+      }
+    ],
+    "explanation": "WAL (Write-Ahead Log): ghi nhật ký trước, dữ liệu sau; khôi phục bằng cách chạy lại nhật ký."
+  },
+  {
+    "code": "cos136_acid_ops_006",
+    "skill": "dba_acid_ops",
+    "difficulty": 3,
+    "content": "Sao lưu toàn phần lúc 0h, có lưu nhật ký giao dịch liên tục. 10h sáng có người lỡ xoá bảng. Cách phục hồi tốt nhất là gì?",
+    "options": [
+      {
+        "text": "Chỉ khôi phục bản sao lưu 0h",
+        "correct": false,
+        "rationale": "Mất hết dữ liệu phát sinh từ 0h tới 10h.",
+        "error_code": "concurrency_anomaly"
+      },
+      {
+        "text": "Khôi phục bản 0h rồi chạy lại nhật ký tới ngay trước 10h (phục hồi tới thời điểm)",
+        "correct": true,
+        "rationale": "Point-in-time recovery giữ được mọi thay đổi hợp lệ từ 0h tới trước lúc xoá."
+      },
+      {
+        "text": "Dùng ROLLBACK",
+        "correct": false,
+        "rationale": "Lệnh xoá đã COMMIT nên không ROLLBACK được nữa.",
+        "error_code": "acid_property_mix"
+      },
+      {
+        "text": "Tạo lại bảng rỗng",
+        "correct": false,
+        "rationale": "Chỉ có cấu trúc, mất toàn bộ dữ liệu.",
+        "error_code": "concurrency_anomaly"
+      }
+    ],
+    "explanation": "Kết hợp sao lưu định kỳ với nhật ký giao dịch cho phép quay về bất kỳ thời điểm nào."
+  }
+]

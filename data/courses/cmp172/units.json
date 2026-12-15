@@ -1,0 +1,41 @@
+[
+  {
+    "code": "layers_ip",
+    "title": "Kiến trúc phân tầng và địa chỉ IP",
+    "lessons": [
+      {
+        "code": "cmp172_osi_tcpip_01",
+        "title": "Mô hình OSI và TCP/IP, đóng gói dữ liệu",
+        "est_minutes": 18,
+        "skills": [
+          "net_layers"
+        ],
+        "video": null
+      },
+      {
+        "code": "cmp172_ip_subnet_01",
+        "title": "Địa chỉ IPv4, subnet mask và định tuyến cơ bản",
+        "est_minutes": 20,
+        "skills": [
+          "net_ip_subnet"
+        ],
+        "video": null
+      }
+    ]
+  },
+  {
+    "code": "transport_app",
+    "title": "Tầng giao vận và ứng dụng",
+    "lessons": [
+      {
+        "code": "cmp172_tcp_app_01",
+        "title": "So sánh TCP/UDP, bắt tay 3 bước, DNS và HTTP/HTTPS",
+        "est_minutes": 18,
+        "skills": [
+          "net_transport_app"
+        ],
+        "video": null
+      }
+    ]
+  }
+]

@@ -1,0 +1,41 @@
+[
+  {
+    "code": "basics_control",
+    "title": "Nền tảng và điều khiển",
+    "lessons": [
+      {
+        "code": "cmp1074_vars_01",
+        "title": "Biến, kiểu dữ liệu và toán tử",
+        "est_minutes": 15,
+        "skills": [
+          "prog_vars"
+        ],
+        "video": null
+      },
+      {
+        "code": "cmp1074_flow_01",
+        "title": "Rẽ nhánh if/else và vòng lặp for/while",
+        "est_minutes": 20,
+        "skills": [
+          "prog_flow"
+        ],
+        "video": null
+      }
+    ]
+  },
+  {
+    "code": "functions",
+    "title": "Hàm và tư duy chia nhỏ",
+    "lessons": [
+      {
+        "code": "cmp1074_func_01",
+        "title": "Hàm, tham số, giá trị trả về và phạm vi biến",
+        "est_minutes": 20,
+        "skills": [
+          "prog_func"
+        ],
+        "video": null
+      }
+    ]
+  }
+]

@@ -1,0 +1,24 @@
+[
+  {
+    "code": "dba_normalization",
+    "name": "Mô hình ERD và chuẩn hóa 1NF, 2NF, 3NF",
+    "description": "Đọc và vẽ ERD: thực thể, thuộc tính, khóa chính, quan hệ 1-1, 1-n, n-n; chuyển n-n thành bảng trung gian; phụ thuộc hàm; 1NF giá trị nguyên tố, 2NF không phụ thuộc bộ phận vào khóa ghép, 3NF không phụ thuộc bắc cầu qua thuộc tính không khóa; tách bảng để tránh dư thừa và dị thường cập nhật.",
+    "prerequisites": []
+  },
+  {
+    "code": "dba_indexing",
+    "name": "Chỉ mục (Index) và kế hoạch thực thi",
+    "description": "Chỉ mục B-tree giúp tìm theo cột từ O(n) quét toàn bảng xuống khoảng O(log n); đánh đổi: tốn chỗ và làm chậm INSERT/UPDATE/DELETE; chỉ mục nhiều cột dùng được theo cột đứng đầu; hàm bọc quanh cột, LIKE '%x' làm mất tác dụng chỉ mục; đọc EXPLAIN: Seq Scan và Index Scan.",
+    "prerequisites": [
+      "dba_normalization"
+    ]
+  },
+  {
+    "code": "dba_acid_ops",
+    "name": "Giao dịch ACID, khóa đồng thời và sao lưu phục hồi",
+    "description": "Giao dịch với BEGIN/COMMIT/ROLLBACK; bốn tính chất Atomicity, Consistency, Isolation, Durability; các hiện tượng đồng thời dirty read, non-repeatable read, phantom read, lost update và mức cô lập; khóa dòng; sao lưu toàn phần, gia tăng, nhật ký giao dịch (WAL) và phục hồi tới một thời điểm.",
+    "prerequisites": [
+      "dba_indexing"
+    ]
+  }
+]

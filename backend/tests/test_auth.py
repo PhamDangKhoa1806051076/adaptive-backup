@@ -30,3 +30,8 @@ def test_me(client):
 
 def test_me_no_token(client):
     assert client.get("/auth/me").status_code == 401
+
+
+def test_register_password_needs_digit(client):
+    r = client.post("/auth/register", json={**U, "password": "khongcoso"})
+    assert r.status_code == 422

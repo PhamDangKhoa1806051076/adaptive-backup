@@ -13,6 +13,9 @@ function formatValidationError(item: ValidationErrorItem): string {
     if (item.type === "string_too_short") {
       return "Mật khẩu phải có ít nhất 8 ký tự.";
     }
+    if (item.msg.includes("digit")) {
+      return "Mật khẩu phải có ít nhất một chữ số.";
+    }
     return "Mật khẩu không hợp lệ.";
   }
   if (field === "full_name") {

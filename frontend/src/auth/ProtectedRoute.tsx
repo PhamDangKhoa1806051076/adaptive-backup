@@ -1,63 +1,48 @@
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { extractApiErrorMessage } from "../api/errors";
-import { Alert } from "../components/ui/Alert";
-import { Button } from "../components/ui/Button";
-import { Card } from "../components/ui/Card";
-import { Spinner } from "../components/ui/Spinner";
+import { Logo } from "../components/Logo";
 import { useAuth } from "./useAuth";
 
 export function ProtectedRoute() {
   const location = useLocation();
-  const {
-    isAuthenticated,
-    isLoading,
-    isError,
-    error,
-    sessionEndReason,
-    refetchUser,
-    logout,
-  } = useAuth();
+  const { isAuthenticated, isLoading, isError, error, sessionEndReason, refetchUser, logout } =
+    useAuth();
 
   if (isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
-        <Card className="w-full max-w-md">
-          <div className="flex flex-col items-center gap-3 py-6 text-center">
-            <Spinner size="lg" className="text-indigo-600" />
-            <p className="text-sm font-medium text-slate-700">
-              Đang kiểm tra phiên đăng nhập...
-            </p>
-          </div>
-        </Card>
+      <div className="flex min-h-screen flex-col items-center justify-center gap-5 bg-page">
+        <Logo />
+        <p className="text-[14px] text-muted">Đang kiểm tra phiên đăng nhập…</p>
       </div>
     );
   }
 
   if (isError && !isAuthenticated) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
-        <Card
-          title="Không thể xác thực phiên làm việc"
-          description="Máy chủ tạm thời không phản hồi hoặc đang bảo trì."
-          className="w-full max-w-md"
-        >
-          <div className="space-y-4">
-            <Alert variant="error">
-              {extractApiErrorMessage(
-                error,
-                "Không thể tải thông tin tài khoản. Vui lòng thử lại."
-              )}
-            </Alert>
-            <div className="flex flex-wrap gap-3">
-              <Button onClick={() => void refetchUser()} className="flex-1">
-                Thử lại
-              </Button>
-              <Button variant="outline" onClick={logout} className="flex-1">
-                Đăng xuất
-              </Button>
-            </div>
+      <div className="flex min-h-screen items-center justify-center bg-page px-4">
+        <div className="w-full max-w-md rounded-[22px] bg-white px-7 py-8 text-center">
+          <Logo />
+          <h1 className="mt-6 text-[20px] font-medium text-ink">Không xác thực được phiên</h1>
+          <p className="mt-2 text-[14px] text-muted">
+            {extractApiErrorMessage(error, "Không tải được thông tin tài khoản. Vui lòng thử lại.")}
+          </p>
+          <div className="mt-6 flex gap-3">
+            <button
+              type="button"
+              onClick={() => void refetchUser()}
+              className="h-11 flex-1 rounded-full bg-ink text-[14px] font-medium text-white"
+            >
+              Thử lại
+            </button>
+            <button
+              type="button"
+              onClick={logout}
+              className="h-11 flex-1 rounded-full border border-field text-[14px] font-medium text-ink"
+            >
+              Đăng xuất
+            </button>
           </div>
-        </Card>
+        </div>
       </div>
     );
   }

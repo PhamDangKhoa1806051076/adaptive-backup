@@ -1,0 +1,24 @@
+[
+  {
+    "code": "net_layers",
+    "name": "Mô hình OSI, TCP/IP và đóng gói dữ liệu",
+    "description": "7 tầng OSI (Vật lý, Liên kết dữ liệu, Mạng, Giao vận, Phiên, Trình diễn, Ứng dụng) và 4 tầng TCP/IP; đơn vị dữ liệu bit – frame – packet – segment; địa chỉ MAC ở tầng 2, IP ở tầng 3, cổng ở tầng 4; thiết bị switch (tầng 2) và router (tầng 3); đóng gói thêm header khi đi xuống, mở gói khi đi lên.",
+    "prerequisites": []
+  },
+  {
+    "code": "net_ip_subnet",
+    "name": "Địa chỉ IPv4, subnet mask và định tuyến cơ bản",
+    "description": "Địa chỉ IPv4 32 bit, ký hiệu CIDR /n; tính địa chỉ mạng (AND với mask), địa chỉ broadcast, số host dùng được 2^(32-n) - 2; dải địa chỉ riêng 10/8, 172.16/12, 192.168/16; default gateway; router chọn đường theo bảng định tuyến và tiền tố khớp dài nhất.",
+    "prerequisites": [
+      "net_layers"
+    ]
+  },
+  {
+    "code": "net_transport_app",
+    "name": "TCP/UDP, DNS và HTTP/HTTPS",
+    "description": "TCP hướng kết nối, tin cậy, có thứ tự, bắt tay 3 bước SYN – SYN/ACK – ACK; UDP không kết nối, nhanh, dùng cho DNS, streaming, game; cổng phổ biến 53 DNS, 80 HTTP, 443 HTTPS, 22 SSH; DNS phân giải tên miền thành IP; HTTPS là HTTP chạy trên TLS để mã hóa và xác thực máy chủ.",
+    "prerequisites": [
+      "net_ip_subnet"
+    ]
+  }
+]

@@ -1,591 +1,469 @@
-import random
-from collections import defaultdict
-from collections.abc import Sequence
-from dataclasses import dataclass, field
-from datetime import UTC, datetime
-from typing import Literal, Protocol
+"""Phiên làm bài: mở phiên, trả lời từng câu, ghi thao tác, nộp hoặc bỏ dở.
 
+Mỗi câu trả lời là một dòng attempts (chỉ thêm). Câu trả lời nhanh hơn RAPID_GUESS_MS bị đánh
+dấu đoán mò: vẫn lưu, nhưng hồ sơ người học không tính vào tỉ lệ đúng.
+Mọi hàm nhận `now` để script tạo học viên mẫu ghi được dữ liệu theo ngày trong quá khứ.
+"""
+
+from datetime import UTC, datetime, timedelta
+
+from fastapi import HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, joinedload, selectinload
+from sqlalchemy.orm import Session, selectinload
 
-from app.models.activity import Attempt, PracticeMode, PracticeSession, PracticeSessionQuestion
-from app.models.content import Question, QuestionOption, Skill, Subject
-from app.modules.bkt import service as bkt_service
-from app.modules.path import service as path_service
+from app.core.config import settings
+from app.models.activity import (
+    Attempt,
+    LearningEvent,
+    PracticeSession,
+    PracticeSessionQuestion,
+)
+from app.models.content import Course, Lesson, Question, QuestionOption, Skill, Unit
+from app.models.user import User
+from app.modules.ai.predictions import record_actual
+from app.modules.ai.queue import enqueue_safely
+from app.modules.content.course_config import parse_course_config
+from app.modules.enrollment import ensure_learning, published_course
+from app.modules.learning.service import event_time
+from app.modules.plan.items import has_plan, mark_item_done, practice_item
 from app.modules.practice.schemas import (
-    OptionFeedbackOut,
-    PassageOut,
-    PracticeOptionOut,
-    PracticeQuestionOut,
-    PracticeSessionCreateIn,
-    PracticeSessionDetailOut,
-    PracticeSessionFinishOut,
-    PracticeSessionOut,
-    PracticeSessionStartOut,
-    PracticeSessionSummaryOut,
-    QuestionFeedbackOut,
-    SkillResultOut,
-    SubmitAnswerIn,
-    SubmitAnswerOut,
+    AnswerIn,
+    AnswerResultOut,
+    OptionOut,
+    OptionReviewOut,
+    QuestionOut,
+    SessionEventIn,
+    SessionOut,
+    SessionSummaryOut,
+    StartSessionIn,
 )
 
-
-class PracticeError(Exception):
-    """Base error for practice domain operations."""
+MAX_LESSON_EXERCISE = 20
 
 
-class NotFoundError(PracticeError):
-    """Requested subject or session does not exist (or belongs to another user)."""
+def _now(now: datetime | None) -> datetime:
+    return now or datetime.now(UTC)
 
 
-class ConflictError(PracticeError):
-    """Operation conflicts with the current state of the session or attempt."""
+def active_seconds(attempts: list[Attempt]) -> int:
+    """Thời gian tập trung của phiên: tổng thời gian từng câu, mỗi câu tính tối đa 3 phút."""
+    cap = settings.ATTEMPT_TIME_CAP_MS
+    return sum(min(a.time_spent_ms, cap) for a in attempts) // 1000
 
 
-class BadRequestError(PracticeError):
-    """Request references invalid skills, questions or options."""
-
-
-@dataclass
-class _Tally:
-    total: int = 0
-    answered: int = 0
-    skipped: int = 0
-    correct: int = 0
-    time_spent: list[int] = field(default_factory=list)
-
-    @property
-    def unanswered(self) -> int:
-        return self.total - self.answered - self.skipped
-
-    def rates(self) -> tuple[float, float]:
-        """Return (score 0–100 over all served questions, accuracy 0–1 over answered ones)."""
-        score = round(self.correct / self.total * 100, 2) if self.total else 0.0
-        accuracy = round(self.correct / self.answered, 4) if self.answered else 0.0
-        return score, accuracy
-
-    def counts(self) -> dict[str, int | float]:
-        score, accuracy = self.rates()
-        return {
-            "total": self.total,
-            "answered": self.answered,
-            "skipped": self.skipped,
-            "unanswered": self.unanswered,
-            "correct": self.correct,
-            "score": score,
-            "accuracy": accuracy,
-        }
-
-
-@dataclass
-class _ComputedResult:
-    """Aggregated overall and per-skill results for a practice session."""
-
-    overall: _Tally
-    by_skill: list[SkillResultOut]
-
-    def to_finish_out(self, session: PracticeSession) -> PracticeSessionFinishOut:
-        assert session.finished_at is not None
-        return PracticeSessionFinishOut(
-            session_id=session.id,
-            subject_id=session.subject_id,
-            started_at=session.started_at,
-            finished_at=session.finished_at,
-            by_skill=self.by_skill,
-            **self.overall.counts(),
-        )
-
-
-def _to_question_out(question: Question) -> PracticeQuestionOut:
-    """Serialize a question for practice without leaking answers or explanations."""
-    return PracticeQuestionOut(
-        id=question.id,
-        code=question.code,
-        skill_id=question.skill_id,
-        skill_code=question.skill.code,
-        skill_name=question.skill.name,
-        type=question.type,
-        content=question.content,
-        passage=PassageOut.model_validate(question.passage) if question.passage else None,
-        difficulty=question.difficulty,
-        options=[PracticeOptionOut.model_validate(opt) for opt in question.options],
-    )
-
-
-def _build_question_feedback(question: Question) -> QuestionFeedbackOut:
-    """Build answer-key feedback for a resolved question."""
-    correct_option = next((opt for opt in question.options if opt.is_correct), None)
-    if correct_option is None:
-        raise BadRequestError("Câu hỏi chưa được cấu hình đáp án đúng")
-    return QuestionFeedbackOut(
-        question_id=question.id,
-        correct_option_id=correct_option.id,
-        correct_option_label=correct_option.label,
-        explanation=question.explanation,
-        options=[OptionFeedbackOut.model_validate(opt) for opt in question.options],
-    )
-
-
-def _to_answer_out(attempt: Attempt, feedback: QuestionFeedbackOut) -> SubmitAnswerOut:
-    """Combine a persisted Attempt and its QuestionFeedbackOut into SubmitAnswerOut."""
-    selected_rationale = next(
-        (opt.rationale for opt in feedback.options if opt.id == attempt.selected_option_id),
-        None,
-    )
-    return SubmitAnswerOut(
-        attempt_id=attempt.id,
-        session_id=attempt.session_id,
-        question_id=feedback.question_id,
-        selected_option_id=attempt.selected_option_id,
-        is_correct=attempt.is_correct,
-        correct_option_id=feedback.correct_option_id,
-        correct_option_label=feedback.correct_option_label,
-        explanation=feedback.explanation,
-        selected_option_rationale=selected_rationale,
-        options=feedback.options,
-        mastery_before=attempt.p_mastery_before,
-        mastery_after=attempt.p_mastery_after,
-    )
-
-
-class _QuestionUnitRow(Protocol):
-    @property
-    def id(self) -> int: ...
-
-    @property
-    def passage_id(self) -> int | None: ...
-
-    @property
-    def code(self) -> str: ...
-
-
-def _sample_question_units[T: _QuestionUnitRow](candidates: Sequence[T], size: int) -> list[T]:
-    """Sample up to `size` questions without splitting any shared-passage cluster."""
-    units: list[list[T]] = []
-    passage_groups: dict[int, list[T]] = defaultdict(list)
-    for row in candidates:
-        if row.passage_id is None:
-            units.append([row])
-        else:
-            passage_groups[row.passage_id].append(row)
-    for group in passage_groups.values():
-        units.append(sorted(group, key=lambda r: r.code))
-
-    random.shuffle(units)
-
-    picked: list[T] = []
-    remaining = size
-    for unit in units:
-        if len(unit) <= remaining:
-            picked.extend(unit)
-            remaining -= len(unit)
-        if remaining == 0:
-            break
-    return picked
-
-
-def _is_open_session_conflict(exc: IntegrityError) -> bool:
-    """Return True if exc comes from violating uq_practice_sessions_open."""
-    diag = getattr(exc.orig, "diag", None)
-    constraint = getattr(diag, "constraint_name", None)
-    return constraint == "uq_practice_sessions_open" or "uq_practice_sessions_open" in str(exc)
-
-
-def _load_owned_session(
+def _log(
     db: Session,
-    session_id: int,
-    user_id: int,
-    *,
-    lock: bool = False,
-) -> PracticeSession:
-    """Fetch a session owned by user_id.
-
-    A session of another user is reported as not found, so ids of other users' sessions
-    cannot be probed.
-    """
-    stmt = select(PracticeSession).where(
-        PracticeSession.id == session_id, PracticeSession.user_id == user_id
-    )
-    if lock:
-        stmt = stmt.with_for_update()
-    session = db.scalar(stmt)
-    if session is None:
-        raise NotFoundError("Không tìm thấy phiên luyện tập")
-    return session
-
-
-def _pick_practice_question_ids(db: Session, data: PracticeSessionCreateIn) -> list[int]:
-    """Practice mode: random questions from the chosen skills, Part 6 clusters kept whole."""
-    unique_skill_ids: list[int] | None = None
-    if data.skill_ids:
-        unique_skill_ids = list(dict.fromkeys(data.skill_ids))
-        valid_skill_ids = set(
-            db.scalars(
-                select(Skill.id).where(
-                    Skill.subject_id == data.subject_id,
-                    Skill.id.in_(unique_skill_ids),
-                )
-            )
+    s: PracticeSession,
+    type_: str,
+    at: datetime,
+    payload: dict | None = None,
+    question_id: int | None = None,
+) -> None:
+    db.add(
+        LearningEvent(
+            user_id=s.user_id,
+            course_id=s.course_id,
+            type=type_,
+            session_id=s.id,
+            question_id=question_id,
+            payload=payload or {},
+            created_at=at,
         )
-        if len(valid_skill_ids) != len(unique_skill_ids):
-            raise BadRequestError("Có kỹ năng không tồn tại hoặc không thuộc môn học này")
-
-    stmt = (
-        select(Question.id, Question.passage_id, Question.code)
-        .join(Skill)
-        .where(Skill.subject_id == data.subject_id, Question.is_active.is_(True))
     )
-    if unique_skill_ids is not None:
-        stmt = stmt.where(Question.skill_id.in_(unique_skill_ids))
-
-    rows = db.execute(stmt).all()
-    if not rows:
-        raise BadRequestError("Chưa có câu hỏi khả dụng cho lựa chọn này")
-
-    picked = _sample_question_units(rows, data.size)
-    if not picked:
-        raise BadRequestError("Kích thước phiên quá nhỏ để chứa trọn một cụm câu hỏi phù hợp")
-    return [r.id for r in picked]
 
 
-def create_session(
-    db: Session,
-    user_id: int,
-    data: PracticeSessionCreateIn,
-    now: datetime | None = None,
-) -> PracticeSessionStartOut:
-    """Create a session, persist the chosen questions and return them without answers.
+# --- Đóng phiên ------------------------------------------------------------------------------
 
-    practice: random questions from the chosen skills. adaptive: questions chosen by the
-    learning path (main skill, review slots, target difficulty), see path_service.
-    """
-    now = now or datetime.now(UTC)
-    if db.get(Subject, data.subject_id) is None:
-        raise NotFoundError("Không tìm thấy môn học")
 
-    if data.mode == PracticeMode.ADAPTIVE:
-        ids = path_service.plan_adaptive_session(db, user_id, data.subject_id, data.size, now)
-        if not ids:
-            raise BadRequestError("Chưa có câu hỏi khả dụng cho lựa chọn này")
-    else:
-        ids = _pick_practice_question_ids(db, data)
+def last_activity(db: Session, s: PracticeSession) -> datetime:
+    last_answer = db.scalar(select(func.max(Attempt.answered_at)).where(Attempt.session_id == s.id))
+    last_event = db.scalar(
+        select(func.max(LearningEvent.created_at)).where(LearningEvent.session_id == s.id)
+    )
+    return max(t for t in (s.started_at, last_answer, last_event) if t is not None)
 
-    loaded = list(
-        db.scalars(
-            select(Question)
-            .where(Question.id.in_(ids))
-            .options(
-                joinedload(Question.skill),
-                joinedload(Question.passage),
-                selectinload(Question.options),
-            )
+
+def _close(db: Session, s: PracticeSession, reason: str, at: datetime) -> list[Attempt]:
+    attempts = list(db.scalars(select(Attempt).where(Attempt.session_id == s.id)).all())
+    s.finished_at = at
+    s.end_reason = reason
+    s.active_sec = active_seconds(attempts)
+    _log(db, s, "session_end", at, {"reason": reason, "answered": len(attempts)})
+    return attempts
+
+
+def _close_stale(db: Session, user_id: int, now: datetime) -> list[PracticeSession]:
+    limit = timedelta(minutes=settings.SESSION_TIMEOUT_MIN)
+    closed = []
+    for s in db.scalars(
+        select(PracticeSession).where(
+            PracticeSession.user_id == user_id, PracticeSession.finished_at.is_(None)
         )
-        .unique()
-        .all()
-    )
-    by_id = {q.id: q for q in loaded}
-    selected = [by_id[qid] for qid in ids]
-    questions_out = [_to_question_out(q) for q in selected]
+    ).all():
+        last = last_activity(db, s)
+        if now - last > limit:
+            _close(db, s, "timeout", last)
+            closed.append(s)
+    db.flush()
+    return closed
 
-    open_session = db.scalar(
-        select(PracticeSession)
+
+def close_stale_sessions(db: Session, user_id: int, now: datetime | None = None) -> int:
+    """Phiên mở mà lâu không hoạt động thì đóng với lý do timeout, tại thời điểm hoạt động cuối.
+
+    Chỉ đóng phiên, không xếp việc AI (hàm này cũng được gọi khi dựng hồ sơ cho AI).
+    """
+    return len(_close_stale(db, user_id, _now(now)))
+
+
+# --- Mở phiên --------------------------------------------------------------------------------
+
+
+def _pick_practice_questions(
+    db: Session, user_id: int, course_id: int, skill_id: int, difficulty: int | None, size: int
+) -> list[Question]:
+    """Ưu tiên câu chưa làm, rồi câu lần gần nhất làm sai, rồi câu làm lâu nhất."""
+    query = select(Question).where(
+        Question.course_id == course_id,
+        Question.skill_id == skill_id,
+        Question.lesson_id.is_(None),
+        Question.status == "active",
+    )
+    if difficulty is not None:
+        query = query.where(Question.difficulty == difficulty)
+    questions = db.scalars(query).all()
+
+    last: dict[int, tuple[datetime, bool]] = {}
+    for qid, answered_at, correct in db.execute(
+        select(Attempt.question_id, Attempt.answered_at, Attempt.is_correct)
         .where(
-            PracticeSession.user_id == user_id,
-            PracticeSession.subject_id == data.subject_id,
+            Attempt.user_id == user_id,
+            Attempt.skill_id == skill_id,
+            Attempt.is_rapid_guess.is_(False),
+        )
+        .order_by(Attempt.answered_at, Attempt.id)
+    ).all():
+        last[qid] = (answered_at, correct)
+
+    epoch = datetime.min.replace(tzinfo=UTC)
+
+    def rank(q: Question):
+        if q.id not in last:
+            return (0, epoch, q.difficulty, q.id)
+        answered_at, correct = last[q.id]
+        return (2 if correct else 1, answered_at, q.difficulty, q.id)
+
+    return sorted(questions, key=rank)[:size]
+
+
+def start_session(
+    db: Session, user: User, data: StartSessionIn, now: datetime | None = None
+) -> SessionOut:
+    now = _now(now)
+    ensure_learning(db, user, data.course_id)
+
+    if data.mode == "lesson_exercise":
+        lesson = db.get(Lesson, data.lesson_id) if data.lesson_id else None
+        unit = db.get(Unit, lesson.unit_id) if lesson else None
+        if lesson is None or lesson.status != "active" or unit.course_id != data.course_id:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Bài học không hợp lệ")
+        questions = db.scalars(
+            select(Question)
+            .where(Question.lesson_id == lesson.id, Question.status == "active")
+            .order_by(Question.difficulty, Question.id)
+            .limit(MAX_LESSON_EXERCISE)
+        ).all()
+    else:
+        skill = db.get(Skill, data.skill_id) if data.skill_id else None
+        if skill is None or skill.course_id != data.course_id:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Kỹ năng không hợp lệ")
+        questions = _pick_practice_questions(
+            db, user.id, data.course_id, skill.id, data.difficulty, data.size
+        )
+    if not questions:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Chưa có câu hỏi phù hợp")
+    plan_item = None
+    if data.plan_item_id is not None:
+        plan_item = practice_item(db, user.id, data.course_id, data.plan_item_id)
+    origin = "ai_plan" if plan_item is not None else "self"
+
+    # Mỗi người một phiên mở trong một khóa: phiên cũ lâu không động tới thì timeout,
+    # còn lại coi như bỏ dở để mở phiên mới.
+    closed_courses = {x.course_id for x in _close_stale(db, user.id, now)}
+    for old in db.scalars(
+        select(PracticeSession).where(
+            PracticeSession.user_id == user.id,
+            PracticeSession.course_id == data.course_id,
             PracticeSession.finished_at.is_(None),
         )
-        .with_for_update()
+    ).all():
+        _close(db, old, "abandoned", now)
+        closed_courses.add(data.course_id)
+    db.flush()
+
+    s = PracticeSession(
+        user_id=user.id,
+        course_id=data.course_id,
+        lesson_id=data.lesson_id if data.mode == "lesson_exercise" else None,
+        mode=data.mode,
+        origin=origin,
+        plan_item_id=plan_item.id if plan_item is not None else None,
+        started_at=now,
+        total=len(questions),
+        correct=0,
+        active_sec=0,
     )
-    if open_session is not None:
-        _finalize(db, open_session)
+    try:
+        db.add(s)
         db.flush()
-
-    session = PracticeSession(
-        user_id=user_id, subject_id=data.subject_id, mode=data.mode, total=len(selected)
-    )
-    session.session_questions = [
-        PracticeSessionQuestion(question_id=q.id, position=i)
-        for i, q in enumerate(selected, start=1)
-    ]
-    db.add(session)
-    try:
-        db.commit()
-    except IntegrityError as exc:
-        db.rollback()
-        if _is_open_session_conflict(exc):
-            raise ConflictError("Đang có phiên luyện tập khác được tạo đồng thời") from None
-        raise
-    db.refresh(session)
-
-    return PracticeSessionStartOut(
-        session=PracticeSessionOut.model_validate(session),
-        questions=questions_out,
-    )
-
-
-def submit_answer(
-    db: Session,
-    user_id: int,
-    session_id: int,
-    data: SubmitAnswerIn,
-    now: datetime | None = None,
-) -> SubmitAnswerOut:
-    """Record an answer for a question served in this session and return feedback.
-
-    `now` is the time of the answer, used for answered_at and the review schedule.
-    Tests and the sample-data script pass it to replay answers at a chosen time.
-    """
-    now = now or datetime.now(UTC)
-    session = _load_owned_session(db, session_id, user_id, lock=True)
-    if session.finished_at is not None:
-        raise ConflictError("Phiên luyện tập đã kết thúc")
-
-    # Chỉ nhận câu đã phát cho phiên. Câu bị tắt sau khi phát vẫn được chấm bình thường.
-    question = db.scalar(
-        select(Question)
-        .join(
-            PracticeSessionQuestion,
-            (PracticeSessionQuestion.question_id == Question.id)
-            & (PracticeSessionQuestion.session_id == session.id),
-        )
-        .where(Question.id == data.question_id)
-        .options(joinedload(Question.skill), selectinload(Question.options))
-    )
-    if question is None:
-        raise BadRequestError("Câu hỏi không thuộc phiên luyện tập này")
-
-    already_answered = db.scalar(
-        select(Attempt.id).where(
-            Attempt.session_id == session.id,
-            Attempt.question_id == question.id,
-        )
-    )
-    if already_answered is not None:
-        raise ConflictError("Câu hỏi này đã được trả lời trong phiên luyện tập")
-
-    feedback = _build_question_feedback(question)
-
-    selected_option: QuestionOption | None = None
-    if data.option_id is not None:
-        selected_option = next((opt for opt in question.options if opt.id == data.option_id), None)
-        if selected_option is None:
-            raise BadRequestError("Phương án trả lời không thuộc câu hỏi này")
-
-    is_correct = bool(selected_option and selected_option.is_correct)
-    if is_correct:
-        session.correct += 1
-    try:
-        mastery = bkt_service.apply_attempt(db, user_id, question.skill, is_correct)
-        # Cùng transaction với lượt trả lời và BKT: lỗi thì cả ba cùng rollback.
-        path_service.update_review(db, user_id, question.skill_id, mastery.after, is_correct, now)
-        attempt = Attempt(
-            session_id=session.id,
-            user_id=user_id,
-            question_id=question.id,
-            skill_id=question.skill_id,
-            selected_option_id=selected_option.id if selected_option else None,
-            is_correct=is_correct,
-            time_spent_ms=data.time_spent_ms,
-            p_mastery_before=mastery.before,
-            p_mastery_after=mastery.after,
-            predicted_correct=mastery.predicted,
-            answered_at=now,
-        )
-        db.add(attempt)
+        for i, q in enumerate(questions, start=1):
+            db.add(PracticeSessionQuestion(session_id=s.id, question_id=q.id, position=i))
+        payload = {"mode": data.mode, "origin": origin, "size": len(questions)}
+        if data.mode == "practice" and data.skill_id:
+            payload["skill_id"] = data.skill_id
+        _log(db, s, "session_start", now, payload)
         db.commit()
     except IntegrityError:
         db.rollback()
-        raise ConflictError("Câu hỏi này đã được trả lời trong phiên luyện tập") from None
-    except Exception:
-        db.rollback()
-        raise
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Đang có phiên làm bài khác được mở đồng thời"
+        ) from None
+    if closed_courses:
+        enqueue_safely(db, user.id, closed_courses, "session_closed")
+    return get_session(db, user, s.id)
 
-    return _to_answer_out(attempt, feedback)
+
+# --- Đọc phiên -------------------------------------------------------------------------------
 
 
-def _compute_result(db: Session, session: PracticeSession) -> _ComputedResult:
-    """Compute overall and per-skill counts from served questions and attempts (read-only)."""
-    served = db.execute(
-        select(
-            Skill.id.label("skill_id"),
-            Skill.code.label("skill_code"),
-            Skill.name.label("skill_name"),
-            Attempt.id.label("attempt_id"),
-            Attempt.selected_option_id,
-            Attempt.is_correct,
-            Attempt.time_spent_ms,
-        )
-        .select_from(PracticeSessionQuestion)
+def _own_session(db: Session, user: User, session_id: int) -> PracticeSession:
+    s = db.get(PracticeSession, session_id)
+    if s is None or s.user_id != user.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy phiên làm bài")
+    return s
+
+
+def _result(q: Question, a: Attempt) -> AnswerResultOut:
+    correct = next(o for o in q.options if o.is_correct)
+    return AnswerResultOut(
+        question_id=q.id,
+        selected_option_id=a.selected_option_id,
+        is_correct=a.is_correct,
+        is_rapid_guess=a.is_rapid_guess,
+        correct_option_id=correct.id,
+        explanation=q.explanation,
+        options=[
+            OptionReviewOut(
+                id=o.id,
+                label=o.label,
+                content=o.content,
+                is_correct=o.is_correct,
+                rationale=o.rationale,
+            )
+            for o in q.options
+        ],
+    )
+
+
+def get_session(db: Session, user: User, session_id: int) -> SessionOut:
+    s = _own_session(db, user, session_id)
+    rows = db.execute(
+        select(PracticeSessionQuestion.position, Question)
         .join(Question, Question.id == PracticeSessionQuestion.question_id)
-        .join(Skill, Skill.id == Question.skill_id)
-        .outerjoin(
-            Attempt,
-            (Attempt.session_id == PracticeSessionQuestion.session_id)
-            & (Attempt.question_id == PracticeSessionQuestion.question_id),
-        )
-        .where(PracticeSessionQuestion.session_id == session.id)
+        .where(PracticeSessionQuestion.session_id == s.id)
+        .order_by(PracticeSessionQuestion.position)
+        .options(selectinload(Question.options), selectinload(Question.passage))
     ).all()
-
-    overall = _Tally()
-    per_skill: dict[int, _Tally] = defaultdict(_Tally)
-    skill_info: dict[int, tuple[str, str]] = {}
-    for row in served:
-        skill_info[row.skill_id] = (row.skill_code, row.skill_name)
-        for tally in (overall, per_skill[row.skill_id]):
-            tally.total += 1
-            if row.attempt_id is None:
-                continue
-            tally.time_spent.append(row.time_spent_ms)
-            if row.selected_option_id is None:
-                tally.skipped += 1
-            else:
-                tally.answered += 1
-                tally.correct += int(row.is_correct)
-
-    by_skill = [
-        SkillResultOut(
-            skill_id=skill_id,
-            skill_code=skill_info[skill_id][0],
-            skill_name=skill_info[skill_id][1],
-            avg_time_spent_ms=(
-                round(sum(tally.time_spent) / len(tally.time_spent), 2) if tally.time_spent else 0.0
-            ),
-            **tally.counts(),
+    attempts = {
+        a.question_id: a
+        for a in db.scalars(select(Attempt).where(Attempt.session_id == s.id)).all()
+    }
+    questions = [
+        QuestionOut(
+            id=q.id,
+            position=pos,
+            skill_id=q.skill_id,
+            difficulty=q.difficulty,
+            content=q.content,
+            passage=q.passage.content if q.passage else None,
+            options=[OptionOut(id=o.id, label=o.label, content=o.content) for o in q.options],
+            result=_result(q, attempts[q.id]) if q.id in attempts else None,
         )
-        for skill_id, tally in sorted(per_skill.items())
+        for pos, q in rows
     ]
-    return _ComputedResult(overall=overall, by_skill=by_skill)
+    return SessionOut(
+        id=s.id,
+        course_id=s.course_id,
+        mode=s.mode,
+        origin=s.origin,
+        lesson_id=s.lesson_id,
+        unit_id=s.unit_id,
+        started_at=s.started_at,
+        finished_at=s.finished_at,
+        end_reason=s.end_reason,
+        total=s.total,
+        answered=len(attempts),
+        correct=s.correct,
+        active_sec=s.active_sec,
+        questions=questions,
+    )
 
 
-def _finalize(db: Session, session: PracticeSession) -> _ComputedResult:
-    """Update session total/correct/finished_at in-memory without committing."""
-    result = _compute_result(db, session)
-    session.total = result.overall.total
-    session.correct = result.overall.correct
-    if session.finished_at is None:
-        session.finished_at = datetime.now(UTC)
-    return result
+def current_session(
+    db: Session, user: User, course_id: int, now: datetime | None = None
+) -> SessionOut | None:
+    """Phiên đang mở trong khóa (để làm tiếp); phiên quá hạn được đóng trước."""
+    published_course(db, course_id)
+    closed_courses = {x.course_id for x in _close_stale(db, user.id, _now(now))}
+    db.commit()
+    if closed_courses:
+        enqueue_safely(db, user.id, closed_courses, "session_closed")
+    s = db.scalar(
+        select(PracticeSession).where(
+            PracticeSession.user_id == user.id,
+            PracticeSession.course_id == course_id,
+            PracticeSession.finished_at.is_(None),
+        )
+    )
+    return get_session(db, user, s.id) if s else None
 
 
-def finish_session(
-    db: Session,
-    user_id: int,
-    session_id: int,
-) -> PracticeSessionFinishOut:
-    """Finish a session (idempotent) and return the score with a per-skill breakdown.
+# --- Trả lời, ghi thao tác, nộp --------------------------------------------------------------
 
-    Every served question counts towards total: skipped or unanswered questions score zero.
-    """
-    session = _load_owned_session(db, session_id, user_id, lock=True)
-    prev_state = (session.total, session.correct, session.finished_at)
-    result = _finalize(db, session)
-    if (session.total, session.correct, session.finished_at) != prev_state:
+
+def _open_session(db: Session, user: User, session_id: int, now: datetime) -> PracticeSession:
+    s = _own_session(db, user, session_id)
+    ensure_learning(db, user, s.course_id)
+    if s.finished_at is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Phiên làm bài đã kết thúc")
+    last = last_activity(db, s)
+    if now - last > timedelta(minutes=settings.SESSION_TIMEOUT_MIN):
+        _close(db, s, "timeout", last)
         db.commit()
-        db.refresh(session)
-    return result.to_finish_out(session)
+        enqueue_safely(db, user.id, {s.course_id}, "session_closed")
+        raise HTTPException(status.HTTP_409_CONFLICT, "Phiên làm bài đã hết hạn")
+    return s
 
 
-def get_session(
+def _in_session(db: Session, s: PracticeSession, question_id: int) -> bool:
+    return (
+        db.scalar(
+            select(PracticeSessionQuestion.position).where(
+                PracticeSessionQuestion.session_id == s.id,
+                PracticeSessionQuestion.question_id == question_id,
+            )
+        )
+        is not None
+    )
+
+
+def _rapid_guess_ms(db: Session, course_id: int) -> int:
+    """Ngưỡng đoán mò: khóa khai báo riêng (khối ai trong course.json) hoặc mặc định."""
+    course = db.get(Course, course_id)  # đã nạp khi kiểm ghi danh, không thêm truy vấn
+    return parse_course_config(course.config).ai.rapid_guess_ms or settings.RAPID_GUESS_MS
+
+
+def answer(
+    db: Session, user: User, session_id: int, data: AnswerIn, now: datetime | None = None
+) -> AnswerResultOut:
+    now = _now(now)
+    s = _open_session(db, user, session_id, now)
+    if not _in_session(db, s, data.question_id):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Câu hỏi không thuộc phiên này")
+    if db.scalar(
+        select(Attempt.id).where(
+            Attempt.session_id == s.id, Attempt.question_id == data.question_id
+        )
+    ):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Câu này đã được trả lời")
+
+    q = db.scalar(
+        select(Question)
+        .where(Question.id == data.question_id)
+        .options(selectinload(Question.options))
+    )
+    chosen: QuestionOption | None = None
+    if data.selected_option_id is not None:
+        chosen = next((o for o in q.options if o.id == data.selected_option_id), None)
+        if chosen is None:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Phương án không hợp lệ")
+
+    a = Attempt(
+        session_id=s.id,
+        user_id=user.id,
+        question_id=q.id,
+        skill_id=q.skill_id,
+        selected_option_id=chosen.id if chosen else None,
+        is_correct=bool(chosen and chosen.is_correct),
+        time_spent_ms=data.time_spent_ms,
+        answer_changes=data.answer_changes,
+        used_hint=data.used_hint,
+        is_rapid_guess=chosen is not None and data.time_spent_ms < _rapid_guess_ms(db, s.course_id),
+        answered_at=now,
+    )
+    db.add(a)
+    if a.is_correct:
+        s.correct += 1
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, "Câu này đã được trả lời") from None
+    return _result(q, a)
+
+
+def record_events(
     db: Session,
-    user_id: int,
+    user: User,
     session_id: int,
-) -> PracticeSessionDetailOut:
-    """Return full state of a learner's practice session without leaking open-session answers."""
-    session = _load_owned_session(db, session_id, user_id)
-
-    served_questions = list(
+    events: list[SessionEventIn],
+    now: datetime | None = None,
+) -> None:
+    now = _now(now)
+    s = _open_session(db, user, session_id, now)
+    valid_qids = set(
         db.scalars(
-            select(Question)
-            .join(
-                PracticeSessionQuestion,
-                (PracticeSessionQuestion.question_id == Question.id)
-                & (PracticeSessionQuestion.session_id == session.id),
+            select(PracticeSessionQuestion.question_id).where(
+                PracticeSessionQuestion.session_id == s.id
             )
-            .options(
-                joinedload(Question.skill),
-                joinedload(Question.passage),
-                selectinload(Question.options),
+        ).all()
+    )
+    for ev in events:
+        if ev.question_id is not None and ev.question_id not in valid_qids:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, "Câu hỏi không thuộc phiên này"
             )
-            .order_by(PracticeSessionQuestion.position)
-        )
-        .unique()
-        .all()
+        _log(db, s, ev.type, event_time(ev.at, now), ev.payload, ev.question_id)
+    db.commit()
+
+
+def finish(
+    db: Session, user: User, session_id: int, reason: str, now: datetime | None = None
+) -> SessionSummaryOut:
+    now = _now(now)
+    s = _open_session(db, user, session_id, now)
+    attempts = _close(db, s, reason, now)
+    out = SessionSummaryOut(
+        id=s.id,
+        end_reason=s.end_reason,
+        total=s.total,
+        answered=len(attempts),
+        correct=s.correct,
+        rapid_guesses=sum(a.is_rapid_guess for a in attempts),
+        percent=round(100 * s.correct / s.total) if s.total else 0,
+        active_sec=s.active_sec,
     )
-    attempts = list(
-        db.scalars(
-            select(Attempt)
-            .where(Attempt.session_id == session.id)
-            .order_by(Attempt.answered_at, Attempt.id)
-        )
-    )
-
-    questions_by_id = {q.id: q for q in served_questions}
-    feedback_by_qid: dict[int, QuestionFeedbackOut] = {}
-    answers_out: list[SubmitAnswerOut] = []
-    answered_qids: set[int] = set()
-
-    for attempt in attempts:
-        answered_qids.add(attempt.question_id)
-        question = questions_by_id[attempt.question_id]
-        feedback = feedback_by_qid.get(question.id)
-        if feedback is None:
-            feedback = _build_question_feedback(question)
-            feedback_by_qid[question.id] = feedback
-        answers_out.append(_to_answer_out(attempt, feedback))
-
-    result: PracticeSessionFinishOut | None = None
-    unanswered_feedbacks: list[QuestionFeedbackOut] = []
-    if session.finished_at is not None:
-        result = _compute_result(db, session).to_finish_out(session)
-        unanswered_feedbacks = [
-            _build_question_feedback(q) for q in served_questions if q.id not in answered_qids
-        ]
-
-    return PracticeSessionDetailOut(
-        session=PracticeSessionOut.model_validate(session),
-        questions=[_to_question_out(q) for q in served_questions],
-        answers=answers_out,
-        result=result,
-        unanswered_feedbacks=unanswered_feedbacks,
-    )
-
-
-def list_sessions(
-    db: Session,
-    user_id: int,
-    *,
-    subject_id: int | None = None,
-    status: Literal["active", "finished"] | None = None,
-    limit: int = 20,
-) -> list[PracticeSessionSummaryOut]:
-    """List practice sessions owned by user_id, newest first, with submitted counts."""
-    stmt = (
-        select(PracticeSession, func.count(Attempt.id).label("submitted"))
-        .outerjoin(Attempt, Attempt.session_id == PracticeSession.id)
-        .where(PracticeSession.user_id == user_id)
-        .group_by(PracticeSession.id)
-        .order_by(PracticeSession.started_at.desc(), PracticeSession.id.desc())
-        .limit(limit)
-    )
-    if subject_id is not None:
-        stmt = stmt.where(PracticeSession.subject_id == subject_id)
-    if status == "active":
-        stmt = stmt.where(PracticeSession.finished_at.is_(None))
-    elif status == "finished":
-        stmt = stmt.where(PracticeSession.finished_at.is_not(None))
-
-    rows = db.execute(stmt).all()
-    return [
-        PracticeSessionSummaryOut(
-            id=session.id,
-            subject_id=session.subject_id,
-            mode=session.mode,
-            started_at=session.started_at,
-            finished_at=session.finished_at,
-            total=session.total,
-            correct=session.correct,
-            submitted=submitted,
-        )
-        for session, submitted in rows
-    ]
+    user_id, course_id = user.id, s.course_id
+    # Phiên nộp bài: đối chiếu dự đoán trước đó với kết quả thật trong cùng giao dịch đóng phiên
+    if s.end_reason == "submitted":
+        record_actual(db, s)
+        mark_item_done(db, s.plan_item_id)
+    db.commit()
+    # Sau mỗi phiên, AI phân tích lại cách học (chạy nền); phiên nộp bài đánh giá thêm năng lực,
+    # rồi lập lại lộ trình nếu người học đã có lộ trình (chạy sau mastery nên đọc kết quả mới)
+    tasks = ("behavior", "mastery") if s.end_reason == "submitted" else ("behavior",)
+    if s.end_reason == "submitted" and has_plan(db, user_id, course_id):
+        tasks = (*tasks, "plan")
+    enqueue_safely(db, user_id, {course_id}, "session_end", tasks=tasks)
+    return out

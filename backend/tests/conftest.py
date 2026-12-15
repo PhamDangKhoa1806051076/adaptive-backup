@@ -9,6 +9,11 @@ from app.core.db import CONNECT_ARGS, Base, get_db
 from app.main import app
 
 assert settings.TEST_DATABASE_URL and settings.TEST_DATABASE_URL != settings.DATABASE_URL
+# Test không chạy luồng AI nền và không gọi Ollama thật
+settings.AI_WORKER = False
+settings.AI_PROVIDER = "fake"
+settings.AI_EMBED_PROVIDER = "fake"
+settings.TUTOR_AUTO_INDEX = False
 
 engine = create_engine(settings.TEST_DATABASE_URL, connect_args=CONNECT_ARGS)
 TestSession = sessionmaker(bind=engine, autoflush=False)

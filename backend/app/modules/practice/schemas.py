@@ -1,181 +1,104 @@
 from datetime import datetime
+from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, Field
 
-from app.models.activity import PracticeMode
-from app.models.content import QuestionType
-
-MAX_SESSION_SIZE = 100
-MAX_SKILL_FILTER = 50
-# Một câu trắc nghiệm không cần quá 1 giờ; chặn giá trị rác làm lệch thống kê thời gian
-MAX_TIME_SPENT_MS = 60 * 60 * 1000
+# Bước này hỗ trợ bài tập trong bài và luyện theo kỹ năng; kiểm tra chương, thi thử làm sau.
+StartMode = Literal["lesson_exercise", "practice"]
+SessionEventType = Literal["focus_lost", "focus_back", "idle_start", "idle_end", "hint_open"]
 
 
-class PracticeSessionCreateIn(BaseModel):
-    """Input payload to start a practice session."""
-
-    subject_id: int
-    skill_ids: list[int] | None = Field(default=None, max_length=MAX_SKILL_FILTER)
-    size: int = Field(default=10, ge=1, le=MAX_SESSION_SIZE)
-    # practice: người học chọn kỹ năng; adaptive: hệ thống tự chọn câu theo lộ trình
-    mode: PracticeMode = PracticeMode.PRACTICE
-
-    @model_validator(mode="after")
-    def _adaptive_has_no_skill_filter(self) -> "PracticeSessionCreateIn":
-        if self.mode == PracticeMode.ADAPTIVE and self.skill_ids:
-            raise ValueError("Phiên luyện thông minh tự chọn kỹ năng, không nhận skill_ids")
-        return self
+class StartSessionIn(BaseModel):
+    course_id: int
+    mode: StartMode
+    lesson_id: int | None = None
+    skill_id: int | None = None
+    difficulty: int | None = Field(default=None, ge=1, le=3)
+    size: int = Field(default=5, ge=1, le=20)
+    # Phiên mở từ một việc luyện tập trong lộ trình (origin = ai_plan)
+    plan_item_id: int | None = None
 
 
-class PracticeSessionOut(BaseModel):
-    """Public practice session state."""
-
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    subject_id: int
-    mode: PracticeMode
-    started_at: datetime
-    finished_at: datetime | None = None
-    # total = số câu đã phát trong phiên, correct = số câu trả lời đúng
-    total: int
-    correct: int
-
-
-class PracticeOptionOut(BaseModel):
-    """Question option returned during practice (correctness and rationale withheld)."""
-
-    model_config = ConfigDict(from_attributes=True)
-
+class OptionOut(BaseModel):
     id: int
     label: str
     content: str
 
 
-class PassageOut(BaseModel):
-    """Shared passage attached to a group of questions (e.g. TOEIC Part 6)."""
-
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    content: str
-
-
-class PracticeQuestionOut(BaseModel):
-    """Question item returned when starting a session (explanation withheld)."""
-
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    code: str
-    skill_id: int
-    skill_code: str | None = None
-    skill_name: str | None = None
-    type: QuestionType
-    content: str
-    passage: PassageOut | None = None
-    difficulty: int
-    options: list[PracticeOptionOut]
-
-
-class PracticeSessionStartOut(BaseModel):
-    """Response payload returned when starting a practice session."""
-
-    session: PracticeSessionOut
-    questions: list[PracticeQuestionOut]
-
-
-class SubmitAnswerIn(BaseModel):
-    """Input payload for submitting an answer to a question in a session."""
-
-    question_id: int
-    # null = bỏ qua câu (được tính là sai)
-    option_id: int | None
-    time_spent_ms: int = Field(ge=0, le=MAX_TIME_SPENT_MS)
-
-
-class OptionFeedbackOut(BaseModel):
-    """Question option with correctness and rationale revealed after answering."""
-
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    label: str
-    content: str
+class OptionReviewOut(OptionOut):
     is_correct: bool
-    rationale: str | None = None
+    rationale: str
 
 
-class QuestionFeedbackOut(BaseModel):
-    """Correctness metadata and explanation revealed once a question is resolved."""
-
+class AnswerResultOut(BaseModel):
     question_id: int
-    correct_option_id: int
-    correct_option_label: str
-    explanation: str
-    options: list[OptionFeedbackOut]
-
-
-class SubmitAnswerOut(QuestionFeedbackOut):
-    """Immediate grading feedback returned after submitting an answer."""
-
-    attempt_id: int
-    session_id: int
     selected_option_id: int | None
     is_correct: bool
-    selected_option_rationale: str | None = None
-    mastery_before: float | None = None
-    mastery_after: float | None = None
+    is_rapid_guess: bool
+    correct_option_id: int
+    explanation: str
+    options: list[OptionReviewOut]
 
 
-class ResultCounts(BaseModel):
-    """Bộ đếm kết quả.
+class QuestionOut(BaseModel):
+    id: int
+    position: int
+    skill_id: int
+    difficulty: int
+    content: str
+    passage: str | None = None
+    options: list[OptionOut]
+    # Đã trả lời thì kèm kết quả (để làm tiếp hoặc xem lại phiên)
+    result: AnswerResultOut | None = None
 
-    total = số câu đã phát; answered = số câu có chọn đáp án; skipped = số câu gửi bỏ qua;
-    unanswered = số câu chưa gửi gì. score = correct / total * 100 (câu bỏ qua hoặc chưa làm
-    tính là sai); accuracy = correct / answered (độ chính xác trên các câu đã chọn đáp án).
-    """
 
+class SessionOut(BaseModel):
+    id: int
+    course_id: int
+    mode: str
+    origin: str
+    lesson_id: int | None
+    unit_id: int | None
+    started_at: datetime
+    finished_at: datetime | None
+    end_reason: str | None
     total: int
     answered: int
-    skipped: int
-    unanswered: int
     correct: int
-    score: float
-    accuracy: float
+    active_sec: int
+    questions: list[QuestionOut]
 
 
-class SkillResultOut(ResultCounts):
-    """Aggregated practice result for a single skill in a finished session."""
-
-    skill_id: int
-    skill_code: str
-    skill_name: str
-    avg_time_spent_ms: float
-
-
-class PracticeSessionFinishOut(ResultCounts):
-    """Final score and per-skill breakdown returned when finishing a session."""
-
-    session_id: int
-    subject_id: int
-    started_at: datetime
-    finished_at: datetime
-    by_skill: list[SkillResultOut]
+class AnswerIn(BaseModel):
+    question_id: int
+    # null = bỏ qua câu
+    selected_option_id: int | None = None
+    time_spent_ms: int = Field(ge=0, le=3_600_000)
+    answer_changes: int = Field(default=0, ge=0, le=100)
+    used_hint: bool = False
 
 
-class PracticeSessionDetailOut(BaseModel):
-    """Full state of a practice session, including questions, answers, and optional result."""
-
-    session: PracticeSessionOut
-    questions: list[PracticeQuestionOut]
-    answers: list[SubmitAnswerOut]
-    result: PracticeSessionFinishOut | None = None
-    unanswered_feedbacks: list[QuestionFeedbackOut] = Field(default_factory=list)
+class SessionEventIn(BaseModel):
+    type: SessionEventType
+    question_id: int | None = None
+    at: datetime | None = None
+    payload: dict[str, Any] = Field(default_factory=dict)
 
 
-class PracticeSessionSummaryOut(PracticeSessionOut):
-    """Summary entry for listing a learner's practice sessions."""
+class SessionEventsIn(BaseModel):
+    events: list[SessionEventIn] = Field(min_length=1, max_length=50)
 
-    # số câu đã nộp, kể cả bỏ qua
-    submitted: int
+
+class FinishIn(BaseModel):
+    reason: Literal["submitted", "abandoned"] = "submitted"
+
+
+class SessionSummaryOut(BaseModel):
+    id: int
+    end_reason: str
+    total: int
+    answered: int
+    correct: int
+    rapid_guesses: int
+    percent: int
+    active_sec: int

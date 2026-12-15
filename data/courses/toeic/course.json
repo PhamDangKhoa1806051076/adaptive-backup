@@ -1,0 +1,36 @@
+{
+  "code": "toeic",
+  "title": "TOEIC Reading: Ngữ pháp, Từ vựng & Đọc hiểu (Part 5–7)",
+  "description": "Khóa luyện thi TOEIC Reading đầy đủ theo chuẩn đề thi thực tế: Ngữ pháp và từ vựng thương mại Part 5, hoàn thành đoạn văn Part 6 và đọc hiểu đơn/đa đoạn Part 7. Gồm 5 chương, 16 kỹ năng có lộ trình tiên quyết, 16 bài giảng (lý thuyết + video), 18 ngữ liệu đọc hiểu và 336 câu hỏi trắc nghiệm chuẩn hóa.",
+  "status": "published",
+  "ai": {
+    "subject": "luyện thi TOEIC Reading (Part 5, Part 6 và Part 7)",
+    "rapid_guess_ms": 3000,
+    "behavior_thresholds": {
+      "rush_sec": 12,
+      "slow_sec": 45
+    },
+    "errors": {
+      "wrong_pos": "Nhầm từ loại (danh, tính, trạng, động từ)",
+      "noun_meaning_number": "Nhầm nghĩa danh từ (người/vật) hoặc số ít/nhiều",
+      "participle_confusion": "Nhầm phân từ chủ động (-ing) và bị động (-ed)",
+      "linking_verb_trap": "Dùng sai trạng từ thay vì tính từ sau động từ nối",
+      "wrong_pronoun_case": "Sai dạng đại từ (chủ ngữ, tân ngữ, sở hữu, phản thân)",
+      "sva_mismatch": "Sai hòa hợp chủ ngữ và động từ",
+      "wrong_tense": "Nhầm thì động từ hoặc bỏ sót dấu hiệu thời gian",
+      "active_passive_mix": "Nhầm câu chủ động và câu bị động",
+      "nonfinite_form": "Sai dạng động từ (to-V, V-ing, nguyên mẫu, phân từ)",
+      "missing_main_verb": "Thiếu hoặc thừa động từ chính trong câu",
+      "wrong_preposition": "Dùng sai giới từ (thời gian, nơi chốn, cố định)",
+      "conj_prep_mix": "Nhầm liên từ (đi với mệnh đề) và giới từ (đi với cụm danh từ)",
+      "wrong_connector_meaning": "Sai nghĩa logic của liên từ hoặc từ nối",
+      "wrong_relative_word": "Sai đại từ hoặc trạng từ quan hệ",
+      "comparison_error": "Sai cấu trúc so sánh (hơn, nhất, bằng, nhấn mạnh)",
+      "vocab_meaning_collocation": "Sai nghĩa từ vựng hoặc cụm từ cố định (collocation)",
+      "context_mismatch": "Không khớp ngữ cảnh hoặc mốc thời gian của đoạn văn",
+      "detail_misread": "Đọc nhầm chi tiết, dữ kiện hoặc bẫy câu hỏi NOT/TRUE",
+      "inference_error": "Suy luận sai hoặc vượt ngoài thông tin bài đọc",
+      "cross_doc_miss": "Chưa đối chiếu đúng thông tin giữa hai văn bản"
+    }
+  }
+}

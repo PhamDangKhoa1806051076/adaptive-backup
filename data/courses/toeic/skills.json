@@ -1,0 +1,136 @@
+[
+  {
+    "code": "pos_noun",
+    "name": "Danh từ: vị trí và hậu tố",
+    "description": "Nhận ra chỗ cần danh từ: sau mạo từ (a, an, the), sau tính từ sở hữu (its, his, our), sau giới từ, sau tính từ và trước 'of'. Hậu tố danh từ thường gặp: -tion, -ment, -ance, -ity, -er/-or (chỉ người). Khi có hai danh từ, chọn theo nghĩa (người hay vật) và kiểm tra số ít, số nhiều.",
+    "prerequisites": []
+  },
+  {
+    "code": "pos_adjective",
+    "name": "Tính từ và phân từ làm tính từ",
+    "description": "Xác định vị trí tính từ: trước danh từ, sau động từ nối (be, seem, become, remain, look) và sau các cấu trúc make/find/keep + tân ngữ + tính từ. Nhận diện hậu tố tính từ (-ive, -al, -able/-ible, -ous, -ful) và phân biệt tính từ phân từ -ing (gây ra tính chất) với -ed (chịu cảm xúc/tác động).",
+    "prerequisites": [
+      "pos_noun"
+    ]
+  },
+  {
+    "code": "pos_adverb",
+    "name": "Trạng từ",
+    "description": "Trạng từ bổ nghĩa cho động từ, tính từ, trạng từ khác hoặc cả câu; thường có đuôi -ly. Vị trí hay gặp: giữa trợ động từ và động từ chính (was carefully designed), sau tân ngữ, trước tính từ hoặc dạng so sánh (significantly faster). Tránh bẫy tính từ đuôi -ly (friendly, costly, timely) và sau động từ nối.",
+    "prerequisites": [
+      "pos_adjective"
+    ]
+  },
+  {
+    "code": "pronoun",
+    "name": "Đại từ",
+    "description": "Chọn đúng dạng đại từ theo vị trí: chủ ngữ (he, they), tân ngữ sau động từ hoặc giới từ (him, them), tính từ sở hữu trước danh từ (his, their), đại từ sở hữu đứng một mình (his, theirs), đại từ phản thân khi chủ ngữ và tân ngữ là một hoặc nhấn mạnh (themselves; 'by + phản thân' = tự mình). Phân biệt that of / those of và those who.",
+    "prerequisites": [
+      "pos_noun"
+    ]
+  },
+  {
+    "code": "verb_sva",
+    "name": "Hòa hợp chủ ngữ và động từ",
+    "description": "Xác định chủ ngữ chính để chia động từ số ít hay số nhiều, không bị đánh lừa bởi cụm giới từ xen giữa. Nắm quy tắc đặc biệt hay gặp trong TOEIC: each/every + danh từ số ít, danh động từ làm chủ ngữ, 'a number of' (số nhiều) với 'the number of' (số ít), 'either/neither ... or/nor' chia theo chủ ngữ gần nhất, và đại từ bất định.",
+    "prerequisites": [
+      "pos_noun"
+    ]
+  },
+  {
+    "code": "verb_tense_basic",
+    "name": "Thì động từ và dấu hiệu thời gian",
+    "description": "Chọn đúng thì dựa trên dấu hiệu thời gian: hiện tại đơn (lịch trình, thói quen), hiện tại tiếp diễn (đang diễn ra, tạm thời), quá khứ đơn (yesterday, last week, ago), tương lai đơn (next month, soon), hiện tại hoàn thành (since, for, recently, already). Nắm quy tắc dùng hiện tại đơn thay cho tương lai trong mệnh đề thời gian (when, until, as soon as, before, if).",
+    "prerequisites": [
+      "verb_sva"
+    ]
+  },
+  {
+    "code": "verb_passive",
+    "name": "Câu bị động",
+    "description": "Dùng bị động khi chủ ngữ chịu tác động thay vì tự thực hiện hành động và sau chỗ trống không có tân ngữ trực tiếp. Công thức: be + V3/ed chia theo thì (is/are + V3, was/were + V3, will be + V3, has/have been + V3, is/are being + V3) và sau động từ khuyết thiếu (must/can/should + be + V3).",
+    "prerequisites": [
+      "verb_tense_basic"
+    ]
+  },
+  {
+    "code": "verb_nonfinite",
+    "name": "Động từ nguyên mẫu (to-V), V-ing và phân từ",
+    "description": "Phân biệt khi nào câu cần động từ chính hay động từ phi vị ngữ (to-V chỉ mục đích, sau tính từ, sau động từ như agree/plan/encourage O to V; V-ing sau giới từ, cụm 'look forward to', 'be committed to', và các động từ như recommend/consider/avoid). Nhận diện phân từ rút gọn mệnh đề quan hệ (V-ing chủ động, V3/ed bị động).",
+    "prerequisites": [
+      "verb_tense_basic",
+      "verb_passive"
+    ]
+  },
+  {
+    "code": "preposition",
+    "name": "Giới từ thời gian, nơi chốn và ngữ cảnh công sở",
+    "description": "Phân biệt các giới từ hay gây nhầm lẫn trong TOEIC: by (hạn chót) với until (kéo dài tới lúc đó), during (+ danh từ) với for (+ khoảng thời gian), within (trong vòng), throughout (xuyên suốt), prior to (trước), regarding/concerning (về việc), along with (cùng với) và các giới từ thời gian/nơi chốn cơ bản in/on/at.",
+    "prerequisites": [
+      "pos_noun"
+    ]
+  },
+  {
+    "code": "conj_vs_prep",
+    "name": "Liên từ hay giới từ",
+    "description": "Sau liên từ (although, even though, because, since, while, unless) là một mệnh đề có chủ ngữ và động từ. Sau giới từ (despite, in spite of, because of, due to, during, regardless of) là danh từ, cụm danh từ hoặc V-ing. Xác định cấu trúc phía sau chỗ trống rồi chọn đúng nghĩa (nguyên nhân, nhượng bộ, điều kiện, thời gian).",
+    "prerequisites": [
+      "verb_tense_basic",
+      "preposition"
+    ]
+  },
+  {
+    "code": "relative_clause",
+    "name": "Mệnh đề quan hệ",
+    "description": "Chọn đúng đại từ và trạng từ quan hệ: who (người), which (vật), whose + danh từ (sở hữu), where (nơi chốn = in/at which), when (thời gian), whom (tân ngữ chỉ người, đứng sau giới từ), that (thay who/which trong mệnh đề xác định, không dùng sau dấu phẩy hoặc giới từ) và what (= the thing that).",
+    "prerequisites": [
+      "pronoun",
+      "verb_sva"
+    ]
+  },
+  {
+    "code": "comparative",
+    "name": "So sánh",
+    "description": "So sánh hơn (adj-er / more + adj + than), so sánh nhất (the + adj-est / the most + adj + in/of), so sánh bằng (as + adj/adv nguyên mẫu + as), cấu trúc so sánh kép (the + so sánh hơn, the + so sánh hơn) và các từ nhấn mạnh so sánh hơn (much, far, significantly, even — không dùng very).",
+    "prerequisites": [
+      "pos_adjective",
+      "pos_adverb"
+    ]
+  },
+  {
+    "code": "vocab_collocation",
+    "name": "Từ vựng thương mại và cụm từ cố định",
+    "description": "Chọn từ đúng theo ngữ cảnh công sở và cụm từ đi kèm khi bốn phương án cùng từ loại: động từ + tân ngữ (conduct a survey, meet a deadline, place an order), động từ/tính từ + giới từ (comply with, eligible for, responsible for), cụm cố định (until further notice, free of charge, in advance) và cặp từ dễ nhầm (make/do, raise/rise, affect/effect, expand/extend).",
+    "prerequisites": [
+      "pos_noun",
+      "preposition"
+    ]
+  },
+  {
+    "code": "p6_text_completion",
+    "name": "Hoàn thành đoạn văn (Part 6)",
+    "description": "Điền từ, cụm từ và câu hoàn chỉnh vào 4 chỗ trống trong email, thư, thông báo, quảng cáo hoặc bài báo. Kết hợp ngữ pháp trong câu với ngữ cảnh toàn đoạn: mốc thời gian quyết định thì, trạng từ liên kết (however, therefore, moreover) nối hai câu, và câu chèn khớp mạch logic câu trước lẫn câu sau.",
+    "prerequisites": [
+      "verb_tense_basic",
+      "conj_vs_prep",
+      "pronoun",
+      "vocab_collocation"
+    ]
+  },
+  {
+    "code": "p7_single_passage",
+    "name": "Đọc hiểu đoạn đơn (Part 7 – Single Passage)",
+    "description": "Đọc hiểu một văn bản công sở độc lập (email, thông báo, quảng cáo, bài báo, tin nhắn trực tuyến, trang web). Vận dụng skimming/scanning và nhận diện diễn đạt đồng nghĩa (paraphrase) để trả lời các dạng câu hỏi: mục đích chính, chi tiết cụ thể, câu hỏi NOT/TRUE, từ đồng nghĩa theo ngữ cảnh, hàm ý người viết và chèn câu [1]–[4].",
+    "prerequisites": [
+      "p6_text_completion"
+    ]
+  },
+  {
+    "code": "p7_double_passage",
+    "name": "Đọc hiểu đa đoạn (Part 7 – Double Passage)",
+    "description": "Đọc hiểu và đối chiếu thông tin giữa hai văn bản liên quan nhau (tin tuyển dụng + thư ứng tuyển, hóa đơn + email khiếu nại, lịch hội nghị + email thay đổi, thông báo chính sách + email hỏi đáp). Chuyên sâu kỹ năng liên kết chéo (cross-referencing) để suy ra dữ kiện chỉ xuất hiện khi ghép thông tin từ cả hai văn bản.",
+    "prerequisites": [
+      "p7_single_passage"
+    ]
+  }
+]

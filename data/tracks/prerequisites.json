@@ -1,0 +1,32 @@
+[
+  {
+    "course": "cos120",
+    "prerequisite": "cmp1074",
+    "min_mastery_ratio": 0.7
+  },
+  {
+    "course": "sql",
+    "prerequisite": "cos120",
+    "min_mastery_ratio": 0.7
+  },
+  {
+    "course": "cos136",
+    "prerequisite": "sql",
+    "min_mastery_ratio": 0.7
+  },
+  {
+    "course": "cmp175",
+    "prerequisite": "cmp1074",
+    "min_mastery_ratio": 0.7
+  },
+  {
+    "course": "cmp172",
+    "prerequisite": "cmp1074",
+    "min_mastery_ratio": 0.7
+  },
+  {
+    "course": "cmp174",
+    "prerequisite": "cmp172",
+    "min_mastery_ratio": 0.7
+  }
+]

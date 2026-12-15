@@ -1,0 +1,21 @@
+{
+  "code": "cmp174",
+  "title": "CMP174 · Bảo mật thông tin",
+  "description": "Khóa gọn theo môn Bảo mật thông tin (CMP174) của HUTECH: bộ ba CIA, mã hóa đối xứng/bất đối xứng và hàm băm; xác thực với Session, JWT, MFA và giao thức HTTPS/TLS; lỗ hổng OWASP phổ biến SQL Injection, XSS, CSRF và cách phòng tránh. Học sau CMP172. Gồm 2 chương, 3 kỹ năng, 3 bài giảng và 18 câu hỏi trắc nghiệm.",
+  "status": "published",
+  "ai": {
+    "subject": "Bảo mật thông tin: CIA, mật mã cơ bản, xác thực, HTTPS/TLS, OWASP (SQLi, XSS, CSRF)",
+    "rapid_guess_ms": 3000,
+    "behavior_thresholds": {
+      "rush_sec": 12,
+      "slow_sec": 60
+    },
+    "errors": {
+      "cia_triad_mix": "Nhầm ba thuộc tính bảo mật Bí mật – Toàn vẹn – Sẵn sàng (CIA) khi phân loại sự cố",
+      "hash_vs_encrypt": "Nhầm hàm băm với mã hóa, hoặc nhầm mã hóa đối xứng với bất đối xứng (khóa nào dùng làm gì)",
+      "auth_session_flaw": "Hiểu sai xác thực, phiên, JWT, MFA hoặc vai trò của TLS/chứng chỉ",
+      "sqli_prevention": "Hiểu sai nguyên nhân hoặc cách phòng chống SQL Injection",
+      "xss_csrf_mix": "Nhầm XSS với CSRF hoặc chọn sai biện pháp phòng chống"
+    }
+  }
+}

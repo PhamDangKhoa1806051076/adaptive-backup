@@ -1,0 +1,17 @@
+{
+  "_note": "Học phí và học bổng MẪU, số giả định để thử tư vấn tài chính. Thay bằng thông báo học phí và quy định học bổng của trường (phòng Kế hoạch - Tài chính, phòng Công tác sinh viên); code không cần đổi.",
+  "source": "Thông báo học phí mẫu năm học 2026-2027 (số giả định, cần thay bằng thông báo của trường)",
+  "currency": "đ",
+  "price_per_credit": 1000000,
+  "retake_factor": 1.0,
+  "improve_factor": 1.0,
+  "min_credits_per_term": 14,
+  "max_credits_per_term": 25,
+  "scholarship": {
+    "name": "Học bổng khuyến khích học tập (mẫu)",
+    "min_term_gpa": 2.5,
+    "no_failed_in_term": true,
+    "min_term_credits": 14
+  },
+  "payment_deadline": "Hạn đóng học phí mẫu: 4 tuần kể từ ngày bắt đầu học kỳ; xin gia hạn hoặc chia đợt trước hạn ít nhất 1 tuần tại phòng Kế hoạch - Tài chính."
+}

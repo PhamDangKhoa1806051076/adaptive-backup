@@ -1,0 +1,41 @@
+[
+  {
+    "code": "design_normalize",
+    "title": "Thiết kế và chuẩn hóa CSDL",
+    "lessons": [
+      {
+        "code": "cos136_erd_norm_01",
+        "title": "Mô hình ERD và các dạng chuẩn 1NF, 2NF, 3NF",
+        "est_minutes": 20,
+        "skills": [
+          "dba_normalization"
+        ],
+        "video": null
+      }
+    ]
+  },
+  {
+    "code": "optimize_operate",
+    "title": "Tối ưu và quản trị vận hành",
+    "lessons": [
+      {
+        "code": "cos136_index_01",
+        "title": "Chỉ mục (Index) và kế hoạch thực thi truy vấn",
+        "est_minutes": 18,
+        "skills": [
+          "dba_indexing"
+        ],
+        "video": null
+      },
+      {
+        "code": "cos136_tx_backup_01",
+        "title": "Giao dịch ACID, khóa đồng thời và sao lưu phục hồi",
+        "est_minutes": 20,
+        "skills": [
+          "dba_acid_ops"
+        ],
+        "video": null
+      }
+    ]
+  }
+]

@@ -1,0 +1,21 @@
+{
+  "code": "cmp1074",
+  "title": "CMP1074 · Cơ sở lập trình",
+  "description": "Khóa gọn theo môn Cơ sở lập trình (CMP1074) của HUTECH: biến, kiểu dữ liệu và toán tử; rẽ nhánh và vòng lặp; hàm, tham số, giá trị trả về và phạm vi biến. Ví dụ viết bằng Python. Gồm 2 chương, 3 kỹ năng, 3 bài giảng và 18 câu hỏi trắc nghiệm.",
+  "status": "published",
+  "ai": {
+    "subject": "Cơ sở lập trình (Python): biến, rẽ nhánh, vòng lặp, hàm",
+    "rapid_guess_ms": 3000,
+    "behavior_thresholds": {
+      "rush_sec": 12,
+      "slow_sec": 60
+    },
+    "errors": {
+      "type_mismatch": "Nhầm kiểu dữ liệu hoặc phép toán giữa các kiểu (chuỗi, số nguyên, số thực, chia nguyên)",
+      "off_by_one": "Lệch một đơn vị ở biên vòng lặp hoặc chỉ số (range, <, <=)",
+      "logic_condition": "Sai điều kiện rẽ nhánh hoặc toán tử logic (and/or/not, thứ tự elif)",
+      "scope_confusion": "Hiểu sai phạm vi biến (biến cục bộ, biến toàn cục, tham số)",
+      "missing_return": "Quên return hoặc nhầm giữa in ra (print) và trả về giá trị (return)"
+    }
+  }
+}

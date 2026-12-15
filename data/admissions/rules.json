@@ -1,0 +1,28 @@
+{
+  "_note": "Quy tắc đối chiếu điểm MẪU. Mức điểm ưu tiên và công thức giảm dần theo quy chế tuyển sinh đại học hiện hành của Bộ GD&ĐT (cần đối chiếu văn bản mới nhất). Ngưỡng 'khả năng' là quy ước của công cụ, không phải quy định.",
+  "source": "Quy chế tuyển sinh đại học của Bộ GD&ĐT (tóm tắt mẫu, cần đối chiếu văn bản hiện hành)",
+  "priority_areas": [
+    {"code": "KV1", "label": "Khu vực 1", "points": 0.75},
+    {"code": "KV2-NT", "label": "Khu vực 2 nông thôn", "points": 0.5},
+    {"code": "KV2", "label": "Khu vực 2", "points": 0.25},
+    {"code": "KV3", "label": "Khu vực 3", "points": 0.0}
+  ],
+  "priority_groups": [
+    {"code": "", "label": "Không thuộc đối tượng ưu tiên", "points": 0.0},
+    {"code": "UT1", "label": "Nhóm UT1 (đối tượng 01–04)", "points": 2.0},
+    {"code": "UT2", "label": "Nhóm UT2 (đối tượng 05–07)", "points": 1.0}
+  ],
+  "priority_taper_from": 22.5,
+  "max_total": 30,
+  "chance": {"high_margin": 1.0, "low_margin": -1.0},
+  "interest_dimensions": ["prog", "dsa", "db_sql", "web", "network", "security", "english"],
+  "interest_questions": [
+    "Em thích tự viết chương trình, làm ra một ứng dụng hay trò chơi nhỏ.",
+    "Em thích giải bài toán logic, câu đố, tìm cách làm nhanh và gọn nhất.",
+    "Em thích sắp xếp, thống kê, phân tích dữ liệu (bảng tính, biểu đồ).",
+    "Em thích thiết kế giao diện, trang web mà người dùng nhìn thấy và bấm vào.",
+    "Em tò mò Internet, wifi, máy chủ hoạt động và kết nối với nhau thế nào.",
+    "Em hứng thú với bảo mật: chống hack, chống lừa đảo, bảo vệ dữ liệu.",
+    "Em đọc hiểu tài liệu tiếng Anh khá tốt hoặc thích học tiếng Anh."
+  ]
+}

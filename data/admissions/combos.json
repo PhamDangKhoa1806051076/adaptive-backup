@@ -1,0 +1,9 @@
+{
+  "_note": "Tổ hợp xét tuyển phổ biến của khối ngành Công nghệ thông tin.",
+  "combos": [
+    {"code": "A00", "subjects": ["Toán", "Vật lí", "Hóa học"]},
+    {"code": "A01", "subjects": ["Toán", "Vật lí", "Tiếng Anh"]},
+    {"code": "D01", "subjects": ["Toán", "Ngữ văn", "Tiếng Anh"]},
+    {"code": "D07", "subjects": ["Toán", "Hóa học", "Tiếng Anh"]}
+  ]
+}

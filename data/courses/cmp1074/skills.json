@@ -1,0 +1,24 @@
+[
+  {
+    "code": "prog_vars",
+    "name": "Biến, kiểu dữ liệu và toán tử",
+    "description": "Khai báo và gán biến, các kiểu cơ bản int, float, str, bool; phép toán số học (+, -, *, /, //, %, **), chia thường ra số thực còn // là chia lấy phần nguyên; ép kiểu int(), float(), str(); nối chuỗi chỉ dùng được giữa chuỗi với chuỗi; toán tử so sánh trả về bool.",
+    "prerequisites": []
+  },
+  {
+    "code": "prog_flow",
+    "name": "Rẽ nhánh và vòng lặp",
+    "description": "Viết if / elif / else với điều kiện kết hợp and, or, not; hiểu elif chỉ xét khi nhánh trước sai; vòng for với range(start, stop, step) không gồm stop; vòng while có điều kiện dừng; break và continue; đếm số lần lặp và tránh lệch một đơn vị.",
+    "prerequisites": [
+      "prog_vars"
+    ]
+  },
+  {
+    "code": "prog_func",
+    "name": "Hàm, tham số, giá trị trả về và phạm vi biến",
+    "description": "Định nghĩa hàm bằng def, tham số và đối số, giá trị mặc định; return trả giá trị và kết thúc hàm, hàm không return thì trả None; khác biệt giữa print và return; biến cục bộ chỉ sống trong hàm, muốn gán biến toàn cục phải khai báo global; chia bài toán thành hàm nhỏ.",
+    "prerequisites": [
+      "prog_flow"
+    ]
+  }
+]

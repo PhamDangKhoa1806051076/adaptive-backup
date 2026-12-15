@@ -1,0 +1,68 @@
+{
+  "_note": "Ngành, mã ngành, chỉ tiêu, điểm chuẩn là số GIẢ ĐỊNH để thử tư vấn tuyển sinh, KHÔNG phải số thật của trường nào. Thay bằng đề án tuyển sinh và điểm chuẩn công bố của trường. 'track' là mã định hướng trong data/tracks/tracks.json.",
+  "source": "Đề án tuyển sinh mẫu (số giả định, cần thay bằng đề án của trường)",
+  "years": [2024, 2025, 2026],
+  "methods": {
+    "thpt": {"label": "Điểm thi tốt nghiệp THPT", "scale": 30},
+    "hoc_ba": {"label": "Học bạ THPT", "scale": 30},
+    "dgnl": {"label": "Đánh giá năng lực", "scale": 1200}
+  },
+  "programs": [
+    {
+      "code": "TS-CNPM",
+      "track": "cnpm",
+      "title": "Công nghệ phần mềm",
+      "summary": "Phân tích, thiết kế, lập trình và kiểm thử phần mềm: ứng dụng web, di động, hệ thống doanh nghiệp.",
+      "careers": ["Lập trình viên backend/frontend", "Kỹ sư kiểm thử phần mềm", "Kỹ sư DevOps", "Chuyên viên phân tích nghiệp vụ"],
+      "combos": ["A00", "A01", "D01", "D07"],
+      "quota": 150,
+      "cutoffs": {
+        "thpt": {"2024": 22.5, "2025": 23.0, "2026": 23.5},
+        "hoc_ba": {"2024": 25.0, "2025": 25.5, "2026": 26.0},
+        "dgnl": {"2024": 750, "2025": 780, "2026": 800}
+      }
+    },
+    {
+      "code": "TS-HTTT",
+      "track": "httt",
+      "title": "Hệ thống thông tin",
+      "summary": "Phân tích, thiết kế và quản trị hệ thống dữ liệu, cơ sở dữ liệu và phần mềm quản lý cho tổ chức, doanh nghiệp.",
+      "careers": ["Chuyên viên phân tích dữ liệu", "Quản trị cơ sở dữ liệu", "Chuyên viên phân tích hệ thống", "Tư vấn giải pháp ERP"],
+      "combos": ["A00", "A01", "D01", "D07"],
+      "quota": 120,
+      "cutoffs": {
+        "thpt": {"2024": 21.0, "2025": 21.5, "2026": 22.0},
+        "hoc_ba": {"2024": 24.0, "2025": 24.5, "2026": 25.0},
+        "dgnl": {"2024": 700, "2025": 720, "2026": 740}
+      }
+    },
+    {
+      "code": "TS-MMT",
+      "track": "mang",
+      "title": "Mạng máy tính",
+      "summary": "Thiết kế, vận hành và bảo trì hạ tầng mạng, máy chủ, điện toán đám mây.",
+      "careers": ["Kỹ sư mạng", "Quản trị hệ thống", "Kỹ sư hạ tầng đám mây", "Kỹ sư hỗ trợ kỹ thuật"],
+      "combos": ["A00", "A01", "D07"],
+      "quota": 80,
+      "cutoffs": {
+        "thpt": {"2024": 20.0, "2025": 20.5, "2026": 21.0},
+        "hoc_ba": {"2024": 23.5, "2025": 24.0, "2026": 24.5},
+        "dgnl": {"2024": 680, "2025": 700, "2026": 710}
+      }
+    },
+    {
+      "code": "TS-ANM",
+      "track": "an_ninh_mang",
+      "title": "An ninh mạng",
+      "summary": "Bảo vệ hệ thống, dữ liệu và hạ tầng mạng: phát hiện tấn công, kiểm thử xâm nhập, ứng cứu sự cố.",
+      "careers": ["Chuyên viên an ninh mạng (SOC)", "Kỹ sư kiểm thử xâm nhập", "Kỹ sư bảo mật ứng dụng", "Chuyên viên ứng cứu sự cố"],
+      "combos": ["A00", "A01", "D07"],
+      "quota": 80,
+      "cutoffs": {
+        "thpt": {"2024": 22.0, "2025": 23.0, "2026": 24.0},
+        "hoc_ba": {"2024": 25.0, "2025": 25.5, "2026": 26.5},
+        "dgnl": {"2024": 760, "2025": 790, "2026": 820}
+      }
+    }
+  ]
+}

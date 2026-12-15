@@ -1,0 +1,41 @@
+[
+  {
+    "code": "complexity_linear",
+    "title": "Độ phức tạp và cấu trúc tuyến tính",
+    "lessons": [
+      {
+        "code": "cos120_big_o_01",
+        "title": "Phân tích độ phức tạp Big-O và mảng",
+        "est_minutes": 18,
+        "skills": [
+          "dsa_complexity"
+        ],
+        "video": null
+      },
+      {
+        "code": "cos120_linear_01",
+        "title": "Danh sách liên kết, Stack và Queue",
+        "est_minutes": 20,
+        "skills": [
+          "dsa_linear"
+        ],
+        "video": null
+      }
+    ]
+  },
+  {
+    "code": "search_sort_tree",
+    "title": "Tìm kiếm, sắp xếp và cây",
+    "lessons": [
+      {
+        "code": "cos120_tree_sort_01",
+        "title": "Tìm kiếm nhị phân, sắp xếp và cây tìm kiếm nhị phân (BST)",
+        "est_minutes": 20,
+        "skills": [
+          "dsa_search_tree"
+        ],
+        "video": null
+      }
+    ]
+  }
+]

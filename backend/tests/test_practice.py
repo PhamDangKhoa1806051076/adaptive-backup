@@ -1,1030 +1,435 @@
-import json
-import threading
-from collections import defaultdict
+"""Phiên làm bài: mở phiên, trả lời, ghi thao tác, nộp/bỏ dở, đóng phiên quá hạn."""
 
-from sqlalchemy import event, func, select
-from sqlalchemy.engine import Engine
+from datetime import UTC, datetime, timedelta
 
-from app.models.activity import Attempt, PracticeSession
-from app.models.content import Question, QuestionOption, Skill, Subject
-from app.models.user import User
-from scripts.seed_toeic import seed
-from tests.conftest import TestSession
+import pytest
+from fastapi import HTTPException
+from sqlalchemy import select
+
+from app.models.activity import Attempt, LearningEvent, PracticeSession
+from app.models.content import Course, Lesson, Question, QuestionOption, Skill
+from app.models.user import Enrollment, User
+from app.modules.practice import service
+from app.modules.practice.schemas import AnswerIn, SessionEventIn, StartSessionIn
+from scripts import seed
 
 
-def _register_and_login(
-    client,
-    email="learner@test.com",
-    password="matkhau123",
-    full_name="Hoc Vien",
-):
+@pytest.fixture
+def auth(client, db):
+    seed.seed(db)
     r = client.post(
-        "/auth/register",
-        json={"email": email, "password": password, "full_name": full_name},
+        "/auth/login", data={"username": "hocvien@example.com", "password": "hocvien123"}
     )
+    return {"Authorization": f"Bearer {r.json()['access_token']}"}
+
+
+@pytest.fixture
+def toeic(db, auth):
+    return db.scalar(select(Course).where(Course.code == "toeic"))
+
+
+@pytest.fixture
+def noun(db, toeic):
+    return db.scalar(select(Skill).where(Skill.course_id == toeic.id, Skill.code == "pos_noun"))
+
+
+def _start(client, auth, **body):
+    return client.post("/practice/sessions", json=body, headers=auth)
+
+
+def _options(db, question_id):
+    opts = db.scalars(select(QuestionOption).where(QuestionOption.question_id == question_id)).all()
+    right = next(o for o in opts if o.is_correct)
+    wrong = next(o for o in opts if not o.is_correct)
+    return right, wrong
+
+
+def test_lesson_exercise_session_serves_lesson_questions_without_answers(client, db, auth, toeic):
+    lesson = db.scalar(select(Lesson).where(Lesson.code == "pos_noun_01"))
+    r = _start(client, auth, course_id=toeic.id, mode="lesson_exercise", lesson_id=lesson.id)
     assert r.status_code == 201
-    tok = client.post("/auth/login", data={"username": email, "password": password})
-    assert tok.status_code == 200
-    return {"Authorization": f"Bearer {tok.json()['access_token']}"}
+    s = r.json()
+    assert (s["mode"], s["origin"], s["lesson_id"], s["total"]) == (
+        "lesson_exercise",
+        "self",
+        lesson.id,
+        4,
+    )
+    assert [q["position"] for q in s["questions"]] == [1, 2, 3, 4]
+    q = s["questions"][0]
+    assert "is_correct" not in q["options"][0] and q["result"] is None
+    ids = {q["id"] for q in s["questions"]}
+    assert all(db.get(Question, i).lesson_id == lesson.id for i in ids)
 
 
-def _seed_toeic():
-    with TestSession() as db:
-        seed(db)
-        db.commit()
-        toeic = db.scalar(select(Subject).where(Subject.code == "toeic"))
-        skills = list(
-            db.scalars(select(Skill).where(Skill.subject_id == toeic.id).order_by(Skill.id))
+def test_practice_prefers_unseen_then_wrong_questions(client, db, auth, toeic, noun):
+    s1 = _start(client, auth, course_id=toeic.id, mode="practice", skill_id=noun.id, size=3).json()
+    first = [q["id"] for q in s1["questions"]]
+    assert all(db.get(Question, i).lesson_id is None for i in first)
+    # Câu 1 sai, câu 2 đúng
+    _, wrong = _options(db, first[0])
+    right, _ = _options(db, first[1])
+    for qid, opt in ((first[0], wrong), (first[1], right)):
+        client.post(
+            f"/practice/sessions/{s1['id']}/answers",
+            json={"question_id": qid, "selected_option_id": opt.id, "time_spent_ms": 9000},
+            headers=auth,
         )
-        return toeic.id, [s.id for s in skills], {s.code: s.id for s in skills}
+    client.post(f"/practice/sessions/{s1['id']}/finish", json={}, headers=auth)
 
-
-def _create_second_subject_with_question():
-    with TestSession() as db:
-        subj = Subject(code="math", name="Toán", description="Toán cơ bản")
-        db.add(subj)
-        db.flush()
-        skill = Skill(subject_id=subj.id, code="algebra", name="Đại số")
-        db.add(skill)
-        db.flush()
-        q = Question(
-            code="math_001",
-            skill_id=skill.id,
-            content="1 + 1 = ?",
-            difficulty=1,
-            explanation="1 + 1 = 2.",
-        )
-        q.options = [
-            QuestionOption(label="A", content="1", is_correct=False, rationale="Sai"),
-            QuestionOption(label="B", content="2", is_correct=True, rationale="Đúng"),
-            QuestionOption(label="C", content="3", is_correct=False, rationale="Sai"),
-            QuestionOption(label="D", content="4", is_correct=False, rationale="Sai"),
-        ]
-        db.add(q)
-        db.commit()
-        return subj.id, skill.id, q.id, q.options[0].id
-
-
-def test_practice_endpoints_require_auth(client):
-    assert client.get("/practice/sessions").status_code == 401
-    assert client.get("/practice/sessions/1").status_code == 401
-    assert client.post("/practice/sessions", json={"subject_id": 1}).status_code == 401
-    assert (
-        client.post(
-            "/practice/sessions/1/answers",
-            json={"question_id": 1, "option_id": 1, "time_spent_ms": 1000},
-        ).status_code
-        == 401
-    )
-    assert client.post("/practice/sessions/1/finish").status_code == 401
-
-
-def test_start_session_default_size_and_no_answer_leakage(client):
-    subject_id, _, _ = _seed_toeic()
-    headers = _register_and_login(client)
-
-    r = client.post("/practice/sessions", json={"subject_id": subject_id}, headers=headers)
-    assert r.status_code == 201
-    payload = r.json()
-
-    session = payload["session"]
-    assert session["subject_id"] == subject_id
-    assert session["mode"] == "practice"
-    assert session["total"] == 10  # số câu đã phát
-    assert session["correct"] == 0
-    assert session["finished_at"] is None
-
-    questions = payload["questions"]
-    assert len(questions) == 10
-    assert len({q["id"] for q in questions}) == 10
-
-    raw = json.dumps(questions)
-    for forbidden in ("is_correct", "rationale", "explanation", "correct_option_id"):
-        assert forbidden not in raw
-
-    for q in questions:
-        assert [opt["label"] for opt in q["options"]] == ["A", "B", "C", "D"]
-        assert q["skill_id"]
-        assert q["skill_code"]
-        assert q["skill_name"]
-
-
-def test_start_session_filters_by_skill_ids_and_caps_by_available(client):
-    subject_id, _, skill_map = _seed_toeic()
-    headers = _register_and_login(client)
-
-    noun_id = skill_map["pos_noun"]
-    p6_id = skill_map["p6_text_completion"]
-
-    # pos_noun has 5 questions; requesting size=10 should return all 5 cleanly
-    r1 = client.post(
-        "/practice/sessions",
-        json={"subject_id": subject_id, "skill_ids": [noun_id, noun_id], "size": 10},
-        headers=headers,
-    )
-    assert r1.status_code == 201
-    qs1 = r1.json()["questions"]
-    assert len(qs1) == 5
-    assert all(q["skill_id"] == noun_id for q in qs1)
-    assert all(q["passage"] is None for q in qs1)
-
-    # Part 6 questions must include shared passage object {id, content}
-    r2 = client.post(
-        "/practice/sessions",
-        json={"subject_id": subject_id, "skill_ids": [p6_id], "size": 6},
-        headers=headers,
-    )
-    assert r2.status_code == 201
-    qs2 = r2.json()["questions"]
-    assert len(qs2) == 6
-    assert all(
-        isinstance(q["passage"], dict)
-        and set(q["passage"]) == {"id", "content"}
-        and bool(q["passage"]["content"])
-        for q in qs2
-    )
-
-
-def test_start_session_excludes_inactive_questions_and_validates_inputs(client):
-    subject_id, _, skill_map = _seed_toeic()
-    other_subject_id, other_skill_id, _, _ = _create_second_subject_with_question()
-    noun_id = skill_map["pos_noun"]
-
-    # Deactivate all questions in pos_noun
-    with TestSession() as db:
-        for q in db.scalars(select(Question).where(Question.skill_id == noun_id)):
-            q.is_active = False
-        db.commit()
-
-    headers = _register_and_login(client)
-
-    # Subject not found -> 404
-    assert (
-        client.post("/practice/sessions", json={"subject_id": 999999}, headers=headers).status_code
-        == 404
-    )
-
-    # Skill from another subject -> 400
-    assert (
-        client.post(
-            "/practice/sessions",
-            json={"subject_id": subject_id, "skill_ids": [other_skill_id]},
-            headers=headers,
-        ).status_code
-        == 400
-    )
-
-    # Skill with zero active questions -> 400, no session created
-    assert (
-        client.post(
-            "/practice/sessions",
-            json={"subject_id": subject_id, "skill_ids": [noun_id]},
-            headers=headers,
-        ).status_code
-        == 400
-    )
-    with TestSession() as db:
-        assert db.scalar(select(func.count()).select_from(PracticeSession)) == 0
-
-    # Invalid size -> 422
-    assert (
-        client.post(
-            "/practice/sessions",
-            json={"subject_id": other_subject_id, "size": 0},
-            headers=headers,
-        ).status_code
-        == 422
-    )
-    assert (
-        client.post(
-            "/practice/sessions",
-            json={"subject_id": other_subject_id, "size": 101},
-            headers=headers,
-        ).status_code
-        == 422
-    )
-    # Too many skill filters -> 422
-    assert (
-        client.post(
-            "/practice/sessions",
-            json={"subject_id": subject_id, "skill_ids": list(range(1, 52))},
-            headers=headers,
-        ).status_code
-        == 422
-    )
-
-
-def test_submit_answers_and_finish_session_full_flow(client):
-    subject_id, _, skill_map = _seed_toeic()
-    headers = _register_and_login(client)
-
-    noun_id = skill_map["pos_noun"]
-    adv_id = skill_map["pos_adverb"]
-
-    # Load 2 questions from noun and 1 from adverb so we can verify per-skill breakdown
-    with TestSession() as db:
-        noun_qs = list(
-            db.scalars(
-                select(Question).where(Question.skill_id == noun_id).order_by(Question.id).limit(2)
+    total = len(
+        db.scalars(
+            select(Question.id).where(
+                Question.skill_id == noun.id,
+                Question.lesson_id.is_(None),
+                Question.status == "active",
             )
-        )
-        adv_q = db.scalars(
-            select(Question).where(Question.skill_id == adv_id).order_by(Question.id).limit(1)
-        ).first()
-
-        q1_id = noun_qs[0].id
-        q1_correct_opt = next(o for o in noun_qs[0].options if o.is_correct)
-        q1_explanation = noun_qs[0].explanation
-
-        q2_id = noun_qs[1].id
-        q2_wrong_opt = next(o for o in noun_qs[1].options if not o.is_correct)
-        q2_correct_opt = next(o for o in noun_qs[1].options if o.is_correct)
-        q2_explanation = noun_qs[1].explanation
-
-        q3_id = adv_q.id
-        q3_correct_opt = next(o for o in adv_q.options if o.is_correct)
-
-    r_start = client.post(
-        "/practice/sessions",
-        json={"subject_id": subject_id, "skill_ids": [noun_id, adv_id], "size": 10},
-        headers=headers,
+        ).all()
     )
-    assert r_start.status_code == 201
-    session_id = r_start.json()["session"]["id"]
+    s2 = _start(client, auth, course_id=toeic.id, mode="practice", skill_id=noun.id, size=20).json()
+    order = [q["id"] for q in s2["questions"]]
+    assert len(order) == total
+    # Câu chưa làm trước, rồi câu sai, câu đúng cuối cùng
+    assert order[-2:] == [first[0], first[1]]
+    assert first[2] not in order[-2:]
 
-    # 1. Correct answer
-    r_ans1 = client.post(
-        f"/practice/sessions/{session_id}/answers",
-        json={"question_id": q1_id, "option_id": q1_correct_opt.id, "time_spent_ms": 1200},
-        headers=headers,
+
+def test_answer_records_attempt_and_returns_feedback(client, db, auth, toeic, noun):
+    s = _start(client, auth, course_id=toeic.id, mode="practice", skill_id=noun.id).json()
+    q = s["questions"][0]
+    right, wrong = _options(db, q["id"])
+    r = client.post(
+        f"/practice/sessions/{s['id']}/answers",
+        json={
+            "question_id": q["id"],
+            "selected_option_id": wrong.id,
+            "time_spent_ms": 12000,
+            "answer_changes": 2,
+            "used_hint": True,
+        },
+        headers=auth,
     )
-    assert r_ans1.status_code == 200
-    ans1 = r_ans1.json()
-    assert ans1["is_correct"] is True
-    assert ans1["selected_option_id"] == q1_correct_opt.id
-    assert ans1["correct_option_id"] == q1_correct_opt.id
-    assert ans1["correct_option_label"] == q1_correct_opt.label
-    assert ans1["explanation"] == q1_explanation
-    assert ans1["selected_option_rationale"] == q1_correct_opt.rationale
-    assert len(ans1["options"]) == 4
-    assert ans1["mastery_before"] < ans1["mastery_after"]
-
-    # 2. Wrong answer
-    r_ans2 = client.post(
-        f"/practice/sessions/{session_id}/answers",
-        json={"question_id": q2_id, "option_id": q2_wrong_opt.id, "time_spent_ms": 2400},
-        headers=headers,
-    )
-    assert r_ans2.status_code == 200
-    ans2 = r_ans2.json()
-    assert ans2["is_correct"] is False
-    assert ans2["selected_option_id"] == q2_wrong_opt.id
-    assert ans2["correct_option_id"] == q2_correct_opt.id
-    assert ans2["correct_option_label"] == q2_correct_opt.label
-    assert ans2["explanation"] == q2_explanation
-    assert ans2["selected_option_rationale"] == q2_wrong_opt.rationale
-    assert ans2["mastery_before"] == ans1["mastery_after"]
-    assert ans2["mastery_after"] < ans2["mastery_before"]
-
-    # 3. Skipped question (option_id=None)
-    r_ans3 = client.post(
-        f"/practice/sessions/{session_id}/answers",
-        json={"question_id": q3_id, "option_id": None, "time_spent_ms": 900},
-        headers=headers,
-    )
-    assert r_ans3.status_code == 200
-    ans3 = r_ans3.json()
-    assert ans3["is_correct"] is False
-    assert ans3["selected_option_id"] is None
-    assert ans3["selected_option_rationale"] is None
-    assert ans3["correct_option_id"] == q3_correct_opt.id
-    assert ans3["mastery_after"] < ans3["mastery_before"]
-
-    # Finish session
-    r_finish = client.post(f"/practice/sessions/{session_id}/finish", headers=headers)
-    assert r_finish.status_code == 200
-    summary = r_finish.json()
-    assert summary["session_id"] == session_id
-    assert summary["subject_id"] == subject_id
-    assert summary["finished_at"] is not None
-    # 10 câu đã phát (5 noun + 5 adverb): 2 trả lời, 1 bỏ qua, 7 chưa làm
-    assert summary["total"] == 10
-    assert summary["answered"] == 2
-    assert summary["skipped"] == 1
-    assert summary["unanswered"] == 7
-    assert summary["correct"] == 1
-    assert summary["score"] == 10.0
-    assert summary["accuracy"] == 0.5
-
-    by_skill = {item["skill_code"]: item for item in summary["by_skill"]}
-    assert set(by_skill) == {"pos_noun", "pos_adverb"}
-    noun = by_skill["pos_noun"]
-    assert (noun["total"], noun["answered"], noun["skipped"], noun["unanswered"]) == (5, 2, 0, 3)
-    assert noun["correct"] == 1
-    assert noun["score"] == 20.0
-    assert noun["accuracy"] == 0.5
-    assert noun["avg_time_spent_ms"] == 1800.0
-
-    adv = by_skill["pos_adverb"]
-    assert (adv["total"], adv["answered"], adv["skipped"], adv["unanswered"]) == (5, 0, 1, 4)
-    assert adv["correct"] == 0
-    assert adv["score"] == 0.0
-    assert adv["accuracy"] == 0.0
-    assert adv["avg_time_spent_ms"] == 900.0
-
-    with TestSession() as db:
-        sess = db.get(PracticeSession, session_id)
-        assert (sess.total, sess.correct) == (10, 1)
-
-    # Re-finishing is idempotent
-    r_finish_again = client.post(f"/practice/sessions/{session_id}/finish", headers=headers)
-    assert r_finish_again.status_code == 200
-    assert r_finish_again.json() == summary
-
-    # Cannot submit answer after session finished
-    with TestSession() as db:
-        extra_q = db.scalars(
-            select(Question).where(Question.skill_id == adv_id, Question.id != q3_id)
-        ).first()
-        extra_q_id = extra_q.id
-        extra_opt_id = extra_q.options[0].id
-
-    r_after = client.post(
-        f"/practice/sessions/{session_id}/answers",
-        json={"question_id": extra_q_id, "option_id": extra_opt_id, "time_spent_ms": 500},
-        headers=headers,
-    )
-    assert r_after.status_code == 409
-
-
-def test_submit_answer_validations_and_ownership(client):
-    subject_id, _, skill_map = _seed_toeic()
-    _, _, other_q_id, other_opt_id = _create_second_subject_with_question()
-
-    headers_a = _register_and_login(client, email="a@test.com")
-    headers_b = _register_and_login(client, email="b@test.com")
-
-    r_start = client.post("/practice/sessions", json={"subject_id": subject_id}, headers=headers_a)
-    assert r_start.status_code == 201
-    session_id = r_start.json()["session"]["id"]
-    q1 = r_start.json()["questions"][0]
-    q2 = r_start.json()["questions"][1]
-
-    # User B cannot see User A's session: reported as not found
-    assert (
-        client.post(
-            f"/practice/sessions/{session_id}/answers",
-            json={
-                "question_id": q1["id"],
-                "option_id": q1["options"][0]["id"],
-                "time_spent_ms": 1000,
-            },
-            headers=headers_b,
-        ).status_code
-        == 404
-    )
-    assert (
-        client.post(f"/practice/sessions/{session_id}/finish", headers=headers_b).status_code == 404
-    )
-
-    # Non-existent session -> 404
-    assert (
-        client.post(
-            "/practice/sessions/999999/answers",
-            json={
-                "question_id": q1["id"],
-                "option_id": q1["options"][0]["id"],
-                "time_spent_ms": 1000,
-            },
-            headers=headers_a,
-        ).status_code
-        == 404
-    )
-    assert client.post("/practice/sessions/999999/finish", headers=headers_a).status_code == 404
-
-    # time_spent_ms out of range (negative or over 1 hour) -> 422
-    for bad_time in (-1, 60 * 60 * 1000 + 1):
-        assert (
-            client.post(
-                f"/practice/sessions/{session_id}/answers",
-                json={
-                    "question_id": q1["id"],
-                    "option_id": q1["options"][0]["id"],
-                    "time_spent_ms": bad_time,
-                },
-                headers=headers_a,
-            ).status_code
-            == 422
-        )
-
-    # Option belonging to another question -> 400
-    assert (
-        client.post(
-            f"/practice/sessions/{session_id}/answers",
-            json={
-                "question_id": q1["id"],
-                "option_id": q2["options"][0]["id"],
-                "time_spent_ms": 1000,
-            },
-            headers=headers_a,
-        ).status_code
-        == 400
-    )
-
-    # Question from another subject -> 400
-    assert (
-        client.post(
-            f"/practice/sessions/{session_id}/answers",
-            json={
-                "question_id": other_q_id,
-                "option_id": other_opt_id,
-                "time_spent_ms": 1000,
-            },
-            headers=headers_a,
-        ).status_code
-        == 400
-    )
-
-    # Non-existent question -> 400 (not part of this session)
-    assert (
-        client.post(
-            f"/practice/sessions/{session_id}/answers",
-            json={"question_id": 999999, "option_id": None, "time_spent_ms": 1000},
-            headers=headers_a,
-        ).status_code
-        == 400
-    )
-
-    # Active question of the same subject that was not served in this session -> 400
-    served_ids = {q["id"] for q in r_start.json()["questions"]}
-    with TestSession() as db:
-        not_served = db.scalars(
-            select(Question)
-            .join(Skill)
-            .where(Skill.subject_id == subject_id, Question.id.not_in(served_ids))
-        ).first()
-        not_served_id, not_served_opt = not_served.id, not_served.options[0].id
-    assert (
-        client.post(
-            f"/practice/sessions/{session_id}/answers",
-            json={
-                "question_id": not_served_id,
-                "option_id": not_served_opt,
-                "time_spent_ms": 1000,
-            },
-            headers=headers_a,
-        ).status_code
-        == 400
-    )
-
-    # A served question deactivated mid-session can still be answered
-    with TestSession() as db:
-        q2_orm = db.get(Question, q2["id"])
-        q2_orm.is_active = False
-        db.commit()
-
-    assert (
-        client.post(
-            f"/practice/sessions/{session_id}/answers",
-            json={
-                "question_id": q2["id"],
-                "option_id": q2["options"][0]["id"],
-                "time_spent_ms": 1000,
-            },
-            headers=headers_a,
-        ).status_code
-        == 200
-    )
-
-    # Duplicate answer -> 409 and does not double-count
-    assert (
-        client.post(
-            f"/practice/sessions/{session_id}/answers",
-            json={
-                "question_id": q1["id"],
-                "option_id": q1["options"][0]["id"],
-                "time_spent_ms": 1000,
-            },
-            headers=headers_a,
-        ).status_code
-        == 200
-    )
-    assert (
-        client.post(
-            f"/practice/sessions/{session_id}/answers",
-            json={
-                "question_id": q1["id"],
-                "option_id": q1["options"][1]["id"],
-                "time_spent_ms": 1000,
-            },
-            headers=headers_a,
-        ).status_code
-        == 409
-    )
-
-    with TestSession() as db:
-        assert db.scalar(select(func.count()).select_from(Attempt)) == 2
-        sess = db.get(PracticeSession, session_id)
-        assert sess.total == 10
-
-
-def test_finish_empty_session(client):
-    subject_id, _, _ = _seed_toeic()
-    headers = _register_and_login(client)
-
-    r_start = client.post("/practice/sessions", json={"subject_id": subject_id}, headers=headers)
-    assert r_start.status_code == 201
-    session_id = r_start.json()["session"]["id"]
-
-    r_finish = client.post(f"/practice/sessions/{session_id}/finish", headers=headers)
-    assert r_finish.status_code == 200
-    summary = r_finish.json()
-    assert summary["total"] == 10
-    assert summary["unanswered"] == 10
-    assert summary["answered"] == summary["skipped"] == summary["correct"] == 0
-    assert summary["score"] == 0.0
-    assert summary["accuracy"] == 0.0
-    assert sum(item["total"] for item in summary["by_skill"]) == 10
-    assert all(item["unanswered"] == item["total"] for item in summary["by_skill"])
-    assert summary["finished_at"] is not None
-
-
-def test_start_session_part6_cluster_sampling_and_too_small_size(client):
-    """Part 6 clusters are never split, stay contiguous by code, and size=2 fails cleanly."""
-    subject_id, _, skill_map = _seed_toeic()
-    p6_id = skill_map["p6_text_completion"]
-    noun_id = skill_map["pos_noun"]
-    headers = _register_and_login(client)
-
-    # 1. size=3 on p6_text_completion returns 1 contiguous cluster of 3 sorted by code
-    r3 = client.post(
-        "/practice/sessions",
-        json={"subject_id": subject_id, "skill_ids": [p6_id], "size": 3},
-        headers=headers,
-    )
-    assert r3.status_code == 201
-    existing_session_id = r3.json()["session"]["id"]
-    qs3 = r3.json()["questions"]
-    assert len(qs3) == 3
-    passage_ids = {q["passage"]["id"] for q in qs3}
-    assert len(passage_ids) == 1
-    assert [q["code"] for q in qs3] == sorted(q["code"] for q in qs3)
-
-    # 2. size=2 on only p6_text_completion fails 400 without creating or closing existing session
-    r2 = client.post(
-        "/practice/sessions",
-        json={"subject_id": subject_id, "skill_ids": [p6_id], "size": 2},
-        headers=headers,
-    )
-    assert r2.status_code == 400
-    assert r2.json()["detail"]
-    with TestSession() as db:
-        assert db.scalar(select(func.count()).select_from(PracticeSession)) == 1
-        existing = db.get(PracticeSession, existing_session_id)
-        assert existing.finished_at is None
-
-    # 3. Mixed sampling (size=10 across p6 + standalone) never splits any Part 6 cluster
-    for _ in range(10):
-        r_mix = client.post(
-            "/practice/sessions",
-            json={"subject_id": subject_id, "skill_ids": [p6_id, noun_id], "size": 10},
-            headers=headers,
-        )
-        assert r_mix.status_code == 201
-        qs = r_mix.json()["questions"]
-        assert len(qs) <= 10
-
-        positions_by_passage: dict[int, list[tuple[int, str]]] = defaultdict(list)
-        for idx, q in enumerate(qs):
-            if q["passage"] is not None:
-                positions_by_passage[q["passage"]["id"]].append((idx, q["code"]))
-
-        for entries in positions_by_passage.values():
-            indices = [pos for pos, _ in entries]
-            codes = [code for _, code in entries]
-            assert len(entries) == 3
-            assert indices == list(range(indices[0], indices[0] + len(indices)))
-            assert codes == sorted(codes)
-
-
-def test_start_session_closes_previous_open_session_same_subject_only(client):
-    """Starting a 2nd session on the same subject closes the 1st; another subject stays open."""
-    subject_id, _, skill_map = _seed_toeic()
-    other_subject_id, _, _, _ = _create_second_subject_with_question()
-    noun_id = skill_map["pos_noun"]
-    adv_id = skill_map["pos_adverb"]
-    headers = _register_and_login(client)
-
-    # Start TOEIC session 1 (5 questions) and answer 2 (1 correct, 1 wrong)
-    r1 = client.post(
-        "/practice/sessions",
-        json={"subject_id": subject_id, "skill_ids": [noun_id], "size": 5},
-        headers=headers,
-    )
-    assert r1.status_code == 201
-    s1_id = r1.json()["session"]["id"]
-    q1, q2 = r1.json()["questions"][0], r1.json()["questions"][1]
-
-    with TestSession() as db:
-        q1_correct_id = next(o.id for o in db.get(Question, q1["id"]).options if o.is_correct)
-        q2_wrong_id = next(o.id for o in db.get(Question, q2["id"]).options if not o.is_correct)
-
-    assert (
-        client.post(
-            f"/practice/sessions/{s1_id}/answers",
-            json={"question_id": q1["id"], "option_id": q1_correct_id, "time_spent_ms": 1000},
-            headers=headers,
-        ).status_code
-        == 200
-    )
-    assert (
-        client.post(
-            f"/practice/sessions/{s1_id}/answers",
-            json={"question_id": q2["id"], "option_id": q2_wrong_id, "time_spent_ms": 1200},
-            headers=headers,
-        ).status_code
-        == 200
-    )
-
-    # Start session on another subject: TOEIC session 1 remains open
-    r_other = client.post(
-        "/practice/sessions",
-        json={"subject_id": other_subject_id, "size": 1},
-        headers=headers,
-    )
-    assert r_other.status_code == 201
-    other_sess_id = r_other.json()["session"]["id"]
-
-    with TestSession() as db:
-        assert db.get(PracticeSession, s1_id).finished_at is None
-        assert db.get(PracticeSession, other_sess_id).finished_at is None
-
-    # Start TOEIC session 2: TOEIC session 1 is finalized; other subject stays open
-    r2 = client.post(
-        "/practice/sessions",
-        json={"subject_id": subject_id, "skill_ids": [adv_id], "size": 5},
-        headers=headers,
-    )
-    assert r2.status_code == 201
-    s2_id = r2.json()["session"]["id"]
-
-    with TestSession() as db:
-        s1 = db.get(PracticeSession, s1_id)
-        s2 = db.get(PracticeSession, s2_id)
-        other_s = db.get(PracticeSession, other_sess_id)
-        assert s1.finished_at is not None
-        assert (s1.total, s1.correct) == (5, 1)
-        assert s2.finished_at is None
-        assert other_s.finished_at is None
-
-    # Calling finish on auto-closed session is idempotent and returns computed breakdown
-    r_fin = client.post(f"/practice/sessions/{s1_id}/finish", headers=headers)
-    assert r_fin.status_code == 200
-    fin = r_fin.json()
-    assert (fin["total"], fin["answered"], fin["correct"], fin["unanswered"]) == (5, 2, 1, 3)
-
-
-def test_concurrent_create_session_collision_returns_409(client):
-    """Concurrent open-session insert hitting uq_practice_sessions_open returns HTTP 409."""
-    subject_id, _, skill_map = _seed_toeic()
-    noun_id = skill_map["pos_noun"]
-    headers = _register_and_login(client)
-
-    with TestSession() as db:
-        user_id = db.scalar(select(User.id))
-
-    tx1_flushed = threading.Event()
-    main_inserting = threading.Event()
-    worker_errors: list[BaseException] = []
-
-    def hold_open_session():
-        try:
-            with TestSession() as tx1:
-                tx1.add(PracticeSession(user_id=user_id, subject_id=subject_id, total=1))
-                tx1.flush()
-                tx1_flushed.set()
-                assert main_inserting.wait(timeout=5)
-                tx1.commit()
-        except BaseException as exc:  # pragma: no cover - surfaced by assertion below
-            worker_errors.append(exc)
-
-    def on_before_cursor_execute(conn, cursor, statement, parameters, context, executemany):
-        if "INSERT INTO practice_sessions" in statement:
-            main_inserting.set()
-
-    worker = threading.Thread(target=hold_open_session)
-    worker.start()
-    assert tx1_flushed.wait(timeout=5)
-
-    event.listen(Engine, "before_cursor_execute", on_before_cursor_execute)
-    try:
-        r = client.post(
-            "/practice/sessions",
-            json={"subject_id": subject_id, "skill_ids": [noun_id], "size": 1},
-            headers=headers,
-        )
-    finally:
-        event.remove(Engine, "before_cursor_execute", on_before_cursor_execute)
-        main_inserting.set()
-        worker.join(timeout=5)
-
-    assert not worker_errors
-    assert r.status_code == 409
-    with TestSession() as db:
-        open_count = db.scalar(
-            select(func.count())
-            .select_from(PracticeSession)
-            .where(
-                PracticeSession.user_id == user_id,
-                PracticeSession.subject_id == subject_id,
-                PracticeSession.finished_at.is_(None),
-            )
-        )
-        assert open_count == 1
-
-
-def test_get_session_detail_open_finished_and_ownership(client):
-    """GET /practice/sessions/{id} enforces ownership, hides open answers, reveals when finished."""
-    subject_id, _, skill_map = _seed_toeic()
-    noun_id = skill_map["pos_noun"]
-    headers_a = _register_and_login(client, email="owner@test.com")
-    headers_b = _register_and_login(client, email="other@test.com")
-
-    r_start = client.post(
-        "/practice/sessions",
-        json={"subject_id": subject_id, "skill_ids": [noun_id], "size": 5},
-        headers=headers_a,
-    )
-    assert r_start.status_code == 201
-    session_id = r_start.json()["session"]["id"]
-    start_questions = r_start.json()["questions"]
-
-    # Ownership & missing session -> 404
-    assert client.get(f"/practice/sessions/{session_id}", headers=headers_b).status_code == 404
-    assert client.get("/practice/sessions/999999", headers=headers_a).status_code == 404
-
-    # Answer 2 questions (1 choice, 1 skipped)
-    q1, q2 = start_questions[0], start_questions[1]
-    with TestSession() as db:
-        q1_correct_id = next(o.id for o in db.get(Question, q1["id"]).options if o.is_correct)
-
-    ans1 = client.post(
-        f"/practice/sessions/{session_id}/answers",
-        json={"question_id": q1["id"], "option_id": q1_correct_id, "time_spent_ms": 1100},
-        headers=headers_a,
-    ).json()
-    ans2 = client.post(
-        f"/practice/sessions/{session_id}/answers",
-        json={"question_id": q2["id"], "option_id": None, "time_spent_ms": 700},
-        headers=headers_a,
-    ).json()
-
-    # Open session GET: matches answers, ordered questions, zero leakage for unanswered
-    r_open = client.get(f"/practice/sessions/{session_id}", headers=headers_a)
-    assert r_open.status_code == 200
-    detail_open = r_open.json()
-    assert detail_open["session"]["id"] == session_id
-    assert detail_open["session"]["finished_at"] is None
-    assert [q["id"] for q in detail_open["questions"]] == [q["id"] for q in start_questions]
-    assert detail_open["answers"] == [ans1, ans2]
-    assert detail_open["result"] is None
-    assert detail_open["unanswered_feedbacks"] == []
-
-    open_raw = json.dumps(
-        {
-            "questions": detail_open["questions"],
-            "unanswered_feedbacks": detail_open["unanswered_feedbacks"],
-        }
-    )
-    for forbidden in ("is_correct", "rationale", "explanation", "correct_option_id"):
-        assert forbidden not in open_raw
-
-    # Finish session, then GET returns result and unanswered_feedbacks in position order
-    finish_resp = client.post(f"/practice/sessions/{session_id}/finish", headers=headers_a).json()
-    r_fin = client.get(f"/practice/sessions/{session_id}", headers=headers_a)
-    assert r_fin.status_code == 200
-    detail_fin = r_fin.json()
-    assert detail_fin["session"]["finished_at"] is not None
-    assert detail_fin["answers"] == [ans1, ans2]
-    assert detail_fin["result"] == finish_resp
-
-    expected_unanswered_qids = [q["id"] for q in start_questions[2:]]
-    unanswered_qids = [fb["question_id"] for fb in detail_fin["unanswered_feedbacks"]]
-    assert unanswered_qids == expected_unanswered_qids
-    for fb in detail_fin["unanswered_feedbacks"]:
-        assert fb["correct_option_id"]
-        assert fb["correct_option_label"] in ("A", "B", "C", "D")
-        assert fb["explanation"]
-        assert len(fb["options"]) == 4
-
-
-def test_get_session_legacy_attempt_with_null_mastery(client):
-    """GET /practice/sessions/{id} handles legacy Attempt rows with NULL mastery columns."""
-    subject_id, _, skill_map = _seed_toeic()
-    noun_id = skill_map["pos_noun"]
-    headers = _register_and_login(client)
-
-    r_start = client.post(
-        "/practice/sessions",
-        json={"subject_id": subject_id, "skill_ids": [noun_id], "size": 2},
-        headers=headers,
-    )
-    session_id = r_start.json()["session"]["id"]
-    q1 = r_start.json()["questions"][0]
-
-    with TestSession() as db:
-        user_id = db.scalar(select(User.id))
-        q1_orm = db.get(Question, q1["id"])
-        correct_opt = next(o for o in q1_orm.options if o.is_correct)
-        db.add(
-            Attempt(
-                session_id=session_id,
-                user_id=user_id,
-                question_id=q1_orm.id,
-                skill_id=q1_orm.skill_id,
-                selected_option_id=correct_opt.id,
-                is_correct=True,
-                time_spent_ms=1500,
-                p_mastery_before=None,
-                p_mastery_after=None,
-                predicted_correct=None,
-            )
-        )
-        db.commit()
-
-    r = client.get(f"/practice/sessions/{session_id}", headers=headers)
     assert r.status_code == 200
-    answers = r.json()["answers"]
-    assert len(answers) == 1
-    assert answers[0]["mastery_before"] is None
-    assert answers[0]["mastery_after"] is None
+    res = r.json()
+    assert res["is_correct"] is False and res["correct_option_id"] == right.id
+    assert res["explanation"]
+    assert all(o["rationale"] for o in res["options"])
+    a = db.scalar(select(Attempt).where(Attempt.session_id == s["id"]))
+    assert (a.skill_id, a.answer_changes, a.used_hint, a.is_rapid_guess) == (
+        noun.id,
+        2,
+        True,
+        False,
+    )
+
+    again = client.post(
+        f"/practice/sessions/{s['id']}/answers",
+        json={"question_id": q["id"], "selected_option_id": right.id, "time_spent_ms": 5000},
+        headers=auth,
+    )
+    assert again.status_code == 409
+
+    got = client.get(f"/practice/sessions/{s['id']}", headers=auth).json()
+    assert got["answered"] == 1 and got["questions"][0]["result"]["is_correct"] is False
 
 
-def test_list_sessions_filters_ordering_counts_and_single_query(client):
-    """GET /practice/sessions filters, orders newest first, counts submitted in 1 query."""
-    toeic_id, _, skill_map = _seed_toeic()
-    math_id, _, _, _ = _create_second_subject_with_question()
-    noun_id = skill_map["pos_noun"]
-    adv_id = skill_map["pos_adverb"]
-
-    headers_a = _register_and_login(client, email="user_a@test.com")
-    headers_b = _register_and_login(client, email="user_b@test.com")
-
-    # Session 1 (TOEIC, 2 attempts, auto-closed by session 2)
-    s1 = client.post(
-        "/practice/sessions",
-        json={"subject_id": toeic_id, "skill_ids": [noun_id], "size": 3},
-        headers=headers_a,
+def test_fast_answer_is_rapid_guess_and_skip_is_wrong(client, db, auth, toeic, noun):
+    s = _start(client, auth, course_id=toeic.id, mode="practice", skill_id=noun.id).json()
+    q1, q2 = s["questions"][0]["id"], s["questions"][1]["id"]
+    right, _ = _options(db, q1)
+    r = client.post(
+        f"/practice/sessions/{s['id']}/answers",
+        json={"question_id": q1, "selected_option_id": right.id, "time_spent_ms": 1200},
+        headers=auth,
     ).json()
-    s1_id = s1["session"]["id"]
-    for q in s1["questions"][:2]:
-        assert (
-            client.post(
-                f"/practice/sessions/{s1_id}/answers",
-                json={"question_id": q["id"], "option_id": None, "time_spent_ms": 500},
-                headers=headers_a,
-            ).status_code
-            == 200
+    assert r["is_rapid_guess"] is True and r["is_correct"] is True
+    r = client.post(
+        f"/practice/sessions/{s['id']}/answers",
+        json={"question_id": q2, "selected_option_id": None, "time_spent_ms": 800},
+        headers=auth,
+    ).json()
+    # Bỏ qua: sai, không phải đoán mò
+    assert r["is_correct"] is False and r["is_rapid_guess"] is False
+
+
+def test_answer_validation(client, db, auth, toeic, noun):
+    s = _start(client, auth, course_id=toeic.id, mode="practice", skill_id=noun.id, size=2).json()
+    q = s["questions"][0]["id"]
+    outside = db.scalar(
+        select(Question.id).where(Question.id.notin_([x["id"] for x in s["questions"]]))
+    )
+    _, other_wrong = _options(db, outside)
+    url = f"/practice/sessions/{s['id']}/answers"
+    r = client.post(url, json={"question_id": outside, "time_spent_ms": 5000}, headers=auth)
+    assert r.status_code == 422
+    r = client.post(
+        url,
+        json={"question_id": q, "selected_option_id": other_wrong.id, "time_spent_ms": 5000},
+        headers=auth,
+    )
+    assert r.status_code == 422
+
+
+def test_events_and_finish_compute_summary(client, db, auth, toeic, noun):
+    s = _start(client, auth, course_id=toeic.id, mode="practice", skill_id=noun.id, size=3).json()
+    q1 = s["questions"][0]["id"]
+    r = client.post(
+        f"/practice/sessions/{s['id']}/events",
+        json={
+            "events": [
+                {"type": "focus_lost", "question_id": q1},
+                {"type": "focus_back", "question_id": q1, "payload": {"away_ms": 40000}},
+                {"type": "hint_open", "question_id": q1},
+            ]
+        },
+        headers=auth,
+    )
+    assert r.status_code == 204
+    right, _ = _options(db, q1)
+    client.post(
+        f"/practice/sessions/{s['id']}/answers",
+        json={"question_id": q1, "selected_option_id": right.id, "time_spent_ms": 400_000},
+        headers=auth,
+    )
+    r = client.post(f"/practice/sessions/{s['id']}/finish", json={}, headers=auth)
+    assert r.status_code == 200
+    summary = r.json()
+    # Một câu tính tối đa 3 phút
+    assert summary == {
+        "id": s["id"],
+        "end_reason": "submitted",
+        "total": 3,
+        "answered": 1,
+        "correct": 1,
+        "rapid_guesses": 0,
+        "percent": 33,
+        "active_sec": 180,
+    }
+    types = db.scalars(
+        select(LearningEvent.type)
+        .where(LearningEvent.session_id == s["id"])
+        .order_by(LearningEvent.id)
+    ).all()
+    assert types == ["session_start", "focus_lost", "focus_back", "hint_open", "session_end"]
+
+    closed = client.post(f"/practice/sessions/{s['id']}/finish", json={}, headers=auth)
+    assert closed.status_code == 409
+    late = client.post(
+        f"/practice/sessions/{s['id']}/events",
+        json={"events": [{"type": "idle_start"}]},
+        headers=auth,
+    )
+    assert late.status_code == 409
+
+
+def test_new_session_abandons_previous_open_one(client, db, auth, toeic, noun):
+    s1 = _start(client, auth, course_id=toeic.id, mode="practice", skill_id=noun.id).json()
+    current = client.get(f"/practice/sessions/current?course_id={toeic.id}", headers=auth).json()
+    assert current["id"] == s1["id"]
+    s2 = _start(client, auth, course_id=toeic.id, mode="practice", skill_id=noun.id).json()
+    db.expire_all()
+    assert db.get(PracticeSession, s1["id"]).end_reason == "abandoned"
+    assert db.get(PracticeSession, s2["id"]).finished_at is None
+
+
+def test_stale_session_times_out_at_last_activity(db, auth, toeic, noun):
+    user = db.scalar(select(User).where(User.email == "hocvien@example.com"))
+    t0 = datetime(2026, 11, 1, 8, 0, tzinfo=UTC)
+    s = service.start_session(
+        db,
+        user,
+        StartSessionIn(course_id=toeic.id, mode="practice", skill_id=noun.id),
+        now=t0,
+    )
+    right, _ = _options(db, s.questions[0].id)
+    service.answer(
+        db,
+        user,
+        s.id,
+        AnswerIn(question_id=s.questions[0].id, selected_option_id=right.id, time_spent_ms=8000),
+        now=t0 + timedelta(minutes=1),
+    )
+    assert service.close_stale_sessions(db, user.id, now=t0 + timedelta(minutes=30)) == 0
+    assert service.close_stale_sessions(db, user.id, now=t0 + timedelta(hours=5)) == 1
+    db.commit()
+    row = db.get(PracticeSession, s.id)
+    assert row.end_reason == "timeout"
+    assert row.finished_at == t0 + timedelta(minutes=1)
+    assert row.active_sec == 8
+
+
+def test_other_users_session_is_hidden(client, db, auth, toeic, noun):
+    s = _start(client, auth, course_id=toeic.id, mode="practice", skill_id=noun.id).json()
+    r = client.post(
+        "/auth/login", data={"username": "giangvien@example.com", "password": "giangvien123"}
+    )
+    teacher = {"Authorization": f"Bearer {r.json()['access_token']}"}
+    assert client.get(f"/practice/sessions/{s['id']}", headers=teacher).status_code == 404
+
+
+def test_invalid_start_requests(client, db, auth, toeic):
+    sql = db.scalar(select(Course).where(Course.code == "sql"))
+    sql_skill = db.scalar(select(Skill).where(Skill.course_id == sql.id))
+    r = _start(client, auth, course_id=toeic.id, mode="practice", skill_id=sql_skill.id)
+    assert r.status_code == 422
+    r = _start(client, auth, course_id=toeic.id, mode="lesson_exercise")
+    assert r.status_code == 422
+    r = _start(client, auth, course_id=toeic.id, mode="mock")
+    assert r.status_code == 422
+
+
+def test_expired_session_rejects_answer_events_and_finish_with_timeout(db, auth, toeic, noun):
+    user = db.scalar(select(User).where(User.email == "hocvien@example.com"))
+    t0 = datetime(2026, 11, 1, 8, 0, tzinfo=UTC)
+
+    # 1. Hết hạn khi gọi answer
+    s1 = service.start_session(
+        db,
+        user,
+        StartSessionIn(course_id=toeic.id, mode="practice", skill_id=noun.id, size=2),
+        now=t0,
+    )
+    right1, _ = _options(db, s1.questions[0].id)
+    service.answer(
+        db,
+        user,
+        s1.id,
+        AnswerIn(question_id=s1.questions[0].id, selected_option_id=right1.id, time_spent_ms=8000),
+        now=t0 + timedelta(minutes=1),
+    )
+    right2, _ = _options(db, s1.questions[1].id)
+    with pytest.raises(HTTPException) as exc:
+        service.answer(
+            db,
+            user,
+            s1.id,
+            AnswerIn(
+                question_id=s1.questions[1].id, selected_option_id=right2.id, time_spent_ms=9000
+            ),
+            now=t0 + timedelta(hours=5),
         )
+    assert exc.value.status_code == 409
+    row1 = db.get(PracticeSession, s1.id)
+    assert row1.end_reason == "timeout"
+    assert row1.finished_at == t0 + timedelta(minutes=1)
+    assert row1.active_sec == 8
 
-    # Session 2 (TOEIC, 1 attempt, finished explicitly)
-    s2 = client.post(
-        "/practice/sessions",
-        json={"subject_id": toeic_id, "skill_ids": [adv_id], "size": 3},
-        headers=headers_a,
-    ).json()
-    s2_id = s2["session"]["id"]
-    assert (
-        client.post(
-            f"/practice/sessions/{s2_id}/answers",
-            json={
-                "question_id": s2["questions"][0]["id"],
-                "option_id": s2["questions"][0]["options"][0]["id"],
-                "time_spent_ms": 800,
-            },
-            headers=headers_a,
-        ).status_code
-        == 200
+    # 2. Hết hạn khi gọi record_events và finish
+    s2 = service.start_session(
+        db,
+        user,
+        StartSessionIn(course_id=toeic.id, mode="practice", skill_id=noun.id, size=2),
+        now=t0 + timedelta(hours=6),
     )
-    assert client.post(f"/practice/sessions/{s2_id}/finish", headers=headers_a).status_code == 200
-
-    # Session 3 (TOEIC, 3 attempts, active)
-    s3 = client.post(
-        "/practice/sessions",
-        json={"subject_id": toeic_id, "skill_ids": [noun_id], "size": 3},
-        headers=headers_a,
-    ).json()
-    s3_id = s3["session"]["id"]
-    for q in s3["questions"]:
-        assert (
-            client.post(
-                f"/practice/sessions/{s3_id}/answers",
-                json={"question_id": q["id"], "option_id": None, "time_spent_ms": 400},
-                headers=headers_a,
-            ).status_code
-            == 200
+    with pytest.raises(HTTPException) as exc_ev:
+        service.record_events(
+            db,
+            user,
+            s2.id,
+            [SessionEventIn(type="focus_lost")],
+            now=t0 + timedelta(hours=10),
         )
+    assert exc_ev.value.status_code == 409
+    assert db.get(PracticeSession, s2.id).end_reason == "timeout"
 
-    # Session 4 (Math, 0 attempts, active)
-    s4 = client.post(
-        "/practice/sessions",
-        json={"subject_id": math_id, "size": 1},
-        headers=headers_a,
+    s3 = service.start_session(
+        db,
+        user,
+        StartSessionIn(course_id=toeic.id, mode="practice", skill_id=noun.id, size=2),
+        now=t0 + timedelta(hours=11),
+    )
+    with pytest.raises(HTTPException) as exc_fin:
+        service.finish(db, user, s3.id, "submitted", now=t0 + timedelta(hours=15))
+    assert exc_fin.value.status_code == 409
+    assert db.get(PracticeSession, s3.id).end_reason == "timeout"
+
+
+def test_rapid_guess_correct_is_still_prioritized_in_next_practice(client, db, auth, toeic, noun):
+    s1 = _start(client, auth, course_id=toeic.id, mode="practice", skill_id=noun.id, size=2).json()
+    q_rapid, q_real = s1["questions"][0]["id"], s1["questions"][1]["id"]
+    right_rapid, _ = _options(db, q_rapid)
+    right_real, _ = _options(db, q_real)
+    # Câu 1 đoán mò (< 3s) nhưng trúng; câu 2 làm thật đúng
+    client.post(
+        f"/practice/sessions/{s1['id']}/answers",
+        json={"question_id": q_rapid, "selected_option_id": right_rapid.id, "time_spent_ms": 1000},
+        headers=auth,
+    )
+    client.post(
+        f"/practice/sessions/{s1['id']}/answers",
+        json={"question_id": q_real, "selected_option_id": right_real.id, "time_spent_ms": 10000},
+        headers=auth,
+    )
+    client.post(f"/practice/sessions/{s1['id']}/finish", json={}, headers=auth)
+
+    s2 = _start(client, auth, course_id=toeic.id, mode="practice", skill_id=noun.id, size=20).json()
+    order = [q["id"] for q in s2["questions"]]
+    # Câu làm thật đúng ở cuối; câu đoán mò trúng vẫn xếp ở nhóm chưa làm thật (không ở cuối)
+    assert order[-1] == q_real
+    assert order.index(q_rapid) < order.index(q_real)
+
+
+def test_current_session_unknown_course_is_404(client, auth):
+    assert client.get("/practice/sessions/current?course_id=99999", headers=auth).status_code == 404
+
+
+def test_dropped_learner_cannot_continue_open_session(client, db, auth, toeic, noun):
+    s = _start(client, auth, course_id=toeic.id, mode="practice", skill_id=noun.id, size=2).json()
+    q1 = s["questions"][0]["id"]
+    right, _ = _options(db, q1)
+
+    user = db.scalar(select(User).where(User.email == "hocvien@example.com"))
+    enrollment = db.scalar(
+        select(Enrollment).where(Enrollment.user_id == user.id, Enrollment.course_id == toeic.id)
+    )
+    enrollment.status = "dropped"
+    db.commit()
+
+    r_ans = client.post(
+        f"/practice/sessions/{s['id']}/answers",
+        json={"question_id": q1, "selected_option_id": right.id, "time_spent_ms": 8000},
+        headers=auth,
+    )
+    assert r_ans.status_code == 403
+    r_ev = client.post(
+        f"/practice/sessions/{s['id']}/events",
+        json={"events": [{"type": "focus_lost"}]},
+        headers=auth,
+    )
+    assert r_ev.status_code == 403
+    r_fin = client.post(f"/practice/sessions/{s['id']}/finish", json={}, headers=auth)
+    assert r_fin.status_code == 403
+
+
+def test_lesson_exercise_ignores_extra_skill_id_in_event_payload(client, db, auth, toeic, noun):
+    lesson = db.scalar(select(Lesson).where(Lesson.code == "pos_noun_01"))
+    s = _start(
+        client,
+        auth,
+        course_id=toeic.id,
+        mode="lesson_exercise",
+        lesson_id=lesson.id,
+        skill_id=noun.id,
     ).json()
-    s4_id = s4["session"]["id"]
-
-    # User B creates a session that must never appear for User A
-    sb = client.post(
-        "/practice/sessions",
-        json={"subject_id": toeic_id, "skill_ids": [noun_id], "size": 2},
-        headers=headers_b,
-    ).json()
-    sb_id = sb["session"]["id"]
-
-    # Verify single-query execution (no N+1) using SQLAlchemy event listener
-    executed_sql: list[str] = []
-
-    def record_sql(conn, cursor, statement, parameters, context, executemany):
-        executed_sql.append(statement)
-
-    event.listen(Engine, "before_cursor_execute", record_sql)
-    try:
-        r_all = client.get("/practice/sessions", headers=headers_a)
-    finally:
-        event.remove(Engine, "before_cursor_execute", record_sql)
-
-    assert r_all.status_code == 200
-    all_items = r_all.json()
-    assert [(item["id"], item["submitted"]) for item in all_items] == [
-        (s4_id, 0),
-        (s3_id, 3),
-        (s2_id, 1),
-        (s1_id, 2),
-    ]
-    assert all("answered" not in item for item in all_items)
-    assert sb_id not in {item["id"] for item in all_items}
-
-    practice_queries = [
-        sql for sql in executed_sql if "practice_sessions" in sql or "attempts" in sql
-    ]
-    assert len(practice_queries) == 1
-
-    # Filters: status & subject_id & limit
-    r_active = client.get("/practice/sessions", params={"status": "active"}, headers=headers_a)
-    assert [item["id"] for item in r_active.json()] == [s4_id, s3_id]
-
-    r_finished = client.get("/practice/sessions", params={"status": "finished"}, headers=headers_a)
-    assert [item["id"] for item in r_finished.json()] == [s2_id, s1_id]
-
-    r_toeic = client.get("/practice/sessions", params={"subject_id": toeic_id}, headers=headers_a)
-    assert [item["id"] for item in r_toeic.json()] == [s3_id, s2_id, s1_id]
-
-    r_toeic_active = client.get(
-        "/practice/sessions",
-        params={"subject_id": toeic_id, "status": "active"},
-        headers=headers_a,
+    ev = db.scalar(
+        select(LearningEvent).where(
+            LearningEvent.session_id == s["id"], LearningEvent.type == "session_start"
+        )
     )
-    assert [item["id"] for item in r_toeic_active.json()] == [s3_id]
-
-    r_limit = client.get("/practice/sessions", params={"limit": 2}, headers=headers_a)
-    assert [item["id"] for item in r_limit.json()] == [s4_id, s3_id]
-
-    # Validation: limit bounds & invalid status -> 422
-    assert (
-        client.get("/practice/sessions", params={"limit": 0}, headers=headers_a).status_code == 422
-    )
-    assert (
-        client.get("/practice/sessions", params={"limit": 101}, headers=headers_a).status_code
-        == 422
-    )
-    assert (
-        client.get("/practice/sessions", params={"status": "paused"}, headers=headers_a).status_code
-        == 422
-    )
+    assert "skill_id" not in ev.payload
 
 
-def test_create_session_only_loads_options_for_picked_questions(client):
-    """create_session selects light rows first and loads options only for picked questions."""
-    subject_id, _, _ = _seed_toeic()
-    headers = _register_and_login(client)
-
-    options_rows = 0
-
-    def count_option_rows(conn, cursor, statement, parameters, context, executemany):
-        nonlocal options_rows
-        if statement.lstrip().upper().startswith("SELECT") and "question_options" in statement:
-            options_rows += cursor.rowcount
-
-    event.listen(Engine, "after_cursor_execute", count_option_rows)
-    try:
+def test_course_can_declare_its_own_rapid_guess_limit(client, db, auth, toeic, noun):
+    toeic.config = {"ai": {"rapid_guess_ms": 8000}}
+    db.commit()
+    s = _start(client, auth, course_id=toeic.id, mode="practice", skill_id=noun.id).json()
+    got = []
+    for q, ms in zip(s["questions"], (7000, 9000), strict=False):
+        right, _ = _options(db, q["id"])
         r = client.post(
-            "/practice/sessions",
-            json={"subject_id": subject_id, "size": 3},
-            headers=headers,
-        )
-    finally:
-        event.remove(Engine, "after_cursor_execute", count_option_rows)
-
-    assert r.status_code == 201
-    assert len(r.json()["questions"]) == 3
-    assert options_rows == 12
+            f"/practice/sessions/{s['id']}/answers",
+            json={"question_id": q["id"], "selected_option_id": right.id, "time_spent_ms": ms},
+            headers=auth,
+        ).json()
+        got.append(r["is_rapid_guess"])
+    assert got == [True, False]
