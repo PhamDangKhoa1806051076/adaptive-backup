@@ -84,10 +84,10 @@ def test_assess_allows_trend_levels_and_signalled_errors():
     assert "careless" not in rising["allowed_errors"]
     assert rising["allowed_levels"] == ["proficient", "mastered"]
     assert any("nên chọn level 'mastered'" in n for n in rising["notes"])
-    # Đúng hết mà chưa đủ câu để "Thành thạo": code nói rõ lý do giữ "Khá"
+    # Đúng hết mà chưa đủ câu để "Thành thạo": chỉ cho "Khá", không thêm ghi chú "cần 10 câu"
+    # (model 4B áp nhầm ghi chú đó sang kỹ năng khác đủ câu, ca tienbo)
     short = mastery.assess_skill(_skill(answers=6, rate=1.0, recent=1.0))
-    assert short["allowed_levels"] == ["proficient"]
-    assert any("cần ít nhất 10 câu" in n for n in short["notes"])
+    assert short["allowed_levels"] == ["proficient"] and short["notes"] == []
     # 9 câu: 5 câu gần nhất là quá nửa lịch sử, 2 câu sai chưa đủ để cho hạ mức
     few = mastery.assess_skill(_skill(answers=9, rate=0.78, recent=0.6))
     assert few["allowed_levels"] == ["proficient"]
