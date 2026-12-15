@@ -296,12 +296,14 @@ class AiFeedback(Base):
 
 
 class TutorMessage(Base):
-    """Hỏi đáp với gia sư, gộp theo bài (trang bài học) hoặc theo mục tiêu (trang Định hướng)."""
+    """Hỏi đáp với gia sư, gộp theo bài (trang bài học), theo mục tiêu (trang Định hướng) hoặc
+    tư vấn học vụ (trang Tư vấn, không bài không mục tiêu)."""
 
     __tablename__ = "tutor_messages"
     __table_args__ = (
         check_in("role", TUTOR_ROLES, "ck_tutor_messages_role"),
-        CheckConstraint("num_nonnulls(lesson_id, track_id) = 1", name="ck_tutor_messages_scope"),
+        # Cả hai null: hỏi cố vấn học vụ (trang Tư vấn)
+        CheckConstraint("num_nonnulls(lesson_id, track_id) <= 1", name="ck_tutor_messages_scope"),
         Index("ix_tutor_messages_user_id_lesson_id", "user_id", "lesson_id"),
         Index("ix_tutor_messages_user_id_track_id", "user_id", "track_id"),
     )

@@ -1,4 +1,4 @@
-"""Dựng kho tri thức cho gia sư AI: cắt bài giảng và lời giải thành đoạn, nhúng vector.
+"""Dựng kho tri thức cho gia sư AI: bài giảng, lời giải, quy chế, tuyển sinh; nhúng vector.
 
 Chạy từ thư mục backend/ sau khi đã seed khóa học:
 
@@ -39,20 +39,31 @@ def build(course_code: str | None = None, embed: bool = True, strict: bool = Tru
         courses = db.scalars(q).all()
         if not courses:
             raise SystemExit("Không có khóa nào (đã chạy python -m scripts.seed chưa?)")
-        for course in courses:
+        # Kho quy chế học vụ (trang Tư vấn) và kho tuyển sinh (trang /tuyen-sinh) đi kèm khi
+        # dựng mọi khóa
+        targets = [(c.code, c.id, None) for c in courses]
+        if not course_code:
+            targets += [
+                ("quy-che", None, knowledge.REGULATION),
+                ("tuyen-sinh", None, knowledge.ADMISSION),
+            ]
+        for label, course_id, source in targets:
             t0 = time.monotonic()
-            stats = knowledge.sync_course(db, course.id, None)
+            if source == knowledge.REGULATION:
+                stats = knowledge.sync_regulations(db, None)
+            elif source == knowledge.ADMISSION:
+                stats = knowledge.sync_admissions(db, None)
+            else:
+                stats = knowledge.sync_course(db, course_id, None)
             db.commit()
-            line = (
-                f"  {course.code:10} {stats['total']:4} đoạn "
-                f"(+{stats['added']} / -{stats['removed']})"
-            )
+            line = f"  {label:10} {stats['total']:4} đoạn (+{stats['added']} / -{stats['removed']})"
             if embedder is not None:
                 try:
                     n = knowledge.embed_missing(
                         db,
-                        course.id,
+                        course_id,
                         embedder,
+                        source=source or knowledge.REGULATION,
                         progress=lambda d, t: print(f"\r  nhúng {d}/{t}", end="", flush=True),
                     )
                     print("\r", end="")

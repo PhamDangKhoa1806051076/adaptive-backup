@@ -9,14 +9,16 @@ trăm đoạn nên tính cosine trong Python sau khi lọc theo khóa, không c�
 
 from datetime import datetime
 
-from sqlalchemy import REAL, ForeignKey, Index, Integer, String, Text, text
+from sqlalchemy import REAL, CheckConstraint, ForeignKey, Index, Integer, String, Text, text
 from sqlalchemy.dialects.postgresql import ARRAY, TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base
 from app.models.base import check_in, created_at_column
 
-CHUNK_SOURCE_TYPES = ("lesson", "explanation", "note")
+# regulation: quy chế học vụ (data/advising/docs); admission: tư vấn tuyển sinh
+# (data/admissions/docs). Hai nguồn này không thuộc khóa nào (course_id NULL)
+CHUNK_SOURCE_TYPES = ("lesson", "explanation", "note", "regulation", "admission")
 CHUNK_STATUSES = ("active", "hidden")
 
 
@@ -25,12 +27,16 @@ class KnowledgeChunk(Base):
     __table_args__ = (
         check_in("source_type", CHUNK_SOURCE_TYPES, "ck_knowledge_chunks_source_type"),
         check_in("status", CHUNK_STATUSES, "ck_knowledge_chunks_status"),
+        CheckConstraint(
+            "(source_type IN ('regulation', 'admission')) = (course_id IS NULL)",
+            name="ck_knowledge_chunks_course",
+        ),
         Index("ix_knowledge_chunks_course_id_skill_id", "course_id", "skill_id"),
         Index("ix_knowledge_chunks_search_text", "search_text", postgresql_using="gin"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    course_id: Mapped[int] = mapped_column(ForeignKey("courses.id", ondelete="CASCADE"))
+    course_id: Mapped[int | None] = mapped_column(ForeignKey("courses.id", ondelete="CASCADE"))
     lesson_id: Mapped[int | None] = mapped_column(ForeignKey("lessons.id", ondelete="CASCADE"))
     question_id: Mapped[int | None] = mapped_column(ForeignKey("questions.id", ondelete="CASCADE"))
     skill_id: Mapped[int | None] = mapped_column(ForeignKey("skills.id", ondelete="CASCADE"))

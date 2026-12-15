@@ -13,6 +13,7 @@ import {
   IconGrid,
   IconLogout,
   IconMail,
+  IconMessage,
   IconMenu,
   IconPanelToggle,
   IconPractice,
@@ -33,8 +34,12 @@ const NAV = [
   { to: "/hanh-vi", label: "Hành vi học tập", icon: IconClock },
   { to: "/luyen-tap", label: "Luyện tập", icon: IconPractice },
   { to: "/thu-vien", label: "Thư viện học liệu", icon: IconBook },
+  { to: "/tu-van", label: "Tư vấn học vụ", icon: IconMessage },
   { to: "/nhom", label: "Nhóm học tập", icon: IconUsers },
 ];
+
+// Chỉ giảng viên / quản trị thấy
+const STAFF_NAV = [{ to: "/ho-tro", label: "Yêu cầu hỗ trợ", icon: IconBell, end: false }];
 
 const SIDEBAR_STORAGE_KEY = "luma_sidebar_collapsed";
 
@@ -62,8 +67,9 @@ function Sidebar({
   onToggleCollapse?: () => void;
   onNavigate?: () => void;
 }) {
-  const { logout } = useAuth();
+  const { logout, user } = useAuth();
   const navClass = getNavClass(collapsed);
+  const nav = user?.role === "teacher" || user?.role === "admin" ? [...NAV, ...STAFF_NAV] : NAV;
 
   return (
     <div className={`flex h-full flex-col pb-6 pt-7 ${collapsed ? "px-3" : "px-4"}`}>
@@ -94,7 +100,7 @@ function Sidebar({
       <nav aria-label="Tổng quan" className={collapsed ? "mt-8 space-y-1.5" : "mt-10 space-y-1.5"}>
         {!collapsed && <SectionLabel>Tổng quan</SectionLabel>}
         <div className={collapsed ? "space-y-1.5" : "space-y-1.5 pt-3"}>
-          {NAV.map(({ to, label, icon: Icon, end }) => (
+          {nav.map(({ to, label, icon: Icon, end }) => (
             <NavLink
               key={to}
               to={to}

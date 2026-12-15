@@ -1,0 +1,21 @@
+{
+  "_note": "Chương trình đào tạo MẪU (ngành CNTT) để thử tư vấn học vụ. 'course' là course.code của khóa có trong hệ thống (nếu có) để dẫn người học vào ôn; mã môn ngoài 8 môn của hệ thống là mã giả định. Thay bằng chương trình đào tạo thật của trường.",
+  "program": "Công nghệ thông tin (chương trình mẫu)",
+  "total_credits": 120,
+  "subjects": [
+    {"code": "MAT101", "title": "Toán cao cấp", "credits": 3, "semester": 1, "required": true, "prerequisites": []},
+    {"code": "POL101", "title": "Triết học Mác - Lênin", "credits": 3, "semester": 1, "required": true, "prerequisites": []},
+    {"code": "CMP1074", "title": "Cơ sở lập trình", "credits": 3, "semester": 1, "required": true, "prerequisites": [], "course": "cmp1074"},
+    {"code": "ENC", "title": "Tiếng Anh chuyên ngành", "credits": 3, "semester": 2, "required": true, "prerequisites": [], "course": "toeic"},
+    {"code": "MAT102", "title": "Toán rời rạc", "credits": 3, "semester": 2, "required": true, "prerequisites": ["MAT101"]},
+    {"code": "COS120", "title": "Cấu trúc dữ liệu và giải thuật", "credits": 3, "semester": 2, "required": true, "prerequisites": ["CMP1074"], "course": "cos120"},
+    {"code": "OOP201", "title": "Lập trình hướng đối tượng", "credits": 3, "semester": 2, "required": true, "prerequisites": ["CMP1074"]},
+    {"code": "CMP172", "title": "Mạng máy tính", "credits": 3, "semester": 3, "required": true, "prerequisites": ["CMP1074"], "course": "cmp172"},
+    {"code": "COS135", "title": "Cơ sở dữ liệu", "credits": 3, "semester": 3, "required": true, "prerequisites": ["COS120"], "course": "sql"},
+    {"code": "CMP175", "title": "Lập trình Web", "credits": 3, "semester": 3, "required": true, "prerequisites": ["CMP1074"], "course": "cmp175"},
+    {"code": "COS136", "title": "Phân tích và quản trị cơ sở dữ liệu", "credits": 3, "semester": 4, "required": true, "prerequisites": ["COS135"], "course": "cos136"},
+    {"code": "CMP174", "title": "Bảo mật thông tin", "credits": 3, "semester": 4, "required": false, "prerequisites": ["CMP172"], "course": "cmp174"},
+    {"code": "SWE301", "title": "Công nghệ phần mềm", "credits": 3, "semester": 4, "required": true, "prerequisites": ["COS135", "OOP201"]},
+    {"code": "PRJ401", "title": "Đồ án chuyên ngành", "credits": 2, "semester": 5, "required": true, "prerequisites": ["SWE301", "CMP175"]}
+  ]
+}

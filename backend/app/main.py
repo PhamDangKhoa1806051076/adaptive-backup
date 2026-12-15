@@ -9,6 +9,8 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.db import get_db
+from app.modules.admissions.router import router as admissions_router
+from app.modules.advising.router import router as advising_router
 from app.modules.ai.router import router as ai_router
 from app.modules.ai.worker import worker
 from app.modules.auth.router import router as auth_router
@@ -17,6 +19,7 @@ from app.modules.learning.router import router as learning_router
 from app.modules.plan.router import router as plan_router
 from app.modules.practice.router import router as practice_router
 from app.modules.profile.router import router as profile_router
+from app.modules.support.router import router as support_router
 from app.modules.track.router import router as track_router
 from app.modules.tutor import indexer as tutor_indexer
 from app.modules.tutor.router import router as tutor_router
@@ -52,6 +55,9 @@ app.include_router(ai_router)
 app.include_router(plan_router)
 app.include_router(track_router)
 app.include_router(tutor_router)
+app.include_router(advising_router)
+app.include_router(admissions_router)
+app.include_router(support_router)
 
 
 @app.get("/health")

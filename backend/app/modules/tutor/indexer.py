@@ -40,12 +40,22 @@ def index_all(bind: Engine = engine) -> dict[str, int]:
                 db.commit()
                 total["added"] += stats["added"]
                 total["removed"] += stats["removed"]
+            # Kho quy chế học vụ cho cố vấn ở trang Tư vấn (không thuộc khóa nào)
+            stats = knowledge.sync_regulations(db, None)
+            db.commit()
+            total["added"] += stats["added"]
+            total["removed"] += stats["removed"]
+            # Kho tư vấn tuyển sinh cho trang công khai /tuyen-sinh
+            stats = knowledge.sync_admissions(db, None)
+            db.commit()
+            total["added"] += stats["added"]
+            total["removed"] += stats["removed"]
             embedder = get_embedder()
             if embedder is None:
                 return total
             missing = db.scalar(
                 select(func.count(KnowledgeChunk.id)).where(
-                    KnowledgeChunk.course_id.in_(ids),
+                    KnowledgeChunk.course_id.in_(ids) | (KnowledgeChunk.course_id.is_(None)),
                     KnowledgeChunk.embed_model.is_distinct_from(embedder.model),
                 )
             )
@@ -60,6 +70,8 @@ def index_all(bind: Engine = engine) -> dict[str, int]:
             try:
                 for cid in ids:
                     total["embedded"] += knowledge.embed_missing(db, cid, embedder)
+                for source in (knowledge.REGULATION, knowledge.ADMISSION):
+                    total["embedded"] += knowledge.embed_missing(db, None, embedder, source=source)
             except AiError as e:
                 db.rollback()
                 log.warning(

@@ -3,6 +3,7 @@ import {
   clearTutorHistory,
   getTutorHistory,
   streamTutorChat,
+  type Triage,
   type TutorCitation,
   type TutorScope,
 } from "../api/tutor";
@@ -13,13 +14,17 @@ export interface ChatItem {
   content: string;
   citations: TutorCitation[];
   flags?: string[];
+  /** Chủ đề máy chủ gán cho câu hỏi (chỉ có ở câu trả lời trong phiên này) */
+  triage?: Triage;
   contextTag?: string;
   streaming?: boolean;
   error?: string;
 }
 
 function scopeKey(s: TutorScope): string {
-  return s.scope === "lesson" ? `lesson:${s.lesson_id}` : `track:${s.track_code ?? ""}`;
+  if (s.scope === "lesson") return `lesson:${s.lesson_id}`;
+  if (s.scope === "advising") return "advising";
+  return `track:${s.track_code ?? ""}`;
 }
 
 /** Hội thoại với gia sư AI: nạp lịch sử từ server, gửi câu hỏi và hiện câu trả lời từng chữ. */
@@ -87,11 +92,12 @@ export function useTutorChat(scope: TutorScope) {
           scopeRef.current,
           text,
           {
+            onMeta: (m) => patch((it) => ({ ...it, triage: m.triage })),
             onDelta: (piece) => patch((it) => ({ ...it, content: it.content + piece })),
             onDone: (d) =>
               patch((it) => ({
                 ...it,
-                content: it.content.trim(),
+                content: (d.text ?? it.content).trim(),
                 citations: d.citations,
                 flags: d.flags,
                 streaming: false,

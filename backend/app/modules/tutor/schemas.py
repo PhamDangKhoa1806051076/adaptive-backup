@@ -8,9 +8,9 @@ from app.core.config import settings
 
 class ChatIn(BaseModel):
     """Một câu hỏi. Theo bài: lesson_id; theo mục tiêu: scope="track" (track_code bỏ trống là
-    mục tiêu đang theo)."""
+    mục tiêu đang theo); cố vấn học vụ: scope="advising"."""
 
-    scope: Literal["lesson", "track"]
+    scope: Literal["lesson", "track", "advising"]
     lesson_id: int | None = None
     track_code: str | None = Field(default=None, max_length=50)
     message: str = Field(min_length=1, max_length=settings.TUTOR_MAX_QUESTION)
@@ -28,7 +28,7 @@ class Citation(BaseModel):
     label: str
     source_type: str
     lesson_id: int | None
-    course_id: int
+    course_id: int | None
     cited: bool
 
 
@@ -41,7 +41,7 @@ class TutorMessageOut(BaseModel):
 
 
 class TutorHistoryOut(BaseModel):
-    scope: Literal["lesson", "track"]
+    scope: Literal["lesson", "track", "advising"]
     title: str
     track_code: str | None
     ai_mode: Literal["fake", "ollama"]

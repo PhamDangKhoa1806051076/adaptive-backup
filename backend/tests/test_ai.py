@@ -189,10 +189,6 @@ def test_check_accepts_output_grounded_in_profile():
             {"evidence": [{"metric": "behavior.median_answer_sec_standalone", "value": 20.4}]},
             "phải gồm một trong các chỉ số 'behavior.rapid_guess_rate'",
         ),
-        (
-            {"evidence": [{"metric": "behavior.rapid_guess_rate", "value": 0.45}] * 2},
-            "bị lặp trong evidence",
-        ),
         ({"kind": "lazy"}, "không có trong danh sách"),
         ({"kind": "inactive"}, "không có trong danh sách"),
         ({"evidence": []}, "Sai mẫu JSON"),
@@ -251,6 +247,13 @@ def test_numbers_come_from_metrics_only_not_from_names_or_free_text():
 )
 def test_only_real_dates_are_skipped_when_reading_numbers(text, expected):
     assert checks.numbers(text) == expected
+
+
+def test_comma_list_of_known_numbers_is_not_a_decimal():
+    # Ca chamchac: "câu độ khó 2,3" là độ khó 2 và 3, không phải số 2,3
+    assert checks.numbers("sai câu độ khó 2,3", allowed={2, 3}) == [2, 3]
+    assert checks.numbers("đúng 2,5 câu", allowed={2, 3}) == [2.5]
+    assert checks.numbers("tỉ lệ 0,78", allowed={0.78, 0}) == [0.78]
 
 
 @pytest.mark.parametrize(
@@ -472,7 +475,6 @@ def test_signal_can_be_dismissed_with_the_right_evidence():
     ("item", "expected"),
     [
         (_dismiss(value=0.5), "trong hồ sơ là 0.92"),
-        (_dismiss("behavior.median_answer_sec_standalone", 8), "muốn bác 'rushing'"),
         (_dismiss(reason="Bạn đúng 99%."), "con số 99"),
         # 97% có thật trong hồ sơ, nhưng là phần video đã xem
         (_dismiss(reason="Bạn đúng 97%."), "97% không phải số liệu của tín hiệu 'rushing'"),
@@ -497,9 +499,10 @@ def test_hard_signal_cannot_be_dismissed():
 
 def test_every_signal_is_kept_or_dismissed_exactly_once():
     assert any("Còn thiếu" in e for e in behavior.check(_only_dismissed(), FAST)[1])
-    both = json.loads(_only_dismissed(_dismiss()))
-    both["insights"] = [_insight(_kinds(FAST)["rushing"])]
-    assert any("đã dùng" in e for e in behavior.check(json.dumps(both), FAST)[1])
+    # Nêu một loại hai lần trong insights vẫn là lỗi
+    one = _insight(_kinds(FAST)["rushing"])
+    twice = {"insights": [one, one], "dismissed_signals": [], "summary": "x"}
+    assert any("đã dùng" in e for e in behavior.check(json.dumps(twice), FAST)[1])
     # Không có tín hiệu thì không được nêu vấn đề
     assert any("insights phải rỗng" in e for e in behavior.check(_reply(), _data())[1])
 
@@ -843,3 +846,41 @@ def test_old_lessons_are_not_mixed_into_the_30_day_video_signal(db, toeic):
     assert set(data["lessons"]) == {"pos_adverb_01"}
     context = {x["metric"] for x in _kinds(data)["skipping_video"]["context"]}
     assert "lessons.pos_noun_01.watched_percent" not in context
+
+
+def test_keep_and_dismiss_same_signal_follows_the_dismissal():
+    """Ca biên nhanhvung: model vừa giữ vừa bác 'rushing'. Tín hiệu bác được nên code theo mục bác,
+    không bắt sửa lại (sửa lại thì model hay xoá mất mục bác)."""
+    both = json.loads(_only_dismissed(_dismiss()))
+    both["insights"] = [_insight(_kinds(FAST)["rushing"])]
+    result, errors = behavior.check(json.dumps(both), FAST)
+    assert errors == []
+    assert result["insights"] == []
+    assert [x["kind"] for x in result["dismissed_signals"]] == ["rushing"]
+    # Ca nuocrut: mục bác chưa dẫn chỉ số giảm nhẹ thì code tự thêm, không bắt model sửa
+    weak = json.loads(_only_dismissed(_dismiss("behavior.median_answer_sec_standalone", 8)))
+    weak["insights"] = [_insight(_kinds(FAST)["rushing"])]
+    result, errors = behavior.check(json.dumps(weak), FAST)
+    assert errors == [] and result["insights"] == []
+    evidence = result["dismissed_signals"][0]["evidence"]
+    assert evidence[0]["metric"] == "behavior.overall_correct_rate"
+
+
+def test_keep_and_dismiss_a_hard_signal_keeps_it():
+    hard = {
+        "kind": "guessing",
+        "evidence": [{"metric": "behavior.overall_correct_rate", "value": 0.6}],
+        "reason": "Không sao.",
+    }
+    raw = json.loads(_only_dismissed(hard))
+    raw["insights"] = [json.loads(_reply())["insights"][0]]
+    result, errors = behavior.check(json.dumps(raw), DATA)
+    assert errors == [] and result["dismissed_signals"] == []
+    assert [x["kind"] for x in result["insights"]] == ["guessing"]
+
+
+def test_repeated_evidence_metric_is_dropped_not_an_error():
+    ev = {"metric": "behavior.rapid_guess_rate", "value": 0.45}
+    result, errors = behavior.check(_reply(evidence=[ev, ev]), DATA)
+    assert errors == []
+    assert len(result["insights"][0]["evidence"]) == 1

@@ -51,9 +51,22 @@ def _plain_text(text: str, names: Iterable[str]) -> str:
     return DATE_RE.sub(" ", text)
 
 
-def numbers(text: str, names: Iterable[str] = ()) -> list[float]:
-    """Các con số trong câu, bỏ ngày tháng và số nằm trong tên riêng ("Part 5")."""
-    return [float(n.replace(",", ".")) for n in NUMBER_RE.findall(_plain_text(text, names))]
+def numbers(text: str, names: Iterable[str] = (), allowed: set[float] | None = None) -> list[float]:
+    """Các con số trong câu, bỏ ngày tháng và số nằm trong tên riêng ("Part 5").
+
+    "2,3" vừa là số thập phân kiểu Việt vừa là danh sách ("độ khó 2,3"): có `allowed` mà 2,3 không
+    có trong đó, còn 2 và 3 đều có, thì đọc là hai số.
+    """
+    out: list[float] = []
+    for n in NUMBER_RE.findall(_plain_text(text, names)):
+        value = float(n.replace(",", "."))
+        if allowed is not None and "," in n and value not in allowed:
+            parts = [float(x) for x in n.split(",")]
+            if all(x in allowed for x in parts):
+                out += parts
+                continue
+        out.append(value)
+    return out
 
 
 def percents(text: str, names: Iterable[str] = ()) -> list[float]:
@@ -137,17 +150,21 @@ def text_errors(where: str, text: str) -> list[str]:
 
 
 def evidence_errors(where: str, evidence: list, facts: dict[str, object]) -> list[str]:
-    """Bằng chứng phải là chỉ số dạng số có trong hồ sơ, đúng giá trị, không lặp.
+    """Bằng chứng phải là chỉ số dạng số có trong hồ sơ, đúng giá trị.
 
-    AI hay ghi tỉ lệ dạng phần trăm (51 thay vì 0.51): chuẩn hoá lại ngay trên `evidence`.
+    Chuẩn hoá ngay trên `evidence`: AI hay ghi tỉ lệ dạng phần trăm (51 thay vì 0.51), và hay chép
+    một chỉ số hai lần. Lặp thì chỉ giữ lần đầu, không bắt model nhỏ sửa lại cả bài vì lỗi này.
     """
     errors = []
     seen: set[str] = set()
+    unique = []
     for ev in evidence:
         if ev.metric in seen:
-            errors.append(f"{where}: chỉ số '{ev.metric}' bị lặp trong evidence")
             continue
         seen.add(ev.metric)
+        unique.append(ev)
+    evidence[:] = unique
+    for ev in evidence:
         if ev.metric not in facts:
             errors.append(f"{where}: chỉ số '{ev.metric}' không có trong hồ sơ")
             continue

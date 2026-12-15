@@ -1,18 +1,27 @@
 import { apiClient, getAccessToken } from "./client";
 
-/** Phạm vi hội thoại: theo bài (trang bài học) hoặc theo mục tiêu (trang Định hướng). */
+/** Phạm vi hội thoại: theo bài (trang bài học), theo mục tiêu (trang Định hướng) hoặc cố vấn
+ * học vụ (trang Tư vấn). */
 export type TutorScope =
   | { scope: "lesson"; lesson_id: number }
-  | { scope: "track"; track_code?: string | null };
+  | { scope: "track"; track_code?: string | null }
+  | { scope: "advising" };
 
 export interface TutorCitation {
   n: number;
   chunk_id: number;
   label: string;
-  source_type: "lesson" | "explanation" | "note";
+  source_type: "lesson" | "explanation" | "note" | "regulation" | "admission";
   lesson_id: number | null;
-  course_id: number;
+  course_id: number | null;
   cited: boolean;
+}
+
+/** Bộ phân loại của máy chủ: chủ đề câu hỏi và cờ dấu hiệu khủng hoảng */
+export interface Triage {
+  topic: "hoc_vu" | "tai_chinh" | "tuyen_sinh" | "tam_ly" | "khac";
+  label: string;
+  crisis: boolean;
 }
 
 export interface TutorMessageOut {
@@ -24,7 +33,7 @@ export interface TutorMessageOut {
 }
 
 export interface TutorHistoryOut {
-  scope: "lesson" | "track";
+  scope: "lesson" | "track" | "advising";
   title: string;
   track_code: string | null;
   ai_mode: "fake" | "ollama";
@@ -32,9 +41,9 @@ export interface TutorHistoryOut {
 }
 
 function scopeParams(s: TutorScope) {
-  return s.scope === "lesson"
-    ? { scope: "lesson", lesson_id: s.lesson_id }
-    : { scope: "track", ...(s.track_code ? { track_code: s.track_code } : {}) };
+  if (s.scope === "lesson") return { scope: "lesson", lesson_id: s.lesson_id };
+  if (s.scope === "advising") return { scope: "advising" };
+  return { scope: "track", ...(s.track_code ? { track_code: s.track_code } : {}) };
 }
 
 export async function getTutorHistory(s: TutorScope): Promise<TutorHistoryOut> {
@@ -47,9 +56,16 @@ export async function clearTutorHistory(s: TutorScope): Promise<void> {
 }
 
 export interface StreamHandlers {
-  onMeta?: (data: { question_id: number; sources: TutorCitation[] }) => void;
+  onMeta?: (data: { question_id: number | null; sources: TutorCitation[]; triage?: Triage }) => void;
   onDelta: (text: string) => void;
-  onDone: (data: { message_id: number | null; citations: TutorCitation[]; flags: string[] }) => void;
+  /** text: bản câu trả lời đã được máy chủ sửa (nếu có), thay cho phần chữ đã stream */
+  onDone: (data: {
+    message_id: number | null;
+    citations: TutorCitation[];
+    flags: string[];
+    text?: string;
+    triage?: Triage;
+  }) => void;
 }
 
 /**
@@ -62,15 +78,25 @@ export async function streamTutorChat(
   handlers: StreamHandlers,
   signal?: AbortSignal
 ): Promise<void> {
+  await streamSse("/tutor/chat", { ...scopeParams(s), message }, handlers, signal);
+}
+
+/** POST rồi đọc câu trả lời dạng Server-Sent Events (meta, delta, done | error). */
+export async function streamSse(
+  path: string,
+  body: unknown,
+  handlers: StreamHandlers,
+  signal?: AbortSignal
+): Promise<void> {
   const token = getAccessToken();
-  const res = await fetch(`${apiClient.defaults.baseURL}/tutor/chat`, {
+  const res = await fetch(`${apiClient.defaults.baseURL}${path}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       Accept: "text/event-stream",
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
-    body: JSON.stringify({ ...scopeParams(s), message }),
+    body: JSON.stringify(body),
     signal,
   });
   if (!res.ok || !res.body) {

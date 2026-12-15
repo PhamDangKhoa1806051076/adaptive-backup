@@ -781,7 +781,7 @@ def _clean_text(text: str, data: dict, allowed: set[float], names: list[str]) ->
     for sentence in SENTENCE_RE.split(text.strip()):
         if not sentence:
             continue
-        if any(n not in allowed for n in numbers(sentence, names)):
+        if any(n not in allowed for n in numbers(sentence, names, allowed)):
             continue
         if IDENT_RE.search(sentence):
             continue

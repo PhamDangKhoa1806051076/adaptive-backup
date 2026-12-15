@@ -228,6 +228,17 @@ export const IconAward = (p: IconProps) => (
   </Svg>
 );
 
+export const IconMaximize = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M14.5 4H20v5.5M9.5 20H4v-5.5M20 4l-6.5 6.5M4 20l6.5-6.5" />
+  </Svg>
+);
+export const IconMinimize = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M19.5 10H14V4.5M4.5 14H10v5.5M14 10l6-6M10 14l-6 6" />
+  </Svg>
+);
+
 /** Ngôi sao 4 cánh của logo luma. */
 export function Sparkle({ size = 20, ...rest }: IconProps) {
   return (
