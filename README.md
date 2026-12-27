@@ -1,5 +1,12 @@
 # Nền tảng học tập tích hợp AI
 
+> **Bản lưu trữ dự án nhóm (Archived)** từ repo gốc [`HDangCoconut/adaptive`](https://github.com/HDangCoconut/adaptive). Toàn bộ nhánh, tag và lịch sử commit gốc được giữ nguyên.
+>
+> **Thành viên đóng góp** *(thống kê nhánh `main`, tổng 165 commit)*:
+> - **Nguyễn Hải Đăng** (`@HDangCoconut`) — **88 commit** (55 commit code, 33 merge PR): khởi tạo dự án v1 & schema database v2 (26 bảng), dữ liệu chuẩn TOEIC/SQL, hàng đợi & worker AI đa máy Ollama (`behavior-v7`), định hướng đa môn Ma trận Gần – Xa (`/dinh-huong`), gia sư AI RAG + stream SSE (`/tutor`), thiết kế giao diện Liquid Glass.
+> - **Phạm Đăng Khoa** (`@PhamDangKhoa1806051076`) — **32 commit** (26 commit code, 6 merge PR): thu thập hành vi & khung AI v2 ban đầu, trang Hành vi học tập (`/hanh-vi`), tư vấn học phí & hỗ trợ tài chính (`/tu-van`, `advising/finance.py`), trọn bộ module tuyển sinh công khai (`/tuyen-sinh`, `admissions/`), sửa lỗi hậu kiểm/tìm kiếm qua test tay và thiết kế lại giao diện phẳng cho `/tuyen-sinh` và Dashboard.
+> - **Hỗ trợ bằng AI** (`Claude`, `noreply@anthropic.com`) — **45 commit** (42 commit code, 3 merge): hỗ trợ đánh giá năng lực (`mastery-v1..v8`), lộ trình học (`/lo-trinh`), bộ tính học vụ nền (`advising/calc.py`), phân loại & trả lời an toàn khủng hoảng (`/support`, `/ho-tro`), bộ tình huống chấm tự động và các bản vá kỹ thuật.
+
 Nền tảng học trực tuyến có khóa học, bài giảng, bài tập và bài kiểm tra, lấy một LLM chạy local
 làm trung tâm cho ba phần AI: phân tích hành vi học, dự đoán năng lực và cá nhân hóa lộ trình.
 Hiện có hai khóa mô phỏng: TOEIC (ngữ pháp Part 5) và SQL cơ bản. Mô hình nội dung dùng chung cho mọi môn.
